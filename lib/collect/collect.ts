@@ -21,12 +21,18 @@ export interface CollectResult {
   lid: number;
   changes: number;
   ok: boolean;
+  reason?: string;
+}
+
+function failed(lid: number, reason: string): CollectResult {
+  console.error(`[collect] lid ${lid} failed: ${reason}`);
+  return { lid, changes: 0, ok: false, reason };
 }
 
 async function collectLid(store: SnapshotStore, deps: CollectDeps, lid: number, capturedAt: Date): Promise<CollectResult> {
   const parts = torontoParts(capturedAt);
   const grid = await deps.fetchGrid(lid, parts.dateISO);
-  if (!grid.ok) return { lid, changes: 0, ok: false };
+  if (!grid.ok) return failed(lid, grid.reason);
 
   const sinceISO = fromTorontoLocal(`${parts.dateISO} 00:00`).toISOString();
   const prev = await store.lastStatuses(lid, sinceISO);
@@ -55,8 +61,8 @@ export async function collect(store: SnapshotStore, deps: CollectDeps): Promise<
   for (const lid of lids) {
     try {
       results.push(await collectLid(store, deps, lid, capturedAt));
-    } catch {
-      results.push({ lid, changes: 0, ok: false });
+    } catch (e) {
+      results.push(failed(lid, e instanceof Error ? e.message : String(e)));
     }
   }
   return results;

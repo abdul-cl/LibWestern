@@ -20,5 +20,7 @@ export async function POST(req: Request): Promise<Response> {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   }
   const results = await collect(drizzleStore(getDb()), defaultCollectDeps);
-  return NextResponse.json(results);
+  // 502 when every lid failed, so `curl -fsS` fails the cron job and the owner notices.
+  const allFailed = results.length > 0 && results.every(r => !r.ok);
+  return NextResponse.json(results, { status: allFailed ? 502 : 200 });
 }

@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { BUILDINGS } from '@/data/buildings';
 import { collect } from '@/lib/collect/collect';
 import { diffSlots } from '@/lib/collect/diff';
@@ -55,6 +55,8 @@ function fakeStore() {
   return { store, changes, summaries, lastStatuses };
 }
 
+afterEach(() => vi.restoreAllMocks());
+
 const lids = BUILDINGS.flatMap(b => (b.spacesLid ? [b.spacesLid] : []));
 
 describe('collect', () => {
@@ -104,10 +106,12 @@ describe('collect', () => {
 
   test('continues when one lid fails and reports ok:false for it', async () => {
     const { store, summaries } = fakeStore();
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
     const fetchGrid = async (lid: number): Promise<GridResult> =>
       lid === lids[1] ? { ok: false, reason: 'boom' } : { ok: true, slots };
     const res = await collect(store, { now: () => T1, fetchGrid });
-    expect(res.find(r => r.lid === lids[1])).toEqual({ lid: lids[1], changes: 0, ok: false });
+    expect(res.find(r => r.lid === lids[1])).toEqual({ lid: lids[1], changes: 0, ok: false, reason: 'boom' });
+    expect(err).toHaveBeenCalledWith(`[collect] lid ${lids[1]} failed: boom`);
     expect(res.filter(r => r.ok)).toHaveLength(lids.length - 1);
     expect(summaries.map(s => s.lid)).not.toContain(lids[1]);
     expect(summaries).toHaveLength(lids.length - 1);
@@ -115,12 +119,14 @@ describe('collect', () => {
 
   test('a throwing fetcher or store for one lid does not stop the others', async () => {
     const { store, summaries } = fakeStore();
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
     const fetchGrid = async (lid: number): Promise<GridResult> => {
       if (lid === lids[0]) throw new Error('network');
       return { ok: true, slots };
     };
     const res = await collect(store, { now: () => T1, fetchGrid });
-    expect(res[0]).toEqual({ lid: lids[0], changes: 0, ok: false });
+    expect(res[0]).toEqual({ lid: lids[0], changes: 0, ok: false, reason: 'network' });
+    expect(err).toHaveBeenCalledWith(`[collect] lid ${lids[0]} failed: network`);
     expect(summaries).toHaveLength(lids.length - 1);
   });
 });

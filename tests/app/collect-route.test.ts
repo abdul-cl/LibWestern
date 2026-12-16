@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { collect } from '@/lib/collect/collect';
 import { POST } from '@/app/api/collect/route';
 
 const req = (secret?: string) =>
@@ -6,6 +7,9 @@ const req = (secret?: string) =>
     method: 'POST',
     headers: secret === undefined ? {} : { 'x-collect-secret': secret },
   });
+
+vi.mock('@/db/store', () => ({ getDb: () => ({}), drizzleStore: () => ({}) }));
+vi.mock('@/lib/collect/collect', () => ({ collect: vi.fn(), defaultCollectDeps: {} }));
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -27,5 +31,24 @@ describe('POST /api/collect', () => {
     vi.unstubAllEnvs();
     delete process.env.COLLECT_SECRET;
     expect((await POST(req(''))).status).toBe(401);
+  });
+
+  test('200 when at least one lid succeeded', async () => {
+    vi.stubEnv('COLLECT_SECRET', 's3cret');
+    vi.mocked(collect).mockResolvedValue([
+      { lid: 1, changes: 2, ok: true },
+      { lid: 2, changes: 0, ok: false, reason: 'x' },
+    ]);
+    const res = await POST(req('s3cret'));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toHaveLength(2);
+  });
+  test('502 with the same body when every lid failed', async () => {
+    vi.stubEnv('COLLECT_SECRET', 's3cret');
+    const body = [{ lid: 1, changes: 0, ok: false, reason: 'x' }];
+    vi.mocked(collect).mockResolvedValue(body);
+    const res = await POST(req('s3cret'));
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual(body);
   });
 });
