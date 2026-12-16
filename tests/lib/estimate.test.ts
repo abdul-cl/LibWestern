@@ -1,0 +1,254 @@
+import { describe, expect, test } from 'vitest';
+import { LABEL_THRESHOLDS, PHASE_MULTIPLIER, PROFILES } from '@/lib/estimate/config';
+import {
+  estimateBookable,
+  estimateSpot,
+  forecast,
+  liveNudge,
+  seatChance,
+  type EstimateContext,
+} from '@/lib/estimate/estimate';
+import type { OpenState } from '@/lib/hours';
+import { fromTorontoLocal, torontoParts } from '@/lib/time';
+import type { DayType, ProfileId, Spot } from '@/lib/types';
+
+function spotWith(over: Partial<Spot> = {}): Spot {
+  return {
+    id: 't',
+    name: 'Test spot',
+    buildingId: 'b',
+    floor: '1',
+    kind: 'library-floor',
+    seats: 100,
+    seatsSource: 'official',
+    noise: 'quiet',
+    amenities: [],
+    profile: 'big-library',
+    confidence: 'high',
+    ...over,
+  };
+}
+
+const OPEN: OpenState = { known: true, open: true, closesAt: fromTorontoLocal('2026-10-14 23:00') };
+
+function ctx(over: Partial<EstimateContext> = {}): EstimateContext {
+  return {
+    at: fromTorontoLocal('2026-10-14 14:00'),
+    phase: 'regular',
+    dayType: 'weekday',
+    halfHour: 28,
+    open: OPEN,
+    ...over,
+  };
+}
+
+describe('seatChance', () => {
+  test('big floor at 85% occupancy still has space; small lounge mostly not', () => {
+    expect(seatChance(400, 0.85)).toBe(100);
+    expect(seatChance(20, 0.85)).toBe(31);
+  });
+});
+
+describe('liveNudge', () => {
+  test('0 with no signal', () => expect(liveNudge()).toBe(0));
+
+  test('capped at +/-0.20', () => {
+    expect(liveNudge({ bookedRatio: 1, normalRatio: 0, hoursAhead: 0 })).toBeCloseTo(0.2);
+    expect(liveNudge({ bookedRatio: 0, normalRatio: 1, hoursAhead: 0 })).toBeCloseTo(-0.2);
+  });
+
+  test('gain applies below the cap and fades linearly', () => {
+    expect(liveNudge({ bookedRatio: 0.7, normalRatio: 0.5, hoursAhead: 0 })).toBeCloseTo(0.1);
+    expect(liveNudge({ bookedRatio: 0.7, normalRatio: 0.5, hoursAhead: 2 })).toBeCloseTo(0.05);
+  });
+
+  test('zero at hoursAhead >= 4', () => {
+    expect(liveNudge({ bookedRatio: 1, normalRatio: 0, hoursAhead: 4 })).toBe(0);
+    expect(liveNudge({ bookedRatio: 1, normalRatio: 0, hoursAhead: 9 })).toBe(0);
+  });
+});
+
+describe('estimateSpot', () => {
+  test('closed spot overrides everything', () => {
+    const e = estimateSpot(spotWith({ closed: { reason: 'Renovation' } }), ctx());
+    expect(e.label).toBe('Closed');
+    expect(e.status).toBe('closed');
+    expect(e.percent).toBeNull();
+    expect(e.why).toEqual(['Renovation']);
+  });
+
+  test('closed.until is inclusive through that Toronto date, then lifts', () => {
+    const s = spotWith({ closed: { until: '2026-10-14', reason: 'Flood' } });
+    expect(estimateSpot(s, ctx()).label).toBe('Closed');
+    const next = ctx({ at: fromTorontoLocal('2026-10-15 10:00') });
+    expect(estimateSpot(s, next).status).toBe('open');
+  });
+
+  test('outside hours gives Closed with opensAt', () => {
+    const opensAt = fromTorontoLocal('2026-10-15 08:00');
+    const e = estimateSpot(spotWith(), ctx({ open: { known: true, open: false, opensAt } }));
+    expect(e).toMatchObject({ status: 'closed', percent: null, label: 'Closed', opensAt: opensAt.toISOString() });
+  });
+
+  test('open estimate carries closesAt and the spot confidence', () => {
+    const e = estimateSpot(spotWith({ confidence: 'medium' }), ctx());
+    expect(e.status).toBe('open');
+    expect(e.closesAt).toBe(OPEN.closesAt!.toISOString());
+    expect(e.confidence).toBe('medium');
+  });
+
+  test('final-exams raises occupancy vs regular', () => {
+    const s = spotWith({ seats: 60 });
+    const reg = estimateSpot(s, ctx()).percent!;
+    const fin = estimateSpot(s, ctx({ phase: 'final-exams' })).percent!;
+    expect(fin).toBeLessThan(reg);
+  });
+
+  test('why includes Exam season and a strong-signal booked message', () => {
+    const e = estimateSpot(
+      spotWith(),
+      ctx({ phase: 'final-exams', signal: { bookedRatio: 0.9, normalRatio: 0.5, hoursAhead: 0 } }),
+    );
+    expect(e.why).toContain('Exam season');
+    expect(e.why).toContain('Rooms here 90% booked');
+  });
+
+  test('weak signal adds no booked message; regular adds no phase message', () => {
+    const e = estimateSpot(spotWith(), ctx({ signal: { bookedRatio: 0.55, normalRatio: 0.5, hoursAhead: 0 } }));
+    expect(e.why.some(w => w.startsWith('Rooms here'))).toBe(false);
+    expect(e.why).not.toContain('Exam season');
+  });
+
+  test('busy and quiet hours are explained', () => {
+    const busy = estimateSpot(spotWith(), ctx({ halfHour: 28 }));
+    expect(PROFILES['big-library'].weekday[28]).toBeGreaterThanOrEqual(0.7);
+    expect(busy.why).toContain('Usually busy at this hour');
+    const quiet = estimateSpot(spotWith(), ctx({ halfHour: 12 }));
+    expect(PROFILES['big-library'].weekday[12]).toBeLessThanOrEqual(0.25);
+    expect(quiet.why).toContain('Usually quiet at this hour');
+  });
+
+  test('occupancy never exceeds 0.98 even with everything pushing it up', () => {
+    const e = estimateSpot(
+      spotWith({ seats: 100, floorWeight: 10 }),
+      ctx({ phase: 'final-exams', signal: { bookedRatio: 1, normalRatio: 0, hoursAhead: 0 } }),
+    );
+    expect(e.percent).toBeGreaterThan(0);
+    expect(e.percent).toBe(seatChance(100, 0.98));
+  });
+
+  test('floorWeight scales occupancy', () => {
+    const base = estimateSpot(spotWith({ seats: 60 }), ctx()).percent!;
+    const heavy = estimateSpot(spotWith({ seats: 60, floorWeight: 1.2 }), ctx()).percent!;
+    expect(heavy).toBeLessThan(base);
+  });
+
+  test('labels follow thresholds', () => {
+    expect(estimateSpot(spotWith({ seats: 1000 }), ctx()).label).toBe('Lots of space');
+    expect(estimateSpot(spotWith({ seats: 2 }), ctx()).label).toBe('Very unlikely');
+    expect(LABEL_THRESHOLDS).toEqual({ lots: 70, filling: 40, tight: 15 });
+  });
+
+  test('unknown hours gives unknown-hours status and confidence lowered one step', () => {
+    const unknown: OpenState = { known: false, open: false };
+    const e = estimateSpot(spotWith({ confidence: 'high' }), ctx({ open: unknown }));
+    expect(e.status).toBe('unknown-hours');
+    expect(e.confidence).toBe('medium');
+    expect(e.percent).not.toBeNull();
+    expect(e.why).toContain('Hours unavailable');
+    expect(estimateSpot(spotWith({ confidence: 'medium' }), ctx({ open: unknown })).confidence).toBe('low');
+    expect(estimateSpot(spotWith({ confidence: 'low' }), ctx({ open: unknown })).confidence).toBe('low');
+  });
+});
+
+describe('PROFILES', () => {
+  const days: DayType[] = ['weekday', 'friday', 'saturday', 'sunday'];
+  test('every curve has 48 values in [0,1]', () => {
+    for (const id of Object.keys(PROFILES) as ProfileId[]) {
+      for (const d of days) {
+        const c = PROFILES[id][d];
+        expect(c).toHaveLength(48);
+        for (const v of c) {
+          expect(v).toBeGreaterThanOrEqual(0);
+          expect(v).toBeLessThanOrEqual(1);
+        }
+      }
+    }
+  });
+
+  test('big-library weekday peak between halfHour 22 and 32 is >= 0.7', () => {
+    expect(Math.max(...PROFILES['big-library'].weekday.slice(22, 33))).toBeGreaterThanOrEqual(0.7);
+  });
+
+  test('libraries are quiet before 9am; Sunday afternoon is busy for big libraries', () => {
+    expect(PROFILES['big-library'].weekday[12]).toBeLessThan(0.25);
+    expect(PROFILES['big-library'].sunday[30]).toBeGreaterThanOrEqual(0.6);
+  });
+
+  test('phase multipliers are pinned', () => {
+    expect(PHASE_MULTIPLIER['final-exams']).toBe(1.5);
+    expect(PHASE_MULTIPLIER.regular).toBe(1);
+  });
+});
+
+describe('forecast', () => {
+  const ctxAt = (d: Date): EstimateContext => {
+    const p = torontoParts(d);
+    return ctx({ at: d, halfHour: p.halfHour, open: { known: true, open: true, closesAt: OPEN.closesAt } });
+  };
+
+  test('stops at closesAt with 30-minute steps', () => {
+    const from = fromTorontoLocal('2026-10-14 21:00');
+    const pts = forecast(spotWith(), from, ctxAt);
+    expect(pts.map(p => p.at)).toEqual([
+      from.toISOString(),
+      fromTorontoLocal('2026-10-14 21:30').toISOString(),
+      fromTorontoLocal('2026-10-14 22:00').toISOString(),
+      fromTorontoLocal('2026-10-14 22:30').toISOString(),
+    ]);
+    expect(pts[0]).toHaveProperty('percent');
+    expect(pts[0]).toHaveProperty('label');
+  });
+
+  test('is capped at 48 points', () => {
+    const far: OpenState = { known: true, open: true, closesAt: fromTorontoLocal('2026-10-16 23:00') };
+    const pts = forecast(spotWith(), fromTorontoLocal('2026-10-14 00:00'), d => ({ ...ctxAt(d), open: far }));
+    expect(pts).toHaveLength(48);
+  });
+
+  test('before opening, runs to the next Toronto midnight', () => {
+    const closed = (d: Date): EstimateContext => ({
+      ...ctxAt(d),
+      open: { known: true, open: false, opensAt: fromTorontoLocal('2026-10-14 08:00') },
+    });
+    const from = fromTorontoLocal('2026-10-14 06:00');
+    const pts = forecast(spotWith(), from, closed);
+    expect(pts).toHaveLength(36);
+    expect(pts[0]!.label).toBe('Closed');
+    expect(pts.at(-1)!.at).toBe(fromTorontoLocal('2026-10-14 23:30').toISOString());
+  });
+});
+
+describe('estimateBookable', () => {
+  test('true gives 100 / Lots of space / high', () => {
+    expect(estimateBookable(true, OPEN)).toMatchObject({ status: 'open', percent: 100, label: 'Lots of space', confidence: 'high' });
+  });
+  test('false gives 0 / Very unlikely', () => {
+    expect(estimateBookable(false, OPEN)).toMatchObject({ percent: 0, label: 'Very unlikely', confidence: 'high' });
+  });
+  test('null gives percent null, low, unavailable reason', () => {
+    expect(estimateBookable(null, OPEN)).toMatchObject({
+      percent: null,
+      confidence: 'low',
+      why: ['Live room data unavailable'],
+    });
+  });
+  test('closed hours give the Closed estimate', () => {
+    const opensAt = fromTorontoLocal('2026-10-15 08:00');
+    const e = estimateBookable(true, { known: true, open: false, opensAt });
+    expect(e).toMatchObject({ status: 'closed', percent: null, label: 'Closed', opensAt: opensAt.toISOString() });
+  });
+  test('unknown hours keep the answer with status unknown-hours', () => {
+    expect(estimateBookable(true, { known: false, open: false }).status).toBe('unknown-hours');
+  });
+});

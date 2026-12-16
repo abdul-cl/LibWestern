@@ -97,3 +97,20 @@ export interface Spot {
   /** Defaults to the building's coords. */
   coords?: LatLng;
 }
+
+// ---- Estimates (lib/estimate/estimate.ts) ----
+
+export type Label = 'Lots of space' | 'Filling up' | 'Tight' | 'Very unlikely' | 'Closed';
+
+export interface Estimate {
+  status: 'open' | 'closed' | 'unknown-hours';
+  /** Seat chance 0-100; null when closed or there is no data. */
+  percent: number | null;
+  label: Label;
+  confidence: Confidence;
+  why: string[];
+  /** ISO instant. */
+  opensAt?: string;
+  /** ISO instant. */
+  closesAt?: string;
+}
