@@ -1,7 +1,7 @@
 # LibWestern — Design (data + backend phase)
 
 Date: 2026-12-16
-Status: draft, awaiting approval
+Status: approved by owner 2026-12-16 (with recommendations added)
 
 ## 1. Intent
 
@@ -135,7 +135,22 @@ All weights, curves, and multipliers live in one config module, so calibrating t
 - Storage is small: ~36 rooms × ~28 slots × 144 runs/day is ~145k rows/day, which would fill Neon's free tier quickly. So each run only stores **slots whose status changed since the last capture**, plus a per-building summary row per run: `(captured_at, lid, booked_ratio_next_2h, booked_ratio_today)`. The summary rows are what calibration uses.
 - `scripts/calibrate.ts` (later): fits each building's "normal booked ratio by phase × day type × half-hour" from the summary rows.
 
-### 6.7 API (consumed by the future map)
+### 6.7 Recommendations and alternatives
+
+Owner's request: help students who don't want a library, or whose library is packed, find **alternatives within Western**: recommended spots and niche "hidden gem" spots.
+
+- **Catalogue additions** (to `spots.ts`): `tip` (how to find it, e.g. "end of the 2nd-floor hallway, past the vending machines"), `gem: boolean` for lesser-known spots, `vibe` tags (`sunny`, `cozy`, `late-night`, `group-friendly`, `food-nearby`), and `groupMax`.
+- **Ranking** (pure, tested module `lib/recommend.ts`): score each open spot by:
+  - seat chance, weighted by confidence
+  - walking time from the user's starting point: straight-line distance between building coords × 1.3 ÷ 80 m/min (my call; good enough without a routing service)
+  - matches to preferences: noise level, outlets, food allowed, group size (for groups, a free bookable room ranks high)
+  - a small boost for `gem` spots, so they get surfaced
+  - Each result carries a short reason ("4 min walk · quiet · usually has space at this hour").
+- **Automatic alternatives:** when a spot's label is *Tight* or *Very unlikely*, its API response includes `alternatives`: the top 3 recommended spots near it. That way the map can show "Weldon 4th is packed. Try SSC 2nd floor lounge (3 min walk)".
+- **Endpoint:** `GET /api/recommend?at=&from=<spotId|lat,lng>&noise=&group=&outlets=&food=&noLibraries=true&limit=`.
+- **Empty lecture halls / classrooms:** the builder checks whether Western publishes a public classroom schedule (e.g. through the timetable). If so, use it to mark halls free right now. If not, include a curated set of halls known to be open to students, estimated by time of day and flagged `confidence: low`.
+
+### 6.8 API (consumed by the future map)
 
 - `GET /api/spots?at=ISO`: every spot with `status`, `estimate`, and (for buildings with LibCal rooms) a rooms summary (`x of y free now`).
 - `GET /api/spots/:id?at=ISO`: one spot, with its forecast for the rest of the day and per-room detail.
@@ -143,11 +158,11 @@ All weights, curves, and multipliers live in one config module, so calibrating t
 - `at` defaults to now, so you can answer "what will it be like at 7pm?".
 - Responses are typed (shared TS types), and Zod-validated at the edges.
 
-### 6.8 Temporary page
+### 6.9 Temporary page
 
 `/`: a plain table grouped by building and floor, showing chance %, label, confidence, rooms free, and a time picker. It's only for checking the data and will be replaced by the map.
 
-### 6.9 Quality
+### 6.10 Quality
 
 - Vitest unit tests for the estimator (phase lookup, closures, DST edges, clamping), the LibCal parser (fixture-based), and the hours resolver.
 - GitHub Actions CI: lint, typecheck, test on every push and PR.
@@ -161,6 +176,7 @@ All weights, curves, and multipliers live in one config module, so calibrating t
 - UI (3D map) comes later, described by the owner.
 - Repo: `github.com/abdul-cl/LibWestern` (empty at start).
 - Weldon: no floors or areas closed as of 2026-12-16.
+- Add recommended / niche alternative spots inside Western for students who want to avoid libraries or find them full (6.7).
 
 ## 8. My calls (owner can override)
 
