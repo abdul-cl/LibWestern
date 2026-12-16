@@ -62,6 +62,11 @@ describe('liveNudge', () => {
     expect(liveNudge({ bookedRatio: 0.7, normalRatio: 0.5, hoursAhead: 2 })).toBeCloseTo(0.05);
   });
 
+  test('past times (negative hoursAhead) do not exceed the cap', () => {
+    expect(liveNudge({ bookedRatio: 1, normalRatio: 0, hoursAhead: -2 })).toBeCloseTo(0.2);
+    expect(liveNudge({ bookedRatio: 0, normalRatio: 1, hoursAhead: -2 })).toBeCloseTo(-0.2);
+  });
+
   test('zero at hoursAhead >= 4', () => {
     expect(liveNudge({ bookedRatio: 1, normalRatio: 0, hoursAhead: 4 })).toBe(0);
     expect(liveNudge({ bookedRatio: 1, normalRatio: 0, hoursAhead: 9 })).toBe(0);
@@ -75,6 +80,24 @@ describe('estimateSpot', () => {
     expect(e.status).toBe('closed');
     expect(e.percent).toBeNull();
     expect(e.why).toEqual(['Renovation']);
+  });
+
+  test('indefinite spot closure never reports a guessed opensAt', () => {
+    const opensAt = fromTorontoLocal('2026-10-15 08:00');
+    const e = estimateSpot(spotWith({ closed: { reason: 'Renovation' } }), ctx({ open: { known: true, open: false, opensAt } }));
+    expect(e.status).toBe('closed');
+    expect(e).not.toHaveProperty('opensAt');
+  });
+
+  test('live signal moves percent: busy signal < none < quiet signal', () => {
+    const s = spotWith({ seats: 20 });
+    const at = (bookedRatio: number) =>
+      estimateSpot(s, ctx({ halfHour: 20, signal: { bookedRatio, normalRatio: 0.5, hoursAhead: 0 } })).percent!;
+    const none = estimateSpot(s, ctx({ halfHour: 20 })).percent!;
+    expect(none).toBeGreaterThan(20);
+    expect(none).toBeLessThan(80);
+    expect(at(1)).toBeLessThan(none);
+    expect(at(0)).toBeGreaterThan(none);
   });
 
   test('closed.until is inclusive through that Toronto date, then lifts', () => {

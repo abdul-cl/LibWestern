@@ -42,7 +42,7 @@ export function seatChance(seats: number, occupancy: number): number {
 export function liveNudge(signal?: LiveSignal): number {
   if (!signal) return 0;
   const raw = clamp((signal.bookedRatio - signal.normalRatio) * LIVE_GAIN, -LIVE_MAX_NUDGE, LIVE_MAX_NUDGE);
-  const fade = Math.max(0, 1 - signal.hoursAhead / LIVE_FADE_HOURS);
+  const fade = clamp(1 - signal.hoursAhead / LIVE_FADE_HOURS, 0, 1);
   return raw * fade || 0;
 }
 
@@ -70,7 +70,8 @@ function closedEstimate(why: string[], opensAt?: Date): Estimate {
 
 export function estimateSpot(spot: Spot, ctx: EstimateContext): Estimate {
   if (spot.closed && (!spot.closed.until || torontoParts(ctx.at).dateISO <= spot.closed.until)) {
-    return closedEstimate([spot.closed.reason], spot.closed.until ? undefined : ctx.open.opensAt);
+    // No opensAt: the building's next opening says nothing about when this spot reopens.
+    return closedEstimate([spot.closed.reason]);
   }
   if (ctx.open.known && !ctx.open.open) return closedEstimate([], ctx.open.opensAt);
 
