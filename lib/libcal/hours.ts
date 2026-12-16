@@ -1,0 +1,91 @@
+import { z } from 'zod';
+import type { DayHours, Interval } from '../types';
+
+// Only lib/libcal/ knows LibCal URLs and response shapes.
+const HOURS_URL = 'https://calendar.lib.uwo.ca/api_hours_grid.php?format=json&weeks=2';
+const USER_AGENT = 'LibWestern/0.1 (+https://github.com/abdul-cl/LibWestern)';
+const REFERER = 'https://calendar.lib.uwo.ca/allspaces';
+
+export type HoursMap = Map<number, Map<string, DayHours>>;
+
+const dayShape = z.object({
+  date: z.string(),
+  times: z.object({
+    status: z.string(),
+    hours: z.array(z.object({ from: z.string(), to: z.string() })).optional(),
+  }),
+});
+
+// weeks[] holds objects keyed by weekday name ("Sunday" ...); only the day entries matter.
+const feedShape = z.object({
+  locations: z.array(
+    z.object({
+      lid: z.number(),
+      weeks: z.array(z.record(z.string(), dayShape)),
+    }),
+  ),
+});
+
+/** "8am", "4:30pm", "12am" (midnight), "12pm" (noon) to "HH:MM" 24h; null if unrecognised. */
+function toHHMM(s: string): string | null {
+  const m = /^\s*(\d{1,2})(?::(\d{2}))?\s*([ap])m\s*$/i.exec(s);
+  if (!m) return null;
+  const h12 = Number(m[1]);
+  const min = m[2] === undefined ? 0 : Number(m[2]);
+  if (h12 < 1 || h12 > 12 || min > 59) return null;
+  const h = (h12 % 12) + (m[3].toLowerCase() === 'p' ? 12 : 0);
+  return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+}
+
+function dayHours(times: z.infer<typeof dayShape>['times']): DayHours {
+  switch (times.status) {
+    case 'closed':
+      return null;
+    case '24hours':
+      return [{ from: '00:00', to: '24:00' }];
+    case 'open': {
+      if (!times.hours || times.hours.length === 0) return 'unknown';
+      const out: Interval[] = [];
+      for (const h of times.hours) {
+        const from = toHHMM(h.from);
+        const to = toHHMM(h.to);
+        if (from === null || to === null) return 'unknown';
+        out.push({ from, to });
+      }
+      return out;
+    }
+    default:
+      return 'unknown'; // text, ByApp, not-set, anything new
+  }
+}
+
+/** Throws on a structurally invalid document; an odd day becomes 'unknown'. */
+export function parseLibcalHours(json: unknown): HoursMap {
+  const feed = feedShape.parse(json);
+  const result: HoursMap = new Map();
+  for (const loc of feed.locations) {
+    const days = new Map<string, DayHours>();
+    for (const week of loc.weeks) {
+      for (const day of Object.values(week)) days.set(day.date, dayHours(day.times));
+    }
+    result.set(loc.lid, days);
+  }
+  return result;
+}
+
+/** Never throws: null on any network, HTTP, JSON or parse failure. */
+export async function fetchLibcalHours(fetchImpl: typeof fetch = fetch): Promise<HoursMap | null> {
+  try {
+    const res = await fetchImpl(HOURS_URL, {
+      headers: { 'User-Agent': USER_AGENT, Referer: REFERER, Accept: 'application/json' },
+    });
+    if (!res.ok) return null;
+    return parseLibcalHours(await res.json());
+  } catch {
+    return null;
+  }
+}
+
+export function libcalLookup(map: HoursMap | null, lid: number): (dateISO: string) => DayHours {
+  return dateISO => map?.get(lid)?.get(dateISO) ?? 'unknown';
+}

@@ -18,3 +18,15 @@ export interface PhaseRange {
   start: string;
   end: string;
 }
+
+/** A span of open time on one day. "HH:MM" 24h. `to <= from` means it ends the next day; "00:00" to "24:00" is all day. */
+export interface Interval {
+  from: string;
+  to: string;
+}
+
+/** Intervals when open, null when closed, 'unknown' when hours could not be determined. */
+export type DayHours = Interval[] | null | 'unknown';
+
+/** Where a building's hours come from. */
+export type HoursRef = { source: 'libcal'; lid: number } | { source: 'static'; scheduleId: string };
