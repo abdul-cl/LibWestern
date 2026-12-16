@@ -1,36 +1,96 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# LibWestern
 
-## Getting Started
+LibWestern estimates where Western University students can find a study seat right now. It covers libraries by floor, the 36 bookable LibCal study rooms (with live availability), affiliate-college libraries, lecture halls, and lesser-known "hidden gem" spots, and it recommends alternatives when a place is likely full.
 
-First, run the development server:
+It is a student portfolio project. This repository is the backend: the estimator, the live-room integration, the recommender, a JSON API, and a snapshot collector. The page at `/` is a plain table for checking the data. A 3D campus map is the next phase and will replace it.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+> **Not affiliated with Western University.** LibWestern is an unofficial student project. It reads publicly available pages and feeds and is not endorsed by the university or its libraries.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  Browser --> API["Next.js API routes + check page"]
+  API --> Service["lib/service.ts"]
+  Service --> Grid["LibCal availability grid"]
+  Service --> Hours["LibCal hours feed"]
+  Service --> Data["data/* catalogue, calendar, hours"]
+  GHA["GitHub Actions (every 10 min)"] -->|"POST /api/collect"| API
+  API --> Neon[("Neon Postgres")]
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Pure modules (time, academic phase, opening hours, estimator, recommender, LibCal parsing) are unit-tested with no network. The service layer combines them with injected fetchers and an in-memory cache. If LibCal fails, the API still returns estimates, with `rooms.liveAvailable: false`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Data sources
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Source | Used for |
+| --- | --- |
+| LibCal availability grid: `POST https://calendar.lib.uwo.ca/spaces/availability/grid` (lids 1347 Business, 1348 Taylor, 1349 Weldon) | Live room bookings |
+| LibCal hours feed: `https://calendar.lib.uwo.ca/api_hours_grid.php?format=json&weeks=2` | Library opening hours |
+| Western Academic Calendar sessional dates (westerncalendar.uwo.ca), 2026-27 | Time-of-year phases (midterms, exams, reading week, ...) |
+| Curated catalogue in `data/` (sources commented in each file) | Buildings, spots, seat counts, static hours for non-library buildings |
 
-## Learn More
+Requests to LibCal are cached (grid 180 s per room location and date, failures 60 s; hours 6 h) and identify the project in the `User-Agent`. Only `lib/libcal/` knows LibCal URLs and response shapes.
 
-To learn more about Next.js, take a look at the following resources:
+## How estimates work
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Every spot gets a chance of finding a seat, a plain label, and a confidence. It is an estimate, not a measurement: nobody counts seats.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+1. **Typical pattern.** Each spot has a profile (big library, quiet library, small library, student centre, faculty lounge, lecture hall) giving how full that kind of place usually is for each half hour, by weekday, Friday, Saturday and Sunday.
+2. **Time of year.** That is multiplied by the academic phase, for example 1.5 in final exams, 1.25 in midterms, 0.5 in reading week, 0.35 in summer.
+3. **Live nudge.** For Weldon, Taylor and Business, if more rooms are booked than usual the spot is nudged busier, and if fewer are booked, quieter. The nudge is at most 20 points and fades to zero over 4 hours from now, so it only affects the near term. Room data is fetched only for dates up to 7 days ahead.
+4. **Seat chance.** Occupancy is turned into the chance of finding a seat, taking the number of seats into account (a 300-seat floor at 85% full still has seats; a 6-seat nook does not).
+5. **Label and confidence.** The chance maps to a label such as "Lots of space" or "Filling up". Confidence is low where seat counts are estimated and higher where they are official or live data applies. A closed spot is always shown as closed, with when it opens.
 
-## Deploy on Vercel
+The constants are in `lib/estimate/config.ts` and the logic in `lib/estimate/estimate.ts`. All time maths uses `America/Toronto`, including opening hours past midnight and DST days.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Recommendations and alternatives
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+`/api/recommend` ranks open spots by estimated chance (weighted by confidence), walking time from where you are, and your preferences: noise level, group size, outlets, food allowed, and excluding libraries. Spots under 15% and bookable rooms that are not free right now are left out. Hidden gems get a small bonus.
+
+Spots in `/api/spots` can carry `alternatives`: up to 3 nearby spots in other buildings that currently have space ("Lots of space" or "Filling up"). Closed spots are never recommended, and if everything is closed the result is empty. See `lib/recommend.ts`.
+
+## Snapshot pipeline
+
+A GitHub Actions cron (`.github/workflows/collect.yml`) calls `POST /api/collect` every 10 minutes. The collector stores only booking slot status changes plus one summary row per building per run in Neon Postgres (Drizzle schema in `db/`). The data is kept so the estimator can be calibrated against reality later. The workflow does nothing, with a notice, until its secrets are set.
+
+## Local setup
+
+Requires Node 22 or newer.
+
+```bash
+npm install
+npm run dev          # http://localhost:3000
+npm test             # Vitest, run with TZ=UTC
+npm run lint
+npm run typecheck
+npm run sync:rooms   # regenerate data/rooms.generated.ts from LibCal
+```
+
+The site and API work without a database. Only `/api/collect` needs `DATABASE_URL`.
+
+## Deployment (owner setup)
+
+1. Create a Neon project.
+2. Create a Vercel project from the GitHub repo.
+3. In Vercel, set `DATABASE_URL` (the Neon connection string) and `COLLECT_SECRET` (a long random string).
+4. Run `npm run db:migrate` with `DATABASE_URL` pointed at Neon.
+5. Add `LIBWESTERN_URL` (the deployed site URL) and `COLLECT_SECRET` as GitHub repo secrets.
+
+GitHub only runs scheduled workflows from the default branch, so collection starts once this is merged there.
+
+## API
+
+All times are Toronto time unless an offset is given. `at` defaults to now and must be from yesterday to 30 days ahead; a value without `Z` or an offset is read as Toronto wall time. Invalid input returns 400.
+
+| Endpoint | Purpose | Example |
+| --- | --- | --- |
+| `GET /api/spots?at=` | All spots with estimates, room counts and alternatives | `/api/spots?at=2026-12-17T14:00` |
+| `GET /api/spots/[id]?at=` | One spot with a forecast and room statuses | `/api/spots/weldon-3` |
+| `GET /api/rooms?lid=&date=` | Raw room availability for lid 1347, 1348 or 1349; date up to 7 days ahead | `/api/rooms?lid=1349&date=2026-12-17` |
+| `GET /api/recommend?from=&noise=&group=&outlets=&food=&noLibraries=&limit=&at=` | Ranked recommendations; `from` is a spot id or `lat,lng` | `/api/recommend?from=weldon-main&noise=quiet&outlets=true&limit=5` |
+| `POST /api/collect` | Snapshot collector; requires header `x-collect-secret` | `curl -X POST -H "x-collect-secret: $COLLECT_SECRET" $LIBWESTERN_URL/api/collect` |
+
+## Next phase
+
+A 3D campus map UI that replaces the check table at `/` and uses this API.
