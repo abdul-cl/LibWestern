@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { alternativesFor, recommend, walkMinutes, type Candidate } from '@/lib/recommend';
+import { alternativesFor, asciiSpaces, recommend, walkMinutes, type Candidate } from '@/lib/recommend';
 import type { Building, Estimate, Label, LatLng, Spot } from '@/lib/types';
 import type { RoomStatus } from '@/lib/libcal/grid';
 
@@ -62,6 +62,14 @@ function cand(id: string, bId: string, percent: number | null, over: { spot?: Pa
     room: over.room,
   };
 }
+
+describe('asciiSpaces', () => {
+  test('replaces narrow and non-breaking spaces with plain spaces', () => {
+    expect(asciiSpaces('3:00\u202fPM')).toBe('3:00 PM');
+    expect(asciiSpaces('3:00\u00a0PM')).toBe('3:00 PM');
+    expect(asciiSpaces('3:00 PM')).toBe('3:00 PM');
+  });
+});
 
 describe('walkMinutes', () => {
   test('Weldon to Taylor is 7 minutes', () => {

@@ -50,6 +50,11 @@ export function walkMinutes(a: LatLng, b: LatLng): number {
 
 const freeUntilFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Toronto', hour: 'numeric', minute: '2-digit' });
 
+/** Newer ICU/CLDR puts U+202F or U+00A0 before AM/PM; keep user-facing strings plain ASCII. */
+export function asciiSpaces(s: string): string {
+  return s.replace(/[\u202f\u00a0]/g, ' ');
+}
+
 function locationOf(c: Candidate): LatLng {
   return c.spot.coords ?? c.building.coords;
 }
@@ -94,7 +99,7 @@ function rank(cands: readonly Candidate[], q: RecommendQuery, limit: number): Re
     if (walk !== null) parts.push(`${walk} min walk`);
     parts.push(spot.noise);
     if (freeRoom && room?.freeUntil) {
-      parts.push(`free until ${freeUntilFormat.format(new Date(room.freeUntil))}`);
+      parts.push(`free until ${asciiSpaces(freeUntilFormat.format(new Date(room.freeUntil)))}`);
     } else {
       const phrase = LABEL_PHRASE[estimate.label];
       if (phrase) parts.push(phrase);
