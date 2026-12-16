@@ -18,6 +18,8 @@ export interface StaticSchedule {
   weekly: Record<0 | 1 | 2 | 3 | 4 | 5 | 6, Interval[] | null>;
   /** Per-date exceptions (YYYY-MM-DD, Toronto), e.g. holiday closures. */
   overrides?: Record<string, Interval[] | null>;
+  /** True when the hours are a best guess (no published source); estimates are then reported with low hours confidence. */
+  approximate?: boolean;
 }
 
 /** Hours that come from a hand-written weekly schedule. */

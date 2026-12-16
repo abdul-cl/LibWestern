@@ -77,6 +77,10 @@ describe('libcalLookup', () => {
   test('returns hours for known lid/date', () => {
     expect(libcalLookup(m, 3003)('2026-12-14')).toEqual([{ from: '08:00', to: '01:00' }]);
   });
+  test('a closed day is null, not unknown', () => {
+    expect(libcalLookup(m, 2996)('2026-12-14')).toBeNull(); // Education is closed all week in the capture
+    expect(libcalLookup(m, 2996)('2020-01-01')).toBe('unknown');
+  });
   test('missing lid, missing date, or null map is unknown', () => {
     expect(libcalLookup(m, 1)('2026-12-14')).toBe('unknown');
     expect(libcalLookup(m, 3003)('2020-01-01')).toBe('unknown');

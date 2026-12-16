@@ -45,6 +45,8 @@ export interface SpotView {
   spot: Spot & { coords: LatLng };
   building: { id: string; name: string };
   estimate: Estimate;
+  /** 'low' when the building's hours are approximate or could not be determined for the requested date. */
+  hoursConfidence: 'high' | 'low';
   rooms?: { free: number; total: number; liveAvailable: boolean };
   alternatives?: Recommendation[];
 }
@@ -63,6 +65,7 @@ interface Entry {
   spot: Spot;
   building: Building;
   estimate: Estimate;
+  hoursConfidence: 'high' | 'low';
   room?: RoomStatus;
   rooms?: { free: number; total: number; liveAvailable: boolean };
 }
@@ -84,6 +87,16 @@ function hoursLookupFor(b: Building, hoursMap: HoursMap | null): HoursLookup {
   if (b.hours.source === 'libcal') return libcalLookup(hoursMap, b.hours.lid);
   const schedule = STATIC_SCHEDULES[b.hours.scheduleId];
   return schedule ? staticLookup(schedule) : () => 'unknown';
+}
+
+/** True when the building's hours come from a static schedule marked approximate. */
+function hoursApproximate(b: Building): boolean {
+  return b.hours.source === 'static' && STATIC_SCHEDULES[b.hours.scheduleId]?.approximate === true;
+}
+
+/** A spot closure is in effect on the Toronto date of `at` (`until` is inclusive). */
+function spotClosed(spot: Spot, at: Date): boolean {
+  return !!spot.closed && (!spot.closed.until || torontoParts(at).dateISO <= spot.closed.until);
 }
 
 function gridWindowOpen(at: Date, now: Date): boolean {
@@ -158,6 +171,7 @@ function contextAt(rc: RequestContext, spot: Spot, building: Building, t: Date):
     dayType: dayTypeOf(parts, HOLIDAYS),
     halfHour: parts.halfHour,
     open,
+    ...(hoursApproximate(building) ? { hoursApproximate: true } : {}),
     ...(signal ? { signal } : {}),
   };
 }
@@ -168,15 +182,26 @@ function buildEntries(rc: RequestContext): Entry[] {
     const building = rc.buildings.get(spot.buildingId);
     if (!building) continue;
     const ctx = contextAt(rc, spot, building, rc.at);
+    const hoursConfidence: Entry['hoursConfidence'] =
+      hoursApproximate(building) || hoursLookupFor(building, rc.hoursMap)(torontoParts(rc.at).dateISO) === 'unknown'
+        ? 'low'
+        : 'high';
 
-    if (spot.kind === 'bookable-room') {
+    // A closed bookable room falls through to estimateSpot, which handles `closed` first.
+    if (spot.kind === 'bookable-room' && !spotClosed(spot, rc.at)) {
       const statuses = spot.libcal ? rc.statusesByLid(spot.libcal.lid) : null;
       const room = statuses?.find(r => r.eid === spot.libcal?.eid);
-      entries.push({ spot, building, estimate: estimateBookable(room ? room.freeNow : null, ctx.open), ...(room ? { room } : {}) });
+      entries.push({
+        spot,
+        building,
+        estimate: estimateBookable(room ? room.freeNow : null, ctx.open),
+        hoursConfidence,
+        ...(room ? { room } : {}),
+      });
       continue;
     }
 
-    const entry: Entry = { spot, building, estimate: estimateSpot(spot, ctx) };
+    const entry: Entry = { spot, building, estimate: estimateSpot(spot, ctx), hoursConfidence };
     if (spot.kind === 'library-floor' && building.spacesLid !== undefined) {
       const statuses = rc.statusesByLid(building.spacesLid);
       entry.rooms = {
@@ -199,6 +224,7 @@ function toView(e: Entry, candidates: Candidate[]): SpotView {
     spot: { ...e.spot, coords: e.spot.coords ?? e.building.coords },
     building: { id: e.building.id, name: e.building.name },
     estimate: e.estimate,
+    hoursConfidence: e.hoursConfidence,
   };
   if (e.rooms) view.rooms = e.rooms;
   if (e.estimate.label === 'Tight' || e.estimate.label === 'Very unlikely') {
@@ -233,7 +259,10 @@ export async function getSpotDetail(id: string, at: Date, deps: Deps = defaultDe
       at,
       t => contextAt(rc, spot, building, t),
       spot.kind === 'bookable-room'
-        ? ctx => estimateBookable(entry.room ? freeAt(entry.room, ctx.at) : null, ctx.open)
+        ? ctx =>
+            spotClosed(spot, ctx.at)
+              ? estimateSpot(spot, ctx)
+              : estimateBookable(entry.room ? freeAt(entry.room, ctx.at) : null, ctx.open)
         : undefined,
     ),
   };

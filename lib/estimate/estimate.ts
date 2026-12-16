@@ -29,6 +29,8 @@ export interface EstimateContext {
   halfHour: number;
   open: OpenState;
   signal?: LiveSignal;
+  /** True when the building's hours are a best guess (no published source). */
+  hoursApproximate?: boolean;
 }
 
 const clamp = (x: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, x));
@@ -53,16 +55,18 @@ function labelFor(percent: number): Label {
   return 'Very unlikely';
 }
 
+const APPROXIMATE_HOURS = 'Hours approximate';
+
 function lowered(c: Confidence): Confidence {
   return c === 'high' ? 'medium' : 'low';
 }
 
-function closedEstimate(why: string[], opensAt?: Date): Estimate {
+function closedEstimate(why: string[], opensAt?: Date, confidence: Confidence = 'high'): Estimate {
   return {
     status: 'closed',
     percent: null,
     label: 'Closed',
-    confidence: 'high',
+    confidence,
     why,
     ...(opensAt ? { opensAt: opensAt.toISOString() } : {}),
   };
@@ -73,7 +77,11 @@ export function estimateSpot(spot: Spot, ctx: EstimateContext): Estimate {
     // No opensAt: the building's next opening says nothing about when this spot reopens.
     return closedEstimate([spot.closed.reason]);
   }
-  if (ctx.open.known && !ctx.open.open) return closedEstimate([], ctx.open.opensAt);
+  if (ctx.open.known && !ctx.open.open) {
+    return ctx.hoursApproximate
+      ? closedEstimate([APPROXIMATE_HOURS], ctx.open.opensAt, 'low')
+      : closedEstimate([], ctx.open.opensAt);
+  }
 
   const occ0 = PROFILES[spot.profile][ctx.dayType][ctx.halfHour] ?? 0;
   const nudge = liveNudge(ctx.signal);
@@ -89,11 +97,14 @@ export function estimateSpot(spot: Spot, ctx: EstimateContext): Estimate {
 
   const known = ctx.open.known;
   if (!known) why.push('Hours unavailable');
+  if (ctx.hoursApproximate) why.push(APPROXIMATE_HOURS);
+  // Unknown or approximate hours each cost one confidence step, but never two.
+  const confidence = known && !ctx.hoursApproximate ? spot.confidence : lowered(spot.confidence);
   return {
     status: known ? 'open' : 'unknown-hours',
     percent,
     label: labelFor(percent),
-    confidence: known ? spot.confidence : lowered(spot.confidence),
+    confidence,
     why,
     ...(ctx.open.closesAt ? { closesAt: ctx.open.closesAt.toISOString() } : {}),
   };

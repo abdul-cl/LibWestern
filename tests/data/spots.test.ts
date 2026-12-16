@@ -3,6 +3,7 @@ import { BUILDINGS } from '@/data/buildings';
 import { STATIC_SCHEDULES } from '@/data/hours';
 import { LIBCAL_ROOMS } from '@/data/rooms.generated';
 import { SPOTS } from '@/data/spots';
+import { staticLookup } from '@/lib/hours';
 import hoursFeed from '../fixtures/libcal-hours.json';
 
 // Locations in the hours feed that are not places to sit:
@@ -115,5 +116,34 @@ describe('catalogue', () => {
       expect(s.confidence, s.id).toBe('low');
       expect(s.tip, s.id).toMatch(/no class/i);
     }
+  });
+});
+
+describe('user-facing tips', () => {
+  test('no citation keys or developer notes in tips', () => {
+    for (const s of SPOTS) {
+      if (!s.tip) continue;
+      expect(s.tip, s.id).not.toMatch(/\[[A-Za-z0-9]+\]/);
+      expect(s.tip, s.id).not.toMatch(/we use|building hours/i);
+    }
+  });
+});
+
+describe('static schedules', () => {
+  test('every schedule is closed through winter break and reopens Jan 4', () => {
+    for (const s of Object.values(STATIC_SCHEDULES)) {
+      const look = staticLookup(s);
+      for (const d of ['2026-12-23', '2026-12-24', '2026-12-31', '2027-01-02', '2027-01-03']) {
+        expect(look(d), `${s.id} ${d}`).toBeNull();
+      }
+      expect(s.overrides?.['2027-01-04'], s.id).toBeUndefined();
+      expect(s.overrides?.['2026-12-22'], s.id).toBeUndefined();
+    }
+  });
+
+  test('default-academic and kings-library are approximate; ucc is not', () => {
+    expect(STATIC_SCHEDULES['default-academic'].approximate).toBe(true);
+    expect(STATIC_SCHEDULES['kings-library'].approximate).toBe(true);
+    expect(STATIC_SCHEDULES.ucc.approximate).toBeUndefined();
   });
 });

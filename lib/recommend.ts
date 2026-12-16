@@ -105,6 +105,7 @@ function rank(cands: readonly Candidate[], q: RecommendQuery, limit: number): Re
       if (phrase) parts.push(phrase);
     }
     if (spot.gem) parts.push('hidden gem');
+    if (estimate.status === 'unknown-hours') parts.push('hours unknown');
 
     out.push({ spotId: spot.id, score, walkMinutes: walk, reason: parts.join(' · ') });
   }

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { addDaysISO, fromTorontoLocal, torontoParts } from '@/lib/time';
 import type { LatLng } from '@/lib/types';
 
-export const CACHE_CONTROL = 's-maxage=60, stale-while-revalidate=120';
+export const CACHE_CONTROL = 's-maxage=30, stale-while-revalidate=30';
 export const ROOM_LIDS: readonly number[] = [1347, 1348, 1349];
 
 const DAY_MS = 86_400_000;

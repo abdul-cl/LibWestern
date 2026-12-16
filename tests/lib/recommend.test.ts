@@ -154,6 +154,12 @@ describe('recommend', () => {
     expect(p.score).toBeCloseTo(0.8 - 0.3);
   });
 
+  test('unknown hours adds "hours unknown" as the last reason part', () => {
+    const c = cand('u', 'b', 80, { spot: { gem: true }, est: { status: 'unknown-hours' } });
+    expect(recommend([c], {})[0].reason).toBe('quiet · usually has space at this hour · hidden gem · hours unknown');
+    expect(recommend([cand('k', 'b', 80)], {})[0].reason).not.toContain('hours unknown');
+  });
+
   test('reason format', () => {
     const c = cand('a', 'b1', 80, { spot: { gem: true, noise: 'quiet' }, b: building('b1', TAYLOR) });
     const [r] = recommend([c], { from: { lat: 43.0105, lng: -81.2735 } });

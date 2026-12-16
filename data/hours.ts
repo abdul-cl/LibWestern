@@ -1,15 +1,27 @@
 import type { StaticSchedule } from '@/lib/hours';
+import { addDaysISO } from '@/lib/time';
 
 // Hand-written schedules for non-library buildings (library hours come from LibCal).
 
 const weekdays = (from: string, to: string) => [{ from, to }];
+
+// Winter-break closure: every date from Dec 23, 2026 through Jan 3, 2027 inclusive (covers Dec 25, Dec 26 and Jan 1).
+// Source: Western Academic Calendar Sessional Dates 2026/27: 'Winter Break - All Years' Dec 23, 2026 - Jan 3, 2027
+// (westerncalendar.uwo.ca); Western's 2025-26 holiday closure ran Dec 23, 2025 - Jan 5, 2026.
+// Approximate: building-specific closure dates for 2026-27 not yet published.
+function closedRange(from: string, to: string): Record<string, null> {
+  const out: Record<string, null> = {};
+  for (let d = from; d <= to; d = addDaysISO(d, 1)) out[d] = null;
+  return out;
+}
+const WINTER_BREAK = closedRange('2026-12-23', '2027-01-03');
 
 export const STATIC_SCHEDULES: Record<string, StaticSchedule> = {
   // University Community Centre.
   // Source: Western USC contact page, https://westernusc.ca/contact-us
   //   "Monday - Friday 6:00 am - 8:00 pm; Saturday-Sunday 8:00 am - 5:00 pm; Stat holidays building will be closed".
   // Another (older-looking) USC page lists 8:30-4:30 weekdays; we use the newer one. Verify at (519) 661-3574.
-  // Statutory-holiday closures below are approximate: add dates as the term calendar firms up.
+  // Statutory-holiday closures are approximate: only the winter break is listed; add dates as the term calendar firms up.
   ucc: {
     id: 'ucc',
     weekly: {
@@ -21,16 +33,13 @@ export const STATIC_SCHEDULES: Record<string, StaticSchedule> = {
       5: weekdays('06:00', '20:00'),
       6: weekdays('08:00', '17:00'),
     },
-    overrides: {
-      '2026-12-25': null, // Christmas Day
-      '2026-12-26': null, // Boxing Day
-      '2027-01-01': null, // New Year's Day
-    },
+    overrides: WINTER_BREAK,
   },
 
   // Generic academic building (classroom/lounge areas). approximate: no published source.
   'default-academic': {
     id: 'default-academic',
+    approximate: true,
     weekly: {
       0: null,
       1: weekdays('07:30', '22:00'),
@@ -40,11 +49,7 @@ export const STATIC_SCHEDULES: Record<string, StaticSchedule> = {
       5: weekdays('07:30', '18:00'),
       6: weekdays('09:00', '17:00'),
     },
-    overrides: {
-      '2026-12-25': null,
-      '2026-12-26': null,
-      '2027-01-01': null,
-    },
+    overrides: WINTER_BREAK,
   },
 
   // King's University College, Cardinal Carter Library.
@@ -52,6 +57,7 @@ export const STATIC_SCHEDULES: Record<string, StaticSchedule> = {
   //   "8:00 a.m. to 10:00 p.m. on weekdays; 8:00 a.m. to 8:00 p.m. on weekends" (exam period). approximate outside exams.
   'kings-library': {
     id: 'kings-library',
+    approximate: true,
     weekly: {
       0: weekdays('08:00', '20:00'),
       1: weekdays('08:00', '22:00'),
@@ -61,10 +67,6 @@ export const STATIC_SCHEDULES: Record<string, StaticSchedule> = {
       5: weekdays('08:00', '22:00'),
       6: weekdays('08:00', '20:00'),
     },
-    overrides: {
-      '2026-12-25': null,
-      '2026-12-26': null,
-      '2027-01-01': null,
-    },
+    overrides: WINTER_BREAK,
   },
 };

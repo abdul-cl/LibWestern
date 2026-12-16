@@ -277,3 +277,34 @@ describe('estimateBookable', () => {
     expect(estimateBookable(true, { known: false, open: false }).status).toBe('unknown-hours');
   });
 });
+
+describe('approximate hours', () => {
+  test('lowers confidence one step and says so', () => {
+    const e = estimateSpot(spotWith({ confidence: 'high' }), ctx({ hoursApproximate: true }));
+    expect(e.status).toBe('open');
+    expect(e.confidence).toBe('medium');
+    expect(e.why).toContain('Hours approximate');
+    expect(estimateSpot(spotWith({ confidence: 'medium' }), ctx({ hoursApproximate: true })).confidence).toBe('low');
+    expect(estimateSpot(spotWith({ confidence: 'low' }), ctx({ hoursApproximate: true })).confidence).toBe('low');
+    expect(estimateSpot(spotWith({ confidence: 'high' }), ctx()).why).not.toContain('Hours approximate');
+  });
+
+  test('closed because the approximate hours say so: low confidence', () => {
+    const opensAt = fromTorontoLocal('2026-10-15 07:30');
+    const e = estimateSpot(spotWith(), ctx({ hoursApproximate: true, open: { known: true, open: false, opensAt } }));
+    expect(e).toMatchObject({ status: 'closed', confidence: 'low', opensAt: opensAt.toISOString() });
+    expect(e.why).toContain('Hours approximate');
+  });
+
+  test('a spot closure is unaffected by approximate hours', () => {
+    const e = estimateSpot(spotWith({ closed: { reason: 'Renovation' } }), ctx({ hoursApproximate: true }));
+    expect(e).toMatchObject({ status: 'closed', confidence: 'high', why: ['Renovation'] });
+  });
+
+  test('unknown hours and approximate lower confidence only once', () => {
+    const e = estimateSpot(spotWith({ confidence: 'high' }), ctx({ hoursApproximate: true, open: { known: false, open: false } }));
+    expect(e.status).toBe('unknown-hours');
+    expect(e.confidence).toBe('medium');
+    expect(e.why).toContain('Hours unavailable');
+  });
+});

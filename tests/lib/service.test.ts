@@ -268,3 +268,74 @@ describe('getRecommendations', () => {
     expect(r?.map(x => x.spotId)).toContain('room-1');
   });
 });
+
+describe('closed libraries and approximate hours', () => {
+  const closedAllDay = (): HoursMap => {
+    const days = new Map<string, DayHours>();
+    for (let d = 10; d <= 28; d++) days.set(`2026-12-${d}`, null);
+    return new Map([[1, days], [2, hoursMap(allDay).get(2) as Map<string, DayHours>]]);
+  };
+
+  test('a library closed all day is Closed (not unknown-hours) at daytime and is not recommended at 03:00', async () => {
+    const d = deps({ hours: closedAllDay() });
+    const views = await getSpotsView(now, d);
+    for (const id of ['lib-tight', 'lib-lots']) {
+      expect(byId(views, id).estimate.status).toBe('closed');
+      expect(byId(views, id).estimate.label).toBe('Closed');
+    }
+    const night = new Date('2026-12-16T08:00:00Z'); // 03:00 Toronto
+    const lib = [spot('lib-lots', 'lib', { seats: 1000, floorWeight: 0.001 })];
+    expect(await getRecommendations({}, night, deps({ hours: closedAllDay(), spots: lib }))).toEqual([]);
+  });
+
+  test('a closed bookable room is Closed with its reason even when its room is free', async () => {
+    const closedRoom = [spot('room-1', 'lib', { kind: 'bookable-room', seats: 6, libcal: { lid: LID, eid: 1 }, closed: { reason: 'Renovation' } })];
+    const d = deps({ spots: closedRoom });
+    const views = await getSpotsView(now, d);
+    expect(views[0].estimate).toMatchObject({ status: 'closed', label: 'Closed', why: ['Renovation'] });
+    const detail = await getSpotDetail('room-1', now, d);
+    expect(detail?.forecast.every(p => p.label === 'Closed')).toBe(true);
+    // Expired closure no longer applies.
+    const expired = [spot('room-1', 'lib', { kind: 'bookable-room', seats: 6, libcal: { lid: LID, eid: 1 }, closed: { reason: 'Renovation', until: '2026-12-15' } })];
+    expect((await getSpotsView(now, deps({ spots: expired })))[0].estimate.label).toBe('Lots of space');
+  });
+
+  test('approximate static hours: hoursConfidence low and an "Hours approximate" why; libcal hours are high', async () => {
+    const withStatic: Building[] = [
+      ...buildings,
+      { id: 'dept', name: 'Dept', coords: { lat: 43.001, lng: -81.001 }, hours: { source: 'static', scheduleId: 'default-academic' }, isLibrary: false },
+    ];
+    const sp = [
+      spot('dept-lounge', 'dept', { kind: 'informal', seats: 1000, floorWeight: 0.001, profile: 'faculty-lounge' }),
+      spot('hall-lots', 'hall', { kind: 'informal', seats: 1000, floorWeight: 0.001, profile: 'faculty-lounge' }),
+    ];
+    const views = await getSpotsView(now, deps({ buildings: withStatic, spots: sp })); // Wed 10:30
+    const dept = byId(views, 'dept-lounge');
+    expect(dept.estimate.status).toBe('open');
+    expect(dept.hoursConfidence).toBe('low');
+    expect(dept.estimate.why).toContain('Hours approximate');
+    expect(dept.estimate.confidence).toBe('low'); // medium lowered one step
+    expect(byId(views, 'hall-lots').hoursConfidence).toBe('high');
+    expect(byId(views, 'hall-lots').estimate.why).not.toContain('Hours approximate');
+    // Approximate hours also carry through the forecast.
+    const detail = await getSpotDetail('dept-lounge', now, deps({ buildings: withStatic, spots: sp }));
+    expect(detail?.hoursConfidence).toBe('low');
+  });
+
+  test('closed by approximate hours (winter break): Closed with low confidence', async () => {
+    const withStatic: Building[] = [
+      { id: 'dept', name: 'Dept', coords: { lat: 43.001, lng: -81.001 }, hours: { source: 'static', scheduleId: 'default-academic' }, isLibrary: false },
+    ];
+    const sp = [spot('dept-lounge', 'dept', { kind: 'informal' })];
+    const xmas = new Date('2026-12-24T15:00:00Z');
+    const v = (await getSpotsView(xmas, deps({ buildings: withStatic, spots: sp })))[0];
+    expect(v.estimate).toMatchObject({ status: 'closed', confidence: 'low' });
+    expect(v.estimate.why).toContain('Hours approximate');
+    expect(v.hoursConfidence).toBe('low');
+  });
+
+  test('unknown hours lookup gives hoursConfidence low', async () => {
+    const views = await getSpotsView(now, deps({ hours: null }));
+    expect(byId(views, 'hall-lots').hoursConfidence).toBe('low');
+  });
+});

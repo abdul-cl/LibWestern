@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { cached } from '../cache';
+import type { HoursLookup } from '../hours';
 import type { DayHours, Interval } from '../types';
 
 // Only lib/libcal/ knows LibCal URLs and response shapes.
@@ -97,6 +98,10 @@ export function fetchLibcalHoursCached(): Promise<HoursMap | null> {
   });
 }
 
-export function libcalLookup(map: HoursMap | null, lid: number): (dateISO: string) => DayHours {
-  return dateISO => map?.get(lid)?.get(dateISO) ?? 'unknown';
+export function libcalLookup(map: HoursMap | null, lid: number): HoursLookup {
+  return dateISO => {
+    // null is a real answer (closed all day); only an absent entry is unknown.
+    const v = map?.get(lid)?.get(dateISO);
+    return v === undefined ? 'unknown' : v;
+  };
 }
