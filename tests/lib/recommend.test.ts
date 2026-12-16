@@ -120,6 +120,12 @@ describe('recommend', () => {
     expect(out.map(r => r.spotId)).toEqual(['room', 'lounge']);
   });
 
+  test('group asking for silent noise still gets non-silent candidates (query noise only affects score)', () => {
+    const quiet = cand('quiet', 'b1', 80, { spot: { noise: 'quiet' } });
+    const silent = cand('silent', 'b2', 99, { spot: { noise: 'silent' } });
+    expect(recommend([quiet, silent], { group: 4, noise: 'silent' }).map(r => r.spotId)).toEqual(['quiet']);
+  });
+
   test('gem boost breaks a near-tie', () => {
     const plain = cand('plain', 'b1', 60);
     const gem = cand('gem', 'b2', 55, { spot: { gem: true } });

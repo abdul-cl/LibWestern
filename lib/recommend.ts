@@ -62,7 +62,7 @@ function eligible(c: Candidate, q: RecommendQuery): boolean {
   if (q.food && !spot.amenities.includes('food-allowed')) return false;
   const group = q.group ?? 1;
   if (group > 1 && (spot.groupMax ?? Infinity) < group) return false;
-  if (group > 1 && (q.noise === 'silent' || spot.noise === 'silent')) return false;
+  if (group > 1 && spot.noise === 'silent') return false;
   if (spot.kind === 'bookable-room' && (!room || !room.freeNow || room.capacity < group)) return false;
   return true;
 }
