@@ -5,9 +5,16 @@ on:
     - cron: '*/10 * * * *'
   workflow_dispatch:
 
+permissions: {}
+
+concurrency:
+  group: collect
+  cancel-in-progress: false
+
 jobs:
   collect:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Call /api/collect
         env:
@@ -18,4 +25,4 @@ jobs:
             echo "::notice::LIBWESTERN_URL or COLLECT_SECRET is not set; skipping collection."
             exit 0
           fi
-          curl -fsS -X POST "$LIBWESTERN_URL/api/collect" -H "x-collect-secret: $COLLECT_SECRET"
+          curl -fsS --max-time 60 -X POST "$LIBWESTERN_URL/api/collect" -H "x-collect-secret: $COLLECT_SECRET"

@@ -30,7 +30,7 @@ Pure modules (time, academic phase, opening hours, estimator, recommender, LibCa
 | Western Academic Calendar sessional dates (westerncalendar.uwo.ca), 2026-27 | Time-of-year phases (midterms, exams, reading week, ...) |
 | Curated catalogue in `data/` (sources commented in each file) | Buildings, spots, seat counts, static hours for non-library buildings |
 
-Requests to LibCal are cached (grid 180 s per room location and date, failures 60 s; hours 6 h) and identify the project in the `User-Agent`. Only `lib/libcal/` knows LibCal URLs and response shapes.
+Requests to LibCal are cached (grid 180 s per room location and date, failures 60 s; hours 6 h) and identify the project in the `User-Agent`. API responses add an edge cache of `s-maxage=30, stale-while-revalidate=30`, so live room data stays only a few minutes old. Only `lib/libcal/` knows LibCal URLs and response shapes.
 
 ## How estimates work
 
@@ -40,7 +40,9 @@ Every spot gets a chance of finding a seat, a plain label, and a confidence. It 
 2. **Time of year.** That is multiplied by the academic phase, for example 1.5 in final exams, 1.25 in midterms, 0.5 in reading week, 0.35 in summer.
 3. **Live nudge.** For Weldon, Taylor and Business, if more rooms are booked than usual the spot is nudged busier, and if fewer are booked, quieter. The nudge is at most 20 points and fades to zero over 4 hours from now, so it only affects the near term. Room data is fetched only for dates up to 7 days ahead.
 4. **Seat chance.** Occupancy is turned into the chance of finding a seat, taking the number of seats into account (a 300-seat floor at 85% full still has seats; a 6-seat nook does not).
-5. **Label and confidence.** The chance maps to a label such as "Lots of space" or "Filling up". Confidence is low where seat counts are estimated and higher where they are official or live data applies. A closed spot is always shown as closed, with when it opens.
+5. **Label and confidence.** The chance maps to a label such as "Lots of space" or "Filling up". Confidence is low where seat counts are estimated and higher where they are official or live data applies. A spot that is closed is always shown as closed: spots the catalogue marks closed (for example a renovation) show the reason and no reopening time, while spots closed by their building's hours show when they open next, when known.
+
+Opening hours come from the LibCal feed for libraries and from hand-written schedules for other buildings. Some of those schedules are approximate (no published source). For them, confidence is lowered one step, the `why` list includes "Hours approximate", a closed result is shown with low confidence, and each spot in `/api/spots` carries `hoursConfidence: "low"`. `hoursConfidence` is also `"low"` when the hours for the requested date could not be determined (the estimate is then marked `unknown-hours`); otherwise it is `"high"`. The static schedules treat Dec 23, 2026 to Jan 3, 2027 as winter-break closure (Western's academic calendar; building-specific dates are not yet published), so non-library buildings show as closed then.
 
 The constants are in `lib/estimate/config.ts` and the logic in `lib/estimate/estimate.ts`. All time maths uses `America/Toronto`, including opening hours past midnight and DST days.
 
@@ -56,7 +58,7 @@ A GitHub Actions cron (`.github/workflows/collect.yml`) calls `POST /api/collect
 
 ## Local setup
 
-Requires Node 22 or newer.
+Requires Node 22.13 or newer.
 
 ```bash
 npm install
@@ -79,9 +81,15 @@ The site and API work without a database. Only `/api/collect` needs `DATABASE_UR
 
 GitHub only runs scheduled workflows from the default branch, so collection starts once this is merged there.
 
+Things to keep an eye on:
+
+- Keep the GitHub repo public. The 10-minute schedule uses about 4,400 Actions minutes a month; private repos get 2,000 free.
+- GitHub disables scheduled workflows in public repos after 60 days without repository activity. Collection then stops silently; push a commit or re-enable the workflow.
+- Check Neon's free-tier compute allowance against a database that wakes every 10 minutes.
+
 ## API
 
-All times are Toronto time unless an offset is given. `at` defaults to now and must be from yesterday to 30 days ahead; a value without `Z` or an offset is read as Toronto wall time. Invalid input returns 400.
+`at` defaults to now and must be from yesterday to 30 days ahead. An `at` value without `Z` or an offset is read as Toronto wall time; timestamps in responses are UTC ISO-8601 instants. The GET endpoints return 400 for invalid input; `POST /api/collect` returns 401 for a bad or missing secret and 502 when every location failed.
 
 | Endpoint | Purpose | Example |
 | --- | --- | --- |
