@@ -89,4 +89,31 @@ describe('catalogue', () => {
       }
     }
   });
+
+  test('isLibrary agrees with the spots: library floors only in libraries, informal spots only outside', () => {
+    const byId = new Map(BUILDINGS.map((b) => [b.id, b]));
+    for (const s of SPOTS.filter((x) => x.kind === 'library-floor')) expect(byId.get(s.buildingId)?.isLibrary, s.id).toBe(true);
+    for (const s of SPOTS.filter((x) => x.kind === 'informal')) expect(byId.get(s.buildingId)?.isLibrary, s.id).toBe(false);
+  });
+
+  test('every libcal hours ref exists in the hours feed', () => {
+    const feedLids = new Set((hoursFeed.locations as { lid: number }[]).map((l) => l.lid));
+    for (const b of BUILDINGS) if (b.hours.source === 'libcal') expect(feedLids.has(b.hours.lid), b.id).toBe(true);
+  });
+
+  test('confidence labelling is honest', () => {
+    for (const s of SPOTS) {
+      if (s.seatsSource === 'estimated') expect(s.confidence, s.id).not.toBe('high');
+      if (s.seatsSource === 'official') expect(['medium', 'high'], s.id).toContain(s.confidence);
+    }
+  });
+
+  test('lecture-hall spots exist and are all low confidence', () => {
+    const halls = SPOTS.filter((s) => s.profile === 'lecture-hall');
+    expect(halls.length).toBeGreaterThanOrEqual(3);
+    for (const s of halls) {
+      expect(s.confidence, s.id).toBe('low');
+      expect(s.tip, s.id).toMatch(/no class/i);
+    }
+  });
 });

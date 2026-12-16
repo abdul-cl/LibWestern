@@ -36,4 +36,6 @@ export const BUILDINGS: readonly Building[] = [
   { id: 'rec-centre', name: 'Western Student Recreation Centre', coords: { lat: 43.0031349, lng: -81.274268 }, hours: academic, isLibrary: false }, // OSM
   { id: 'somerville', name: 'Somerville House', coords: { lat: 43.0076917, lng: -81.2742818 }, hours: academic, isLibrary: false }, // OSM
   { id: 'fims-nursing', name: 'FIMS & Nursing Building', coords: { lat: 43.0099, lng: -81.2762 }, hours: academic, isLibrary: false }, // approx
+  { id: 'nsc', name: 'Natural Sciences Centre', coords: { lat: 43.0107, lng: -81.2738 }, hours: academic, isLibrary: false }, // approx (beside Taylor Library)
+  { id: 'middlesex', name: 'Middlesex College', coords: { lat: 43.0093783, lng: -81.2701132 }, hours: academic, isLibrary: false }, // OSM
 ];
