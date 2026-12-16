@@ -104,7 +104,7 @@ export function estimateBookable(free: boolean | null, open: OpenState): Estimat
   const status = open.known ? 'open' : 'unknown-hours';
   const closes = open.closesAt ? { closesAt: open.closesAt.toISOString() } : {};
   if (free === null) {
-    return { status, percent: null, label: 'Very unlikely', confidence: 'low', why: ['Live room data unavailable'], ...closes };
+    return { status, percent: null, label: 'Unknown', confidence: 'low', why: ['Live room data unavailable'], ...closes };
   }
   return free
     ? { status, percent: 100, label: 'Lots of space', confidence: 'high', why: [], ...closes }

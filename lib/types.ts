@@ -100,7 +100,7 @@ export interface Spot {
 
 // ---- Estimates (lib/estimate/estimate.ts) ----
 
-export type Label = 'Lots of space' | 'Filling up' | 'Tight' | 'Very unlikely' | 'Closed';
+export type Label = 'Lots of space' | 'Filling up' | 'Tight' | 'Very unlikely' | 'Closed' | 'Unknown';
 
 export interface Estimate {
   status: 'open' | 'closed' | 'unknown-hours';

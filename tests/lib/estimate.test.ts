@@ -236,9 +236,11 @@ describe('estimateBookable', () => {
   test('false gives 0 / Very unlikely', () => {
     expect(estimateBookable(false, OPEN)).toMatchObject({ percent: 0, label: 'Very unlikely', confidence: 'high' });
   });
-  test('null gives percent null, low, unavailable reason', () => {
+  test('null gives Unknown, percent null, low, unavailable reason', () => {
     expect(estimateBookable(null, OPEN)).toMatchObject({
+      status: 'open',
       percent: null,
+      label: 'Unknown',
       confidence: 'low',
       why: ['Live room data unavailable'],
     });
