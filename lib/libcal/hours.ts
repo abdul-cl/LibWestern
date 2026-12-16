@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { cached } from '../cache';
 import type { DayHours, Interval } from '../types';
 
 // Only lib/libcal/ knows LibCal URLs and response shapes.
@@ -78,12 +79,22 @@ export async function fetchLibcalHours(fetchImpl: typeof fetch = fetch): Promise
   try {
     const res = await fetchImpl(HOURS_URL, {
       headers: { 'User-Agent': USER_AGENT, Referer: REFERER, Accept: 'application/json' },
+      signal: AbortSignal.timeout(8000),
     });
-    if (!res.ok) return null;
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return parseLibcalHours(await res.json());
-  } catch {
+  } catch (e) {
+    console.warn(`[libcal] hours failed: ${e instanceof Error ? e.message : String(e)}`);
     return null;
   }
+}
+
+/** Cached 6 h; a failure (null) is cached 60 s. */
+export function fetchLibcalHoursCached(): Promise<HoursMap | null> {
+  return cached('hours', 6 * 3600_000, () => fetchLibcalHours(), {
+    failTtlMs: 60_000,
+    isFailure: v => v === null,
+  });
 }
 
 export function libcalLookup(map: HoursMap | null, lid: number): (dateISO: string) => DayHours {

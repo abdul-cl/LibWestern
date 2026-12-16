@@ -1,6 +1,7 @@
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import fixture from '../fixtures/libcal-hours.json';
-import { fetchLibcalHours, libcalLookup, parseLibcalHours } from '@/lib/libcal/hours';
+import { __resetCache } from '@/lib/cache';
+import { fetchLibcalHours, fetchLibcalHoursCached, libcalLookup, parseLibcalHours } from '@/lib/libcal/hours';
 
 const doc = (status: string, hours?: { from: string; to: string }[]) => ({
   locations: [
@@ -85,6 +86,11 @@ describe('libcalLookup', () => {
 
 describe('fetchLibcalHours', () => {
   const ok = (body: string, status = 200) => vi.fn(async () => new Response(body, { status }));
+  let warn: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+  afterEach(() => warn.mockRestore());
 
   test('parses a 200 JSON response and sends the polite headers', async () => {
     const f = ok(JSON.stringify(fixture));
@@ -95,10 +101,14 @@ describe('fetchLibcalHours', () => {
     const h = new Headers(init.headers);
     expect(h.get('User-Agent')).toBe('LibWestern/0.1 (+https://github.com/abdul-cl/LibWestern)');
     expect(h.get('Referer')).toBe('https://calendar.lib.uwo.ca/allspaces');
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+    expect(warn).not.toHaveBeenCalled();
   });
 
-  test('null on 500', async () => {
+  test('null on 500, with one warning naming the reason', async () => {
     expect(await fetchLibcalHours(ok('boom', 500) as unknown as typeof fetch)).toBeNull();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0][0])).toContain('HTTP 500');
   });
 
   test('null on HTML body', async () => {
@@ -114,5 +124,19 @@ describe('fetchLibcalHours', () => {
       throw new Error('down');
     });
     expect(await fetchLibcalHours(f as unknown as typeof fetch)).toBeNull();
+  });
+});
+
+describe('fetchLibcalHoursCached', () => {
+  test('caches a success; a failure is retried only after the short ttl', async () => {
+    __resetCache();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('boom', { status: 500 }));
+    expect(await fetchLibcalHoursCached()).toBeNull();
+    expect(await fetchLibcalHoursCached()).toBeNull();
+    expect(spy).toHaveBeenCalledTimes(1);
+    spy.mockRestore();
+    warn.mockRestore();
+    __resetCache();
   });
 });
