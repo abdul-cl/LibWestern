@@ -1,0 +1,92 @@
+import { describe, expect, test } from 'vitest';
+import { BUILDINGS } from '@/data/buildings';
+import { STATIC_SCHEDULES } from '@/data/hours';
+import { LIBCAL_ROOMS } from '@/data/rooms.generated';
+import { SPOTS } from '@/data/spots';
+import hoursFeed from '../fixtures/libcal-hours.json';
+
+// Locations in the hours feed that are not places to sit:
+//  6316 Chat and 8326 Info Desk are virtual/service points.
+//  2994 Archives (ARCC): its reading room is for consulting archival material, and Western Libraries' study-space pages
+//  list no general study seating there (https://www.lib.uwo.ca/accessibility/physicalspaces.html), so it has no floor spot.
+const NO_STUDY_FLOOR = new Set([6316, 8326, 2994]);
+// The fixture also has two hand-added test locations (status "24hours"/"text"); use the real library lids instead.
+const REAL_LIBRARY_LIDS = [2994, 2995, 2996, 2997, 2998, 3000, 3003, 6316, 8326];
+
+describe('catalogue', () => {
+  test('spot ids are unique lowercase slugs', () => {
+    const ids = SPOTS.map((s) => s.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const id of ids) expect(id).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+  });
+
+  test('building ids are unique', () => {
+    expect(new Set(BUILDINGS.map((b) => b.id)).size).toBe(BUILDINGS.length);
+  });
+
+  test('every spot.buildingId exists; every building has coords inside the campus box', () => {
+    const ids = new Set(BUILDINGS.map((b) => b.id));
+    for (const s of SPOTS) expect(ids.has(s.buildingId), s.id).toBe(true);
+    for (const b of BUILDINGS) {
+      expect(b.coords.lat, b.id).toBeGreaterThan(42.995);
+      expect(b.coords.lat, b.id).toBeLessThan(43.02);
+      expect(b.coords.lng, b.id).toBeGreaterThan(-81.295);
+      expect(b.coords.lng, b.id).toBeLessThan(-81.255);
+    }
+    for (const s of SPOTS) if (s.coords) expect(s.coords.lat).toBeGreaterThan(42.995);
+  });
+
+  test('every bookable-room spot has libcal.eid present in LIBCAL_ROOMS and vice versa', () => {
+    const roomEids = new Set(LIBCAL_ROOMS.map((r) => r.eid));
+    const spotEids = SPOTS.filter((s) => s.kind === 'bookable-room').map((s) => s.libcal?.eid);
+    expect(spotEids.every((e) => e !== undefined && roomEids.has(e))).toBe(true);
+    expect(new Set(spotEids)).toEqual(roomEids);
+    expect(spotEids).toHaveLength(LIBCAL_ROOMS.length);
+    for (const s of SPOTS.filter((x) => x.kind === 'bookable-room')) {
+      const room = LIBCAL_ROOMS.find((r) => r.eid === s.libcal?.eid)!;
+      expect(s.libcal?.lid).toBe(room.lid);
+      expect(s.seats).toBe(room.capacity);
+    }
+  });
+
+  test('every static hours ref exists in STATIC_SCHEDULES', () => {
+    for (const b of BUILDINGS) {
+      if (b.hours.source === 'static') expect(STATIC_SCHEDULES[b.hours.scheduleId], b.id).toBeDefined();
+    }
+  });
+
+  test('at least one informal spot is gem: true and every informal spot has a tip', () => {
+    const informal = SPOTS.filter((s) => s.kind === 'informal');
+    expect(informal.some((s) => s.gem === true)).toBe(true);
+    for (const s of informal) expect(s.tip, s.id).toBeTruthy();
+  });
+
+  test('every library in the hours feed except Chat/Info Desk/Archives has at least one library-floor spot', () => {
+    const feedLids = new Set((hoursFeed.locations as { lid: number }[]).map((l) => l.lid));
+    for (const lid of REAL_LIBRARY_LIDS) expect(feedLids.has(lid), `lid ${lid} in fixture`).toBe(true);
+    for (const lid of REAL_LIBRARY_LIDS.filter((l) => !NO_STUDY_FLOOR.has(l))) {
+      const building = BUILDINGS.find((b) => b.hours.source === 'libcal' && b.hours.lid === lid);
+      expect(building, `building for lid ${lid}`).toBeDefined();
+      expect(SPOTS.some((s) => s.kind === 'library-floor' && s.buildingId === building!.id), `lid ${lid}`).toBe(true);
+    }
+  });
+
+  test('Weldon has a 2nd floor and no closed floors', () => {
+    expect(SPOTS.find((s) => s.id === 'weldon-2')?.buildingId).toBe('weldon');
+    expect(SPOTS.filter((s) => s.buildingId === 'weldon' && s.closed)).toEqual([]);
+  });
+
+  test('spotsLid buildings match the LibCal room lids', () => {
+    for (const r of LIBCAL_ROOMS) expect(BUILDINGS.some((b) => b.spacesLid === r.lid), `lid ${r.lid}`).toBe(true);
+  });
+
+  test('seats are positive and floorWeight is sane', () => {
+    for (const s of SPOTS) {
+      expect(s.seats, s.id).toBeGreaterThan(0);
+      if (s.floorWeight !== undefined) {
+        expect(s.floorWeight, s.id).toBeGreaterThan(0.5);
+        expect(s.floorWeight, s.id).toBeLessThan(1.5);
+      }
+    }
+  });
+});

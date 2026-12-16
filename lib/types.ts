@@ -30,3 +30,70 @@ export type DayHours = Interval[] | null | 'unknown';
 
 /** Where a building's hours come from. */
 export type HoursRef = { source: 'libcal'; lid: number } | { source: 'static'; scheduleId: string };
+
+// ---- Catalogue (data/buildings.ts, data/spots.ts, data/rooms.generated.ts) ----
+
+export type SpotKind = 'library-floor' | 'bookable-room' | 'informal';
+export type Noise = 'silent' | 'quiet' | 'social';
+export type Confidence = 'low' | 'medium' | 'high';
+
+export type ProfileId =
+  | 'big-library'
+  | 'quiet-library'
+  | 'small-library'
+  | 'student-centre'
+  | 'faculty-lounge'
+  | 'lecture-hall';
+
+export type Amenity = 'outlets' | 'food-allowed' | 'whiteboards' | 'computers' | 'printing' | 'natural-light';
+export type Vibe = 'sunny' | 'cozy' | 'late-night' | 'group-friendly' | 'food-nearby';
+
+export interface LatLng {
+  lat: number;
+  lng: number;
+}
+
+export interface Building {
+  id: string;
+  name: string;
+  coords: LatLng;
+  hours: HoursRef;
+  isLibrary: boolean;
+  /** LibCal "spaces" location id (room booking grid), for libraries with bookable rooms. */
+  spacesLid?: number;
+}
+
+/** A bookable room as listed on https://calendar.lib.uwo.ca/allspaces. */
+export interface LibcalRoom {
+  eid: number;
+  lid: number;
+  name: string;
+  capacity: number;
+  grouping: string;
+}
+
+export interface Spot {
+  id: string;
+  name: string;
+  buildingId: string;
+  floor: string;
+  level?: number;
+  kind: SpotKind;
+  seats: number;
+  seatsSource: 'official' | 'estimated';
+  noise: Noise;
+  amenities: Amenity[];
+  profile: ProfileId;
+  /** Multiplier on the profile's base occupancy: >1 busier than a typical floor of that profile. */
+  floorWeight?: number;
+  libcal?: { lid: number; eid: number };
+  closed?: { until?: string; reason: string };
+  confidence: Confidence;
+  tip?: string;
+  /** Lesser-known spot. */
+  gem?: boolean;
+  vibe?: Vibe[];
+  groupMax?: number;
+  /** Defaults to the building's coords. */
+  coords?: LatLng;
+}

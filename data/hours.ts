@@ -46,4 +46,25 @@ export const STATIC_SCHEDULES: Record<string, StaticSchedule> = {
       '2027-01-01': null,
     },
   },
+
+  // King's University College, Cardinal Carter Library.
+  // Source: Western Thrive blog 'Hidden Campus Gems', https://uwo.ca/se/thrive/blog/2025/hidden-campus-gems.html
+  //   "8:00 a.m. to 10:00 p.m. on weekdays; 8:00 a.m. to 8:00 p.m. on weekends" (exam period). approximate outside exams.
+  'kings-library': {
+    id: 'kings-library',
+    weekly: {
+      0: weekdays('08:00', '20:00'),
+      1: weekdays('08:00', '22:00'),
+      2: weekdays('08:00', '22:00'),
+      3: weekdays('08:00', '22:00'),
+      4: weekdays('08:00', '22:00'),
+      5: weekdays('08:00', '22:00'),
+      6: weekdays('08:00', '20:00'),
+    },
+    overrides: {
+      '2026-12-25': null,
+      '2026-12-26': null,
+      '2027-01-01': null,
+    },
+  },
 };

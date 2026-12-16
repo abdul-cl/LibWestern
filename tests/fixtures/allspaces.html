@@ -1,0 +1,2692 @@
+                    <!DOCTYPE html>
+<html lang="en">
+<head>
+    <!-- iid: 3436 -->
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=Edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            
+            <link href="https://static-assets-ca.libcal.com/bootstrap_25/bootstrap3_16.min.css" rel="stylesheet">
+    
+
+    <link href="//cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css" rel="stylesheet">
+        <link href="https://static-assets-ca.libcal.com/css_189/LibCal_public.min.css" rel="stylesheet">
+    <link href="https://static-assets-ca.libcal.com/css_189/print.min.css" rel="stylesheet" media="print">
+    
+<script src="https://static-assets-ca.libcal.com/jquery_16/jquery.min.js"></script>
+
+
+    <script src="https://static-assets-ca.libcal.com/bootstrap_25/bootstrap3.min.js"></script>
+    <script src="https://static-assets-ca.libcal.com/js_189/LibCal_public.min.js"></script>
+        <script>
+    springSpace.dateFormat = "dddd, MMMM D, YYYY";
+    springSpace.dateShortFormat = "dddd, MMMM D, YYYY";
+    springSpace.timeFormat = "h:mma";
+    springSpace.timezone = 'America/New_York';
+    springSpace.currency = "CAD";
+
+    springSpace.language = 'en'; // en
+    springSpace.locale = 'en-US'; // en-US
+
+    springSpace.phpTimeFormat = 'g:ia';
+
+    springSpace.bootstrapAsset = 'https://static-assets-ca.libcal.com/bootstrap_25/bootstrap3_16.min.css';
+    springSpace.publicCssAsset = 'https://static-assets-ca.libcal.com/css_189/LibCal_public.min.css';
+    springSpace.adminCssAsset = 'https://static-assets-ca.libcal.com/css_189/LibCal_admin.min.css';
+</script>
+    <meta name="robots" content="noindex, nofollow, noarchive">    <title>
+                                      Space Availability - 
+             -
+                Calendar -
+        Western Libraries
+    </title>
+            <style>
+            #s-lc-public-banner {
+            padding: 0;
+            margin: auto;
+        }
+
+        .s-lc-public-footer {
+            margin: 0;
+        }
+
+                body > .s-lc-public-banner,
+        body > .s-lc-public-footer {
+            margin-left: 15px;
+            margin-right: 15px;
+        }
+
+        body > .s-lc-public-footer > .container {
+            width: auto;
+            padding-left: 0;
+            padding-right: 0;
+        }
+
+        @media (min-width: 768px) {
+            body > .s-lc-public-banner,
+            body > .s-lc-public-footer {
+                width: 720px;
+                margin-left: auto;
+                margin-right: auto;
+            }
+        }
+
+        @media (min-width: 992px) {
+            body > .s-lc-public-banner,
+            body > .s-lc-public-footer {
+                width: 940px;
+            }
+        }
+
+        @media (min-width: 1200px) {
+            body > .s-lc-public-banner,
+            body > .s-lc-public-footer {
+                width: 1140px;
+            }
+        }
+    </style>
+            <link rel="stylesheet" href="https://static-assets-ca.libcal.com/fullcalendar_16/fullcalendar.min.css"/>
+
+    <style>
+    .s-lc-eq-avail, .label-eq-avail, .s-lc-eq-period-available {
+        background: #14951F linear-gradient(135deg, rgba(0,0,0,0.65) calc(25% - 0.5px), transparent calc(25% + 0.5px), transparent calc(50% - 0.5px), rgba(0,0,0,0.65) calc(50% + 0.5px), rgba(0,0,0,0.65) calc(75% - 0.5px), transparent calc(75% + 0.5px)) !important;
+border-color: #14951F !important;
+    }
+
+    .s-lc-eq-avail:hover, .s-lc-eq-period-available:hover {
+        background: #095212 none !important;
+border-color: #095212 !important;
+    }
+
+    .s-lc-eq-pending, .label-eq-pending, .s-lc-eq-period-pending {
+        background: #F59F16 none !important;
+border-color: #F59F16 !important;
+    }
+
+    .s-lc-eq-checkout, .s-lc-eq-r-unavailable, .s-lc-eq-r-padding, .label-eq-unavailable, .s-lc-eq-period-booked {
+        background: #4F2683 none !important;
+border-color: #4F2683 !important;
+    }
+</style>
+
+    <style>
+        /* The below styles allow for scrolling of the space resource columns on the time grid */
+        #time_grid_cont .fc-scroller-harness:has(> .fc-scroller > table.fc-datagrid-body) {
+            overflow-x: auto;
+        }
+
+        #time_grid_cont .fc-scroller-harness:has(> .fc-scroller > table.fc-datagrid-body) > .fc-scroller {
+         min-width: max-content !important;
+        }
+
+        #time_grid_cont table.fc-datagrid-body {
+            table-layout: auto !important;
+            min-width: max-content !important;
+        }
+
+        #time_grid_cont table.fc-datagrid-body .fc-datagrid-cell-cushion {
+            overflow: visible;
+        }
+    </style>
+
+<style>
+    .s-lc-location-name {
+        font-size: 32px;
+    }
+</style>
+    <link href="https://www.uwo.ca/web_standards/css/rubik-font.css" rel="stylesheet"/>
+<link href="https://www.uwo.ca/web_standards/css/roboto-font.css" rel="stylesheet"/>
+
+<style>
+/*************************************** Template CSS ***************************************/
+/* Google Search Box */
+.gsc-control-cse, .gsc-control-searchbox-only { margin-top: 30px; float: right; width: 300px !important; }
+.gsc-control-cse tbody, .gsc-control-cse tr, .gsc-control-cse td, .gsc-control-searchbox-only tbody, .gsc-control-searchbox-only tr, .gsc-control-searchbox-only td { border: none; }
+.gsc-control-cse table.gsc-search-box td, .gsc-control-searchbox-only table.gsc-search-box td { height: 10px; }
+
+/* #content { min-height: 80vh; } */
+html {
+    font-size: 100%;
+}
+
+body {
+    font: 14px/1.5 'Roboto', sans-serif;
+    font-size: 100%;
+    background: #fff;
+    color: #444;  
+    height: 100%;
+    margin: 0 auto;
+    padding: 0;
+}
+
+a {
+    color: #4502b1;
+    text-decoration: underline;
+    text-decoration-color: #cfd6e2;
+}
+
+a:hover {
+    color: #4502b1;
+    text-decoration: underline;
+}
+
+.s-lc-box-title h1 { color: #561b8d; font-size: 2em; font-weight: 600; line-height: 1.2em; font-family: 'Rubik', sans-serif; padding: 0; margin: 5px 0 15px 0px; clear: both; }
+h3.s-lc-app-s1h3 { color: #561b8d; }
+
+
+h1 {
+	color: #561b8d;
+	font-size: 2em;
+	font-weight: 600;
+	line-height: 1.2em;
+	font-family: 'Rubik', sans-serif;
+	padding: 0;
+	margin: 5px 0 15px 0px;
+	clear: both;
+}
+h2 {
+	color: #561b8d;
+	font-size: 1.5em;
+	font-family: 'Rubik', sans-serif;
+	margin-bottom: 10px;
+	line-height: 1.4em;
+}
+h3 {
+	color: #561b8d;
+	font-size: 1.25em;
+	font-family: 'Rubik', sans-serif;
+	letter-spacing: 0.3px;
+	margin: 5px 0 10px 0px;
+	padding: 5px 5px 5px 0px;
+	line-height: 1.4em;
+}
+h4 {
+    color: #561b8d;
+    font-size: 1em;
+    margin-bottom: 5px;
+    font-weight: 400;
+}
+
+hr {
+	border: 0 #ccc solid;
+	border-top-width: 1px;
+	clear: both;
+	height: 0;
+	margin: 10px auto;
+	padding: 0px;
+	width: 100%;
+}
+
+ol, ul {
+    list-style: none;
+}
+
+ul, li {
+    line-height: 30px; /* 21px; */
+    margin: 0;
+    color: #222;
+}
+
+li {
+    display: list-item;
+}
+
+.arrow-list li {
+	 background: url("https://www.uwo.ca/web_standards/img/icn/paper-transp.png") no-repeat scroll 2px 8px transparent;
+	 margin: 0;
+	 padding: 5px 0;
+	 padding-left: 15px;
+	 padding-right: 10px;
+	 line-height: 21px;
+	 color: #444;
+}
+
+input {
+    line-height: normal;
+}
+
+.container { padding: 0 20px; }
+
+/* Ribbon */
+.obscure {
+    position: absolute !important;
+    clip: rect(1px 1px 1px 1px);
+    clip: rect(1px, 1px, 1px, 1px);
+}
+
+#ribbon {
+    padding: 2px 2px 50px 2px;
+    /*background-color: #4e2583;*/
+	background-color: #eee;
+	border-top: 4px solid #4e2583;
+    /*margin-bottom: 50px;*/
+}
+
+#flipjar {
+    max-width: 1170px;
+    margin: 0 auto;
+}
+
+.flip {
+    float: right;
+    background-image: url("https://www.uwo.ca/web_standards/img/bkg/shadowcorner.png");
+    background-position: right bottom;
+    background-repeat: no-repeat;
+    margin-top: -2px;
+    border-top: 0 solid #521e82;
+    padding-bottom: 12px;
+    cursor: pointer;
+	height: 45px;
+}
+
+div.panelbck {
+    background: #eee;
+    box-shadow: inset 0 -8px 6px -6px rgba(0, 0, 0, 0.4);
+}
+
+div.panelbck div.panel {
+    padding: 0px 0px 30px 0px;
+    margin: 0px auto;
+    text-align: left;
+    width: 1170px;
+}
+
+.panelbck .panel {
+    background-color: #eee;
+    border: none;
+    border-radius: 0;
+    box-shadow: inherit;
+    height: 170px !important;
+}
+
+.panelbck .panel input {
+    font-size: 80%;
+}
+
+.entry-rbn {
+    border: 1px solid #fff;
+    padding: 4px;
+    color: #666;
+    background-color: rgba(255, 255, 255, .6);
+    margin-left: 2px;
+    margin-right: 2px;
+    width: 90px;
+}
+
+.entry-rbn-long {
+    border: 1px solid #fff;
+    padding: 4px;
+    color: #666;
+    background-color: rgba(255, 255, 255, .6);
+    margin-left: 2px;
+    margin-right: 2px;
+    width: 194px;
+}
+
+.formbtn-rbn {
+    background: #4f2d82;
+    border: 1px solid #4f2d82;
+    color: #fff;
+    padding: 4px 10px;
+    margin-left: 2px;
+    margin-right: 2px;
+    cursor: pointer;
+}
+
+div.lists {
+    float: right;
+    margin-top: 50px;
+}
+
+div.panelbck div.panel ul {
+    float: right;
+    margin-top: 0px;
+    margin-left: 0px;
+    border-right: dotted #ccc 1px;
+	padding: 0;
+}
+
+div.panelbck div.panel li a {
+    line-height: 10px;
+    padding: 0 20px;
+    color: #015b86;
+    margin-left: 5px;
+    background-image: url(https://www.uwo.ca/web_standards/img/icn/paper-transp.png);
+    background-repeat: no-repeat;
+    background-position: 6px 0px;
+}
+
+div.ribboninputcontainer {
+    border-right: 1px #888;
+    padding: 10px 0;
+    display: inline;
+    float: left;
+}
+
+
+a.homelink {
+    float: right;
+    padding: 3px 6px;
+    font-weight: 400;
+}
+
+/* Buttons */
+.btn-info, .label-info, .btn-primary {
+	color: #fff;
+	font-size: 14px !important;
+	font-weight: 400;
+	line-height: 1.42857143;
+	text-align: center;
+	vertical-align: middle;
+	max-width: 100%;
+	padding: 6px 12px;
+	margin-bottom: 0;
+	white-space: normal;
+	text-transform: uppercase;
+	text-decoration: none;
+	letter-spacing: 1px;
+	display: inline-block;
+	background-image: none;
+	background-color: #2196c5 !important;
+	border-radius: 2px;
+	border: 1px solid #015b86;
+ 	box-shadow: inset 0 0 0 white, 0 0 0 transparent;
+	text-shadow: 0 0 0 transparent;
+	touch-action: manipulation;
+	cursor: pointer;
+}
+
+.btn-info:hover, .label-info:hover, .label-info[href]:hover, .btn-primary:hover {
+	color: #fff;
+	text-decoration: none;
+	padding: 6px 12px;
+	margin-bottom: 0;
+	background-image: none;
+	background-color: #015b86 !important; /*#2196c5;*/
+	border-radius: 2px;
+	box-shadow: inset 0 0 0 white, 0 0 0 transparent;
+	border-color: #015b86;
+}
+
+/* Header */
+#header {
+	background: #eee;
+}
+
+#masthead {
+    max-width: 1170px;
+    margin: 0 auto;
+    min-height: 90px;
+}
+
+.search {
+    float: right;
+    padding-top: 25px;
+}
+
+#search_field {
+    border: 1px solid #bbb;
+    font-size: 1em;
+    padding: 5px;
+    background: #777;
+    color: #000;
+}
+
+.btn_go {
+    border: 2px solid #bbb;
+    font-size: 1em;
+    padding: 5px;
+    background: #bbb;
+    color: #000;
+}
+
+/* Top Navigation */
+#topnav {
+	padding: 0;
+}
+
+#menu {
+    list-style: none;
+    width: calc(100% - 2px);
+    z-index: 999;
+    height: 45px;
+    position: relative;
+    background: #4f2683;
+    margin: 0 auto;
+    padding: 0px;
+    text-align: center;
+    vertical-align: bottom;
+    background: #4f2683;
+    background: -moz-linear-gradient(top, #4f2e84, #380e6e);
+    background: -webkit-gradient(linear, 0% 0%, 0% 100%, from(#4f2e84), to(#380e6e));
+    border: 1px solid #002232;
+    -moz-box-shadow: inset 0px 0px 1px #edf9ff;
+    -webkit-box-shadow: inset 0px 0px 1px #edf9ff;
+    box-shadow: inset 0px 0px 1px #edf9ff;
+}
+
+#menu li {
+    color: #222;
+	float: left;
+    display: block;
+    text-align: center;
+    position: relative;
+    padding: 4px 10px 10px 12px;
+    margin: 7px 10px 0px 20px;
+    border: none;
+    outline: none;
+    letter-spacing: 0.1px;
+}
+
+#menu li.medium {
+    padding: 4px 4px 10px 4px !important;
+    margin: 4px 0px 0px 10px;
+    font-size: 70%;
+    text-transform: uppercase;
+    float: none;
+    display: inline-block;
+    font-family: 'Helvetica Neue', Arial, 'Liberation Sans', FreeSans, sans-serif;
+}
+
+#menu li.medium:hover {
+	margin: 0 0 0 10px;
+	background: #fff;
+	outline: none;
+	font-size: 70%;
+	text-transform: uppercase;
+	float: none;
+	display: inline-block;
+	font-family: 'Helvetica Neue', Arial, 'Liberation Sans', FreeSans, sans-serif;
+	border: none;
+	letter-spacing: 0.1px;
+	padding: 8px 4px 10px 4px !important;
+}
+
+#menu li.small .ex-link, #menu li.medium .ex-link {
+    padding-right: 15px;
+    margin-bottom: 2px;
+    background: url("https://www.uwo.ca/web_standards/img/meganav/ex-link.png") no-repeat right 5px;
+}
+
+#menu li:hover a {
+    color: #333333;
+}
+
+#menu li a {
+    font-size: 140%;
+    color: #EEEEEE;
+    display: block;
+    outline: 0;
+    text-decoration: none;
+    outline: none;
+}
+
+/* Breadcrumbs */
+#s-lib-admin-bc .breadcrumb, #s-lib-bc .breadcrumb {
+    margin: 5px 0 10px 0;
+    font-weight: 700;
+    font-size: 11px;
+    padding: 10px 0;
+    background-color: transparent;
+}
+
+.breadcrumb li {
+    color: #666666;
+    display: inline;
+    font-size: 12px;
+    height: 15px;
+    line-height: 15px;
+}
+.breadcrumb li:not(:first-child)  {
+    padding-left: 10px;
+}
+.breadcrumb > li + li:before {
+    content: "";
+    margin-left: -5px;
+}
+
+.breadcrumb-item+.breadcrumb-item::before {
+    content: "";
+    padding-left: 10px;
+    background: url(https://www.uwo.ca/web_standards/img/icn/paper-transp-blue.png) no-repeat;
+    height: 20px;
+}
+
+.breadcrumb li#s-lib-bc-customer a {
+    color: #333;
+}
+
+.breadcrumb li a {
+    color: #807f83;
+    line-height: 15px;
+    text-decoration: none;
+    font-weight: normal;
+}
+
+.breadcrumb li a:hover {
+    color: #029feb;
+    text-decoration: underline;
+}
+
+.breadcrumb li.active {
+    color: #807f83;
+    font-weight: normal;
+}
+
+#s-lib-bc-page { color: #807f83 !important; }
+
+/* LibGuides Content */
+#s-lib-public-header, #s-lg-guide-header { 
+	background: #fff;
+	margin-top: 10px;
+	padding-bottom: 10px;
+}
+
+#s-lib-public-main, #s-lg-guide-main {
+	min-height: 80vh;
+}
+
+/* Footer */
+#s-lc-public-footer {
+	display: none;
+}
+
+#footer {
+    background: #561b8d;
+    margin-top: 0;
+    padding: 10px 0;
+    padding-bottom: 20px;
+    font-size: 80%;
+    width: 100%;
+    margin: 0;
+    border-top: 10px solid #cccccc;
+}
+
+#footer p {
+	color: #fff;
+	margin: 0;
+	padding: 0;
+}
+
+#footer a {
+	color: #fff;
+    text-decoration: underline;
+    text-decoration-color: #8b71b7;
+}
+
+
+.footernavtitles {
+	color: #fff;
+	font-weight: bold;
+}
+
+.contact-content {
+    max-width: 1170px;
+    margin: 0 auto;
+}
+
+.copyright {
+    font-weight: bold;
+}
+
+.social-media {
+    /* float: right; */
+
+    margin: 0 0 10px 0;
+}
+
+#social-media-links {
+	margin-bottom: 20px;
+    text-align: right;
+    width: 100%;
+}
+
+#social-media-links > a > img {
+    float: none;
+}
+
+
+.social-icon {
+    float: left;
+    margin-right: 7px;
+    margin-top: 0px;
+    background: none;
+    width: 32px;
+}
+
+.footer-logos {
+    float: none;
+    margin-top: 5px;
+    margin-left: 10px;
+}
+
+/*************************************** Custom LibCal CSS ***************************************/
+.squarelist { list-style-type: square; margin: 0px 0px 20px 60px; }
+.squarelist > li { line-height: 1.5; color: #444; }
+.squarelist ul li { list-style-type: disc; margin: 0px 0px 0px 30px; }
+
+#s-lc-public-main {  min-height: 80vh; }
+
+/* Breadcrumbs */
+#s-lc-public-bc { margin-top: 10px; }
+.breadcrumb > li + li:before { content: "";	padding-left: 10px;	background: url(https://www.uwo.ca/web_standards/img/icn/paper-transp-blue.png) no-repeat center; }
+.breadcrumb li { color: #666666; display: inline; font-size: 12px; height: 15px; line-height: 15px; }
+.breadcrumb li a { color: #333;; line-height: 15px; text-decoration:none; font-weight: normal; }
+.breadcrumb li a:hover { color: #029feb; text-decoration:underline; }
+.breadcrumb li.active { color: #666666; font-weight: normal; }
+.breadcrumb li#s-lib-bc-customer a { color: #333; }
+
+/* Language Drop Down */
+#s-lc-language { display: none; }
+
+/* Login Help */
+.libcal-loginhelp { width: 400px; text-align: center; margin: 0 auto; }
+
+/* Events Search Form */
+.s-lc-content-evts form button.btn { color: #333; text-transform: none; letter-spacing: normal; background: #fff; border-color: #ccc; border-radius: 4px; }
+.s-lc-content-evts form button.btn:hover { color: #333; text-decoration: none; background: #e6e6e6; border-color: #adadad; }
+
+/* Date Picker */
+.datepicker { z-index: 1000 !important; } /* fix popup date picker to appear above top menu */
+.datepicker th, .datepicker td { border-radius: 0 !important; }
+
+/*************** Spaces ***************/
+
+/* List of Spaces on LibCal Homepage */
+.s-lc-content-eqlist-ul { padding: 0 10px 10px 10px; }
+.s-lc-content-eqlist-ul .dropdown-header { font-weight: bold; font-size: 1em; color: #686868; padding: 20px 0 0 0; }
+.s-lc-content-eqlist-ul .s-lc-content-viewall { display: none; } /* Hide all categories link */
+
+/* Lists in Spaces info box popu-up */
+.libcal-popup-list { padding: 10px 0; } 
+.libcal-popup-list li { margin: 5px 0 5px 20px; list-style: square; }
+
+/* Close Button in Spaces info box (may also apply elsewhere) */
+.modal-dialog button.close { margin-right: 5px; }
+
+
+/* Drop down to select end of meeting time (make it match size of button next to it) */
+select.input-sm { height: 34px; }
+
+/* Booking Grid */
+.fc-timeline-slot-frame { border-left: 1px solid #bbb; }
+.fc-datagrid-cell-main a { text-decoration: none; } /* prevents underline of accessible/power icons since they are within the <a> tag */
+
+.fc-icon, .fc-datagrid-expander { display: none; } /* puts extra space to left of room info buttons */
+
+/* Info Button */
+.s-lc-item-more-info { padding-right: 10px; }
+
+/* Legend */
+.libcal-legend .libcal-legend-item { margin-right: 30px; }
+
+
+/*************** Equipment ***************/
+#s-lc-eq-n-navform, #s-lc-eq-navform, #s-lc-eq-p-navform { border: none; }
+.tab-content { margin-top: 20px; } /* NOTE: this may affect other areas since it doesn't have lc-equipment in the class */
+#s-lc-eq-catalog-filters .form-group-sm .form-control, #s-lc-eq-catalog-filters .form-group-sm select.form-control { height: 34px; } /* make filters the same height as the search button */
+
+.s-lc-equipment-time-grid { padding-top: 30px; }
+.info-details { margin-bottom: 10px; }
+
+#restrictTimeNote { font-size: 100%; font-weight: normal; padding: 12px; margin: 15px; display: inline-block; color: #0c5460; border: 1px solid #bee5eb !important; background: #d1ecf1 !important; border-radius: 4px; }
+
+/*************** Calendars / Events ***************/
+.s-lc-mc-day-num { color: #000; background: none; }
+
+
+/*************** Hours ***************/
+.s-lc-hr-today tbody, .s-lc-hr-today tr, .s-lc-hr-today th, .s-lc-hr-today td { border: none; }
+.s-lc-public-hp #s-lc-page-column-2 .s-lc-content-hours-t-1 { background-color: #fff; }
+.s-lc-hr-head { background: none; }
+.hr-depart { display: none; }
+.hr-col-loc { background: none; border: none; }
+
+/* Adjust display of departments within weekly hours display */
+.s-lc-h-sublocname { padding-left: 7px; display: block; }
+.s-lc-h-sublocname i { display: none; }
+.s-lc-h-sublocname a { }
+
+
+/*************** Appointments ***************/
+.s-lc-m-auth-stobtn { display: none; } /* Hide 'Start Over' button on my scheduler booking confirmation page as it will cause issues if librarians and statistical consultants are using the service; not sure if this button is necessary elsewhere */
+
+.ui-datepicker-year, .ui-datepicker-month { color: #333; }
+.ui-state-hover { background: none !important; border: none !important; color: #333 !important; }
+
+.s-lc-appm-timeb { width: 80px !important; } /* time buttons on booking form */
+.s-lc-app-flab, .s-lc-eq-flab { font-size: inherit; } /* field labels for custom questions */
+
+/* LibCal Footer */
+#s-lc-public-footer-brand, #s-lc-public-footer-rights, #s-lc-public-footer-admin-links, #s-lc-sign-in { display: none; }
+#s-lc-public-footer { background-color: #fff; padding-bottom: 30px; }
+#footer a { text-decoration-color: #8b71b7; }
+#footer a:hover { text-decoration-color: #fff; }
+
+.btn-info, .label-info {
+color: #fff;
+font-size: 14px !important;
+font-weight: 500;
+line-height: 1.42857143;
+text-align: center;
+vertical-align: middle;
+max-width: 100%;
+padding: 6px 12px;
+margin-bottom: 0;
+white-space: normal;
+text-transform: uppercase;
+text-decoration: none;
+letter-spacing: 1px;
+display: inline-block;
+background-image: none;
+background-color: #2196c5;
+border-radius: 2px;
+border-color: #015b86;
+box-shadow: inset 0 0 0 white, 0 0 0 transparent;
+text-shadow: 0 0 0 transparent;
+touch-action: manipulation;
+cursor: pointer;
+}
+
+.btn-info:hover, .label-info:hover {
+color: #015b86;
+text-decoration: underline;
+padding: 6px 12px;
+margin-bottom: 0;
+background-image: none;
+background-color: #2196c5;
+border-radius: 2px;
+box-shadow: inset 0 0 0 white, 0 0 0 transparent;
+border-color: #015b86;
+}
+
+/* Alert Messages */
+.message-success, .message-alert, .message-warning { margin: 20px 10px; padding: 12px; border-radius: 4px; }
+.message-success { color: #155724; background: #d4edda; border: 1px solid #c3e6cb; }
+.message-alert { color: #856404; background: #fff3cd; border: 1px solid #ffeeba; }
+.message-warning { color: #721c24; border: 1px solid #f5c6cb; background: #f8d7da; }
+.message-info { color: #0c5460; background: #d1ecf1; border: #bee5eb; }
+
+/* Collapsible menu for description on mobile devices/tablets */
+input.toggle, .lbl-toggle { display: none; }
+.wrap-collabsible { margin-bottom: 20px; }
+
+/*************************************** Media Queries ***************************************/
+@media print {
+	#ribbon, .breadcrumb, #s-lg-guide-header-search, #footer, #s-lib-scroll-top i { display: none; }
+}
+@media (min-width: 1400px) {
+	.container, .container-lg, .container-md, .container-sm, .container-xl, .container-xxl {
+		max-width: 1140px;
+	}
+}
+
+@media screen and (max-width: 991px) {
+	div#ribbon, div.panelbck, div.lists { display: none; }
+	#masthead form, .lists-select { display: none; }
+	#menu, #nav, #menu.clearfix { display: none !important; }
+	.container { width: auto; }
+	.fc table { font-size: 0.9em; } /* shrink font size for space booking table */
+	.libcal-desc-photo { max-width: 300px; max-height: 225px; }
+	.fa-stack { display: none; }
+
+	#s-lc-group-description img { float: none !important; }
+	
+	/* Collapsible Description */
+	input.toggle { display: none; }
+	.lbl-toggle { display: block; font-weight: bold; text-align: center; margin-bottom: 0; padding: 1rem; color: #444; background: #eee; cursor: pointer; border: 1px solid #bbb; border-radius: 7px; transition: all 0.25s ease-out; }
+	.lbl-toggle:hover { color: #444; }
+	.collapsible-content .content-inner { background: #fff; border-left: 1px solid #bbb; border-right: 1px solid #bbb; border-bottom: 1px solid #bbb; border-bottom-left-radius: 7px; border-bottom-right-radius: 7px; padding: .5rem 1rem; }
+	.collapsible-content { max-height: 0px; overflow: hidden; transition: max-height .25s ease-in-out; }
+	.toggle:checked + .lbl-toggle + .collapsible-content { max-height: 100vh; }
+	.toggle:checked + .lbl-toggle::before { transform: rotate(90deg) translateX(-3px); }
+	.toggle:checked + .lbl-toggle { border-bottom-right-radius: 0; border-bottom-left-radius: 0; }
+}
+</style>
+
+<script language="javascript" type="text/javascript">
+// For collapsible descriptions on study space booking page
+// When label for description box is clicked, expand/collapse box
+$( document ).ready(function() {
+    var myLabel = document.getElementById("lbl-title");
+
+  // Execute a function when the user releases a key on the keyboard
+  myLabel.addEventListener("keyup", function(event) {
+
+    // Number 13 is the "Enter" key on the keyboard
+    if (event.keyCode === 13) {
+      // Cancel the default action, if needed
+      event.preventDefault();
+      // Trigger the button element with a click
+      document.getElementById("lbl-title").click();
+    }
+  });
+});
+
+//slide-down tab
+$(document).ready(function(){
+$(".flip").click(function() {
+    $(".panel").slideToggle("slow");
+  });
+});
+
+//swap tab image
+intImage = 2;
+state="up";
+function swapImage() {
+switch (intImage) {
+case 1:
+document.flip1.src = "https://www.uwo.ca/web_standards/img/tab/tab-closed.gif"
+intImage = 2;
+state="up";
+return(false);
+case 2:
+document.flip1.src = "https://www.uwo.ca/web_standards/img/tab/tab-open.gif"
+intImage = 1;
+state="down";
+return(false);
+}
+}
+
+function rOut() {
+if (state == "up"){
+    document.flip1.src = "https://www.uwo.ca/web_standards/img/tab/tab-closed.gif"
+} else {
+    document.flip1.src = "https://www.uwo.ca/web_standards/img/tab/tab-open.gif"
+}
+}
+
+function rOver() {
+if (state == "up"){
+    document.flip1.src = "https://www.uwo.ca/web_standards/img/tab/tab-open.gif"
+} else {
+    document.flip1.src = "https://www.uwo.ca/web_standards/img/tab/tab-closed.gif"
+}
+}
+</script>
+</head>
+<body id="equip_" class="s-lc-public s-lc-public-page-5">
+
+        <a class="s-lc-skiplink alert-info" href="/r/accessible?lid=&gid=">
+        Alternate page for screen reader Users
+    </a>
+
+<a id="s-lc-public-skiplink" class="s-lc-skiplink alert-info" href="#s-lc-public-title-area">Skip to Main Content</a>
+
+<div id="s-lc-public-cust-header" role="banner"><div class="panelbck">
+	<div class="panel" style="display: none;">
+		<div class="ribboninputcontainer">
+			<h4>Faculty / Staff Search</h4>
+			<form action="https://www.uwo.ca/cgi-bin/dsgw/people.pl" method="post" name="Search_people" class="formcontrol">
+				<input name="mode" type="hidden" value="general_search">
+				<input name="mode" type="hidden" value="general_search">
+				<label for="first_name" class="obscure">First Name</label>
+				<input id="first_name" class="entry-rbn" name="firstname" placeholder="First Name">
+				<label for="last_name" class="obscure">Last Name</label>
+				<input id="last_name" class="entry-rbn" name="lastname" placeholder="Last Name">
+				<input class="formbtn-rbn" name="info" type="submit" value="Starts with">or<input class="formbtn-rbn" name="info" type="submit" value="Contains">
+				<input class="formbtn-rbn" type="reset" value="Clear">
+			</form>
+			<br>
+			<h4>Department / Unit Search</h4>
+			<form class="formcontrol" method="post" name="SearchDept" action="https://www.uwo.ca/cgi-bin/dsgw/department.pl?mode=general" style="float:left;">
+				<input type="hidden" name="mode" value="general">
+				<label for="search_string" class="obscure">Search String</label>
+				<input type="text" id="search_string" class="entry-rbn-long" name="searchstring" placeholder="e.g. Chemistry or Bookstore">
+				<input class="formbtn-rbn" type="submit" value="Search">
+				<input class="formbtn-rbn" type="reset" value="Clear">
+			</form>
+		</div>
+		
+		<div class="lists">
+			<ul style="border: 0;">
+				<li><a href="https://www.lib.uwo.ca/" target="_blank">Libraries</a></li>
+				<li><a href="https://www.uwo.ca/about/visit/maps.html" target="_blank">Maps</a></li>
+				<li><a href="https://www.uwo.ca/parking/" target="_blank">Parking</a></li>
+			</ul>
+			<ul>
+				<li><a href="https://www.uwo.ca/directory.html" target="_blank">Directory</a></li>
+				<li><a href="https://www.uwo.ca/a-z.html" target="_blank">Websites A - Z</a></li>
+				<li><a href="http://events.westernu.ca/" target="_blank">Events</a></li>
+			</ul>
+			<ul>
+				<li><a href="https://mail.uwo.ca" target="_blank">WebMail</a></li>
+				<li><a href="https://owl.uwo.ca" target="_blank">OWL</a></li>
+				<li><a href="https://student.uwo.ca" target="_blank">Student Services</a></li>
+			</ul>
+		</div>
+	</div>
+</div>
+
+<div id="ribbon"><div id="flipjar"><img title="People search, maps, directories, and frequently-used links" src="https://www.uwo.ca/web_standards/img/tab/tab-open.gif" name="flip1" alt="flip-tab" width="128" height="33" border="0" class="flip" onclick="swapImage();" onfocus="rOver();" onmouseover="rOver();" onblur="rOut();" onmouseout="rOut();"><a class="homelink" href="https://westernu.ca/">WesternU.ca</a></div></div>
+
+<div id="header" class="container-fluid">
+	<div class="row" id="masthead">
+		<div id="logo" class="col col-sm-12 col-md-8">
+			<a href="https://www.lib.uwo.ca"><img alt="Western Libraries" class="ttl-svg" src="https://www.uwo.ca/web_standards/img/logos-sub-brand/svg/Western_Logo_H_Libraries_RGB.svg" style="max-width: 500px; margin-top: 15px;"></a>
+		</div>
+
+		<div id="sitesearch" class="col col-md-4 d-none d-md-block hidden-sm">
+			<script async src="https://cse.google.com/cse.js?cx=e1d992519ed6546ba"></script>
+			<div class="gcse-searchbox-only"></div>
+		</div>
+	</div>
+</div>
+
+<div class="container-fluid">
+	<div class="row">
+		<div id="topnav" class="col col-md-12 d-none d-lg-block hidden-xs hidden-sm">
+			<ul class="clearfix" id="menu" style="margin-left: 0;">
+				<li class="medium"><a href="https://www.lib.uwo.ca/catalogue/index.html">Catalogue &amp; Collections</a></li>
+				<li class="medium"><a href="https://www.lib.uwo.ca/research/index.html">Research Support</a></li>
+				<li class="medium"><a href="https://www.lib.uwo.ca/libraries/index.html">Visit Us</a></li>
+				<li class="medium"><a href="https://www.lib.uwo.ca/events/index.html">Events</a></li>
+				<li class="medium"><a href="https://www.lib.uwo.ca/mylibraryaccount" class="ex-link">My Library Account</a></li>
+				<li class="medium"><a href="https://www.lib.uwo.ca/contact/index.html">Contact</a></li>
+			</ul>
+		</div>
+	</div>
+</div></div>
+<div class="container">
+
+    <div id="s-lc-public-bc" class="row">
+        <div class="col-md-12">
+            <nav aria-label="Breadcrumb">
+                <ol class="breadcrumb">
+                    <li class=""><a href="https://www.lib.uwo.ca/">Western Libraries</a></li>
+
+                    <li class="s-lc-desktop-only"><a href="https://calendar.lib.uwo.ca" >Calendar</a></li>
+
+                    
+                                            <li class="active s-lc-desktop-only" aria-current="page">                  Space Availability - 
+            </li>
+                    
+                                        </ol>
+            </nav>
+        </div>
+    </div>
+
+    <noscript>
+        <div class="alert alert-danger" id="noscript">Your browser has javascript disabled. Without javascript some functions will not work.</div>
+    </noscript>
+
+    <main aria-label="Main Content">
+        <div id="s-lc-public-title-area">
+                            
+                                    </div>
+
+            <div id="s-lc-public-main" class="s-lc-public-main">
+        <div id="s-lc-public-page-content" class="row">
+            
+            <div id="col1" class="col-md-12 center" >
+                                    <div id="s-lc-eq-navform" class="s-lc-spaces-setup-info">
+                        <h1 class="sr-only">                  Space Availability - 
+            </h1>
+
+                        
+                        <div class="form-inline" role="search">
+                                                        <input type="hidden" name="page" id="page" value="1">
+                            <input type="hidden" name="type" id="type" value="2">
+
+                                                            <div class="form-group form-group-sm">
+                                    <label class="hidden-sm" for="lid">Location</label>
+                                    <select class="form-control" name="lid" id="lid" aria-label="Location">
+                                        
+                                                                                    <option value="1347" >C.B. &quot;Bud&quot; Johnston Library</option>
+
+                                                                                                                                <option value="1348" >Taylor Library</option>
+
+                                                                                                                                <option value="1349" >Weldon Library</option>
+
+                                                                                    
+                                                                                    <option value="0" selected="selected">
+                                                View All Locations
+                                            </option>
+                                                                            </select>
+                                </div>
+                                                            
+                            <div class="form-group form-group-sm">
+                                <label class="hidden-sm" for="capacity">
+                                    Capacity
+                                </label>
+
+                                <select class="form-control" name="capacity" id="capacity" aria-label="Capacity">
+                                    
+                                                                            <option value="0">
+                                            All Spaces
+                                        </option>
+                                    
+                                    
+                                                                            <option value="1">
+                                            Study Spaces for 1-2 people
+                                        </option>
+                                                                            <option value="2">
+                                            Study Spaces for 3-8 people
+                                        </option>
+                                                                            <option value="3">
+                                            Study Spaces for 9-12 people
+                                        </option>
+                                                                    </select>
+                            </div>
+
+                                                                                 </div>
+                    </div>
+                
+                
+                
+                <div id="s-lc-window-limit-warning" class="alert alert-info mt-2 mb-0" role="alert" style="display: none;">
+    You have reached the end of the bookable window. No availability will be shown past this point.
+</div>
+
+                <div id="time_grid_cont" class="s-lc-spaces-time-grid s-lc-spaces-setup-info" role="region" aria-label="Availability calendar" aria-describedby="s-lc-time-grid-desc" data-suppress-grid="true">
+                    <p id="s-lc-time-grid-desc" class="sr-only">Interactive availability calendar. Use the navigation buttons to browse dates. An accessible alternative is available below.</p>
+                    <div id="s-lc-date-status" class="sr-only" role="status"></div>
+                        <div class="alert alert-warning">
+        Please note, due to the amount of data being loaded, this page can be slow to load. For a faster view, limit your search to a specific Location.
+    </div>
+
+            <div id="s-lc-1347" class="s-lc-time-grid-location mb-4" data-lid="1347" style="display: none;">
+            <h1 class="s-lc-location-name">C.B. &quot;Bud&quot; Johnston Library Spaces</h1>
+
+            <div id="s-lc-time-grid-1347">
+            </div>
+
+            <div class="s-lc-time-grid-legend">
+                <span class="label-eq-cont" data-toggle="tooltip" data-placement="top" title="Slot is available, click to book!"><span class="label label-eq-avail">&nbsp;&nbsp;</span> Available</span>
+<span class="label-eq-cont" data-toggle="tooltip" data-placement="top" title="Your pending booking."><span class="label label-eq-pending">&nbsp;&nbsp;</span> Your Booking</span>
+<span class="label-eq-cont" data-toggle="tooltip" data-placement="top" title="This slot is unavailable for starting a new booking. Bookings may occasionally extend into this slot."><span class="label label-eq-unavailable">&nbsp;&nbsp;</span> Unavailable</span>            </div>
+        </div>
+            <div id="s-lc-1348" class="s-lc-time-grid-location mb-4" data-lid="1348" style="display: none;">
+            <h1 class="s-lc-location-name">Taylor Library Spaces</h1>
+
+            <div id="s-lc-time-grid-1348">
+            </div>
+
+            <div class="s-lc-time-grid-legend">
+                <span class="label-eq-cont" data-toggle="tooltip" data-placement="top" title="Slot is available, click to book!"><span class="label label-eq-avail">&nbsp;&nbsp;</span> Available</span>
+<span class="label-eq-cont" data-toggle="tooltip" data-placement="top" title="Your pending booking."><span class="label label-eq-pending">&nbsp;&nbsp;</span> Your Booking</span>
+<span class="label-eq-cont" data-toggle="tooltip" data-placement="top" title="This slot is unavailable for starting a new booking. Bookings may occasionally extend into this slot."><span class="label label-eq-unavailable">&nbsp;&nbsp;</span> Unavailable</span>            </div>
+        </div>
+            <div id="s-lc-1349" class="s-lc-time-grid-location mb-4" data-lid="1349" style="display: none;">
+            <h1 class="s-lc-location-name">Weldon Library Spaces</h1>
+
+            <div id="s-lc-time-grid-1349">
+            </div>
+
+            <div class="s-lc-time-grid-legend">
+                <span class="label-eq-cont" data-toggle="tooltip" data-placement="top" title="Slot is available, click to book!"><span class="label label-eq-avail">&nbsp;&nbsp;</span> Available</span>
+<span class="label-eq-cont" data-toggle="tooltip" data-placement="top" title="Your pending booking."><span class="label label-eq-pending">&nbsp;&nbsp;</span> Your Booking</span>
+<span class="label-eq-cont" data-toggle="tooltip" data-placement="top" title="This slot is unavailable for starting a new booking. Bookings may occasionally extend into this slot."><span class="label label-eq-unavailable">&nbsp;&nbsp;</span> Unavailable</span>            </div>
+        </div>
+                    </div>
+
+                <div id="s-lc-eq-form-box" class="s-lc-spaces-setup-info" style="display: none;" role="region" aria-label="booking form" aria-live="polite">
+                    <form id="s-lc-eq-form-times" class="form-horizontal" method="post" autocomplete="off">
+                        <fieldset>
+                            <div id="s-lc-eq-bwell" class="well" tabindex="0">&nbsp;</div>
+                            <div id="s-lc-eq-bform-inner" class="col-sm-offset-5">
+                                <button class="btn btn-primary" name="submit_times" id="submit_times">Submit Times</button>&nbsp;
+                                <button class="btn btn-default" name="eq_cart" id="eq_cart"><i class="fa fa-shopping-cart fa-lg" aria-hidden="true"></i>&nbsp;&nbsp;Add Equipment</button>                            </div>
+                        </fieldset>
+                    </form>
+                </div>
+
+                <div id="s-lc-eq-form" style="clear:both; display: none;" role="region" aria-live="polite" aria-label="Booking details"></div>
+
+                <div id="s-lc-eq-errors" class="alert alert-danger" style="display: none;" role="region" aria-live="polite" aria-label="Error encountered"></div>
+
+                <div id="s-lc-eq-success" style="display: none;" role="region" aria-live="polite" aria-labelledby="s-lc-eq-success-title">
+                    <span id="s-lc-eq-success-title" class="sr-only">
+                        Success                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+    </main>
+</div>
+
+<footer id="s-lc-public-footer" class="s-lc-public-footer">
+    <div class="container">
+        <div id="s-lc-public-footer-brand">
+    <span title="libcal-ca-1">Powered by</span> <a href="https://www.springshare.com" class="s-lc-link-in-text">Springshare</a>.
+</div>
+
+<div id="s-lc-public-footer-rights">
+    All rights reserved.
+</div>
+
+    <div id="s-lc-footer-support-link">
+        <a href="mailto:library@uwo.ca">Report a tech support issue.</a>
+    </div>
+
+                <div id="s-lc-public-footer-print-link">
+        View this page in a format suitable for
+        <a href="/r/accessible?lid=&gid=" class="s-lc-link-in-text">
+            screen-readers and keyboard-only users
+        </a>
+    </div>
+
+        <div id="s-lc-public-footer-admin-links" role="navigation" aria-label="Admin Footer">
+                            <a id="s-lc-sign-in" href="https://uwo.libapps.com/libapps/login.php?site_id=8446&amp;target=">Login to LibApps</a>
+                    </div>
+
+        <div class="s-lc-public-footer-actions">
+    
+<div id="s-lc-language">
+    <select id="s-lc-language-selector" aria-label="Select Language">
+                <option value="ca" >català</option>
+                <option value="cy" >Cymraeg</option>
+                <option value="en" selected>English</option>
+                <option value="es" >español</option>
+                <option value="fr" >français</option>
+                <option value="ga" >Irish</option>
+                <option value="ja" >日本語 Nihongo</option>
+                <option value="nl" >Nederlands</option>
+                <option value="sl" >slovenski jezik</option>
+                <option value="vi" >Tiếng Việt</option>
+                <option value="zh" >中文 Zhōngwén</option>
+            </select>
+</div>
+</div>
+    </div>
+</footer>
+
+<!-- LibCal Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-Q4C00QPB3L"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-Q4C00QPB3L');
+</script>
+
+<div id="s-lc-public-cust-footer"><div id="footer" class="container-fluid">
+	<div class="row contact-content">
+		<div id="footer-address" class="col col-sm-6 col-md-6 col-lg-4">
+			<p class="copyright">© 1878 - <script>document.write(new Date().getFullYear())</script>2026 Western University</p>
+			<br>
+			<p class="footercontact">1151 Richmond Street<br>
+				London, Ontario, Canada, N6A 3K7<br>
+				Tel: 519-661-2111<br>
+				<a href="http://www.uwo.ca/univsec/privacy/index.html" target="_blank">Privacy</a> | <a href="http://communications.uwo.ca/comms/web_design/standards/index.html" target="_blank">Web Standards</a> | <a href="http://communications.uwo.ca/comms/terms_of_use.html" target="_blank">Terms of Use</a> | <a href="http://accessibility.uwo.ca/" target="_blank">Accessibility</a>
+			</p>
+		</div>
+	
+		<div id="footer-keytopics" class="col col-md-2 d-none d-lg-block hidden-xs hidden-sm">
+			<span class="footernavtitles">Key Topics:</span><br>
+			<br>
+			<a href="https://www.lib.uwo.ca/catalogue/index.html">Catalogue & Collections</a><br>
+			<a href="https://www.lib.uwo.ca/research/index.html">Research Support</a><br>
+			<a href="https://www.lib.uwo.ca/libraries/index.html">Visit Us</a><br>
+			<a href="https://www.lib.uwo.ca/events/index.html">Events</a><br>
+			<a href="https://www.lib.uwo.ca/mylibraryaccount">My Library Account</a><br>
+			<a href="https://www.lib.uwo.ca/contact/index.html">Contact</a><br>
+		</div>
+	
+		<div id="footer-popular" class="col col-md-2 d-none d-lg-block hidden-xs hidden-sm">
+			<span class="footernavtitles">Popular Resources:</span><br>
+			<br>
+			<p><a href="https://www.lib.uwo.ca/aboutwl/index.html">About the Libraries</a></p>
+			<p><a href="https://www.lib.uwo.ca/policies/index.html">Policies</a></p>
+			<p><a href="https://www.lib.uwo.ca/accessibility/index.html">Library Accessibility</a></p>
+			<p><a href="https://www.lib.uwo.ca/privacy/index.html">Library Privacy Statement</a></p>
+			<p><a href="https://www.lib.uwo.ca/aboutwl/index.html">Land Acknowledgement</a></p>
+			<p><a href="https://www.lib.uwo.ca/collections/donations.html" target="_blank">Support the Libraries</a></p>
+		</div>
+	
+		<div id="footer-social" class="col col-sm-6 col-md-6 col-lg-4 social-media">
+			<div id="social-media-links">
+				<a href="http://twitter.com/westernulibs" rel="noopener noreferrer" target="_blank" title="Twitter"> <img alt="Western Libraries on Twitter" class="social-icon" src="https://www.uwo.ca/web_standards/img/social/svg/twitter.svg" width="32"></a> 
+				<a href="https://www.instagram.com/westernulibs/" rel="noopener noreferrer" target="_blank" title="Instagram"><img alt="Western Libraries on Instagram" class="social-icon" src="https://www.uwo.ca/web_standards/img/social/svg/instagram.svg" width="32"></a> 
+				<a href="http://www.youtube.com/playlist?list=PLD43ECDE621C8530F&feature=viewall" rel="noopener noreferrer" target="_blank" title="YouTube"> <img alt="Western Libraries on YouTube" class="social-icon" src="https://www.uwo.ca/web_standards/img/social/svg/youtube1.svg" width="32"></a> 
+				<a href="http://www.events.westernu.ca/events/libraries/" rel="noopener noreferrer" target="_blank" title="Events"> <img alt="Western Libraries Events" class="social-icon" src="https://www.uwo.ca/web_standards/img/social/svg/calendar.svg" width="32"></a>
+			</div>
+			<div class="footer-logos">
+				<a href="http://www.uwo.ca" target="_blank" title="Western Home Page"> <img alt="Western University Crest" src="https://www.uwo.ca/img/homepage/2017/logo-western-crest-ftr.svg" style="width: 80px; float: right;"></a>
+			</div>
+		</div>
+	</div>
+</div></div>
+                <script defer src="https://static-assets-ca.libcal.com/fullcalendar_16/fullcalendar.min.js"></script>
+        <script defer src="https://static-assets-ca.libcal.com/js_189/datepicker.min.js"></script>
+    <link rel="stylesheet" href="https://static-assets-ca.libcal.com/css_189/datepicker.min.css"/>
+
+    <script>
+    var springyFullCalendar = {
+        commonOptions: {
+            schedulerLicenseKey: '0391239527-fcs-1659132663',
+            now: '2026\u002D12\u002D16\u002013\u003A08',
+            nowIndicator: true,
+            scrollTime: '12\u003A00\u003A00',
+            lazyFetching: false,
+            locale: springSpace.language,
+            themeSystem: 'bootstrap',
+            eventTextColor: '#222',
+            eventDisplay: 'block',
+            eventOrder: 'start,duration,allDay,title', // https://fullcalendar.io/docs/eventOrder
+            moreLinkClick: 'day',
+            bootstrapFontAwesome: {
+                goToDate: 'fa-calendar',
+                goToNextAvailable: 'fa-fast-forward',
+                refresh: 'fa-refresh',
+            },
+            navLinks: true, // https://fullcalendar.io/docs/navLinks
+            resourceOrder: false, // https://fullcalendar.io/docs/resourceOrder
+            stickyHeaderDates: false, // https://fullcalendar.io/docs/stickyHeaderDates && https://github.com/springshare/LibCal/issues/11801
+            views: {
+                day: {
+                    dayHeaderFormat: 'dddd',
+                    titleFormat: springSpace.dateFormat,
+                },
+                week: {
+                    dayHeaderFormat: 'ddd,\u0020MMM\u0020D',
+                    titleFormat: springSpace.dateFormat,
+                },
+                month: {
+                    titleFormat: 'MMMM\u0020YYYY',
+                    dayCellContent: function (info) {
+                        // regardless of language, show the day as a number with no extra characters
+                        return info.date.getDate();
+                    },
+                },
+            },
+        },
+        timelineOptions: {
+            height: 'auto',
+            refetchResourcesOnNavigate: false,
+            eventOverlap: false,
+            displayEventTime: false,
+            slotDuration: '00\u003A30',
+            titleFormat: springSpace.dateFormat,
+            views: {
+                timelineSingleDay: {
+                    type: 'resourceTimeline',
+                    buttonText: 'Day\u0020View',
+                    duration: {days: 1},
+                    slotLabelFormat: springSpace.timeFormat,
+                },
+                timelineHourlyShort: {
+                    type: 'resourceTimeline',
+                    duration: {days: 3},
+                    slotLabelFormat: [springSpace.dateFormat, springSpace.timeFormat],
+                },
+                timelineHourlyLong: {
+                    type: 'resourceTimeline',
+                    duration: {days: 7},
+                    slotLabelFormat: [springSpace.dateFormat, springSpace.timeFormat],
+                },
+                timelineDailyLong: {
+                    type: 'resourceTimeline',
+                    slotDuration: '24:00',
+                    duration: {days: 28},
+                    slotLabelFormat: ['dd D'],
+                    nowIndicator: false
+                },
+                resourceTimeGridWeek: {
+                    buttonText: 'Week\u0020View',
+                    slotLabelFormat: springSpace.timeFormat,
+                },
+            },
+        },
+        publicTexts: {
+            allDay: 'All\u0020Day',
+            available: 'Available',
+            dayGridMonth: 'Month',
+            dayGridWeek: 'Agenda',
+            goToDate: 'Go\u0020To\u0020Date',
+            goToNextAvailable: 'Next\u0020Available',
+            next: 'Next',
+            prev: 'Previous',
+            timeGridDay: 'Day',
+            timeGridWeek: 'Week',
+            today: 'Today',
+            unavailable: 'Unavailable',
+            yourBooking: 'Your\u0020Booking',
+            listWeek: 'Week\u0020List',
+        },
+        adminTexts: {
+            goToDate: 'Go\u0020To\u0020Date',
+            refresh: 'Refresh',
+            prev: 'Previous',
+            next: 'Next',
+            today: 'Today',
+            week: 'Week',
+            month: 'Month',
+            day: 'Day',
+            dayGridWeek: 'Agenda',
+            allDay: 'All\u0020Day',
+            atLocation: '\u0025title\u0025\u0020at\u0020\u0025location\u0025',
+        },
+    };
+
+    // placeholder for dynamic content boxes with a full calendar
+    var calendarList = {};
+
+    function reRenderCalendarList() {
+        for (var calId in calendarList) {
+            calendarList[calId].render();
+        }
+    }
+</script>
+<script defer src="https://static-assets-ca.libcal.com/js_189/direct/full-calendar-common.min.js"></script>
+        <script>
+        var springLang = {
+            eq_js_until_det: 'until...',
+            eq_js_rem_pending: 'Remove\u0020Pending\u0020Booking',
+            eq_js_cart_tt: 'Create\u0020a\u0020shopping\u0020cart\u0020with\u0020these\u0020space\u0020bookings,\u0020and\u0020go\u0020to\u0020equipment\u0020booking\u0020page\u0020to\u0020add\u0020more\u0020items\u0020to\u0020the\u0020cart.',
+            eq_js_isRequired: 'is\u0020required\u0021',
+            eq_js_date_changed: 'Date\u0020changed\u0020to\u0020\u0025date\u0025',
+        };
+    </script>
+
+    <script defer src="https://static-assets-ca.libcal.com/js_189/direct/public/equipment/common.min.js"></script>
+    <script defer src="https://static-assets-ca.libcal.com/js_189/direct/public/equipment/spaces.min.js"></script>
+    <script defer src="https://static-assets-ca.libcal.com/js_189/direct/public/equipment/session.min.js"></script>
+    <script>
+        var pendingRoomBookings = [];
+        var pendingBookingNextId = 1;
+        var pendingBookingsBlowAwayCart = false;
+
+        function addError(msg, id) {
+            jQuery(".s-lc-eq-" + id).addClass("has-error").find(".form-control").attr("aria-invalid", true);
+            jQuery(".s-lc-eq-" + id).find(".s-lc-eq-flab").append('<div class="error-message">' + msg + "</div>");
+            jQuery("#" + id).focus();
+            return false;
+        }
+
+        function removeErrors() {
+            jQuery(".s-lc-eq-q").removeClass("has-error").find(".error-message").remove();
+        }
+
+        function agreeToTermsAndConditions() {
+            jQuery("#bform-terms-container").hide();
+            jQuery("#bform-form-container").show();
+
+            scrollAndFocusOnElement('#s-lc-bform-help');
+
+            return false;
+        }
+
+        function toggleSubmitButton() {
+            var isTermsAgreedTo = jQuery(this).is(':checked');
+            jQuery('#btn-form-submit').prop('disabled', !isTermsAgreedTo);
+        }
+
+        function preFormValidationAndPayload() {
+            removeErrors();
+            jQuery("#s-lc-eq-errors").hide();
+
+            if (!isVisibleFieldsValid()) {
+                return false;
+            }
+
+            if ((typeof customFormValidation === 'function') && !customFormValidation()) {
+                return false;
+            }
+
+            pageBusyBegin("#btn-form-submit");
+
+            var formElement = '#s-lc-eq-bform';
+            var bookings = preparePendingBookingsPayload();
+            var bookingsPayload = JSON.stringify(bookings);
+
+            springyCommon.appendHiddenInput('bookings', bookingsPayload, formElement);
+            springyCommon.appendHiddenInput('returnUrl', springySpaces.getReturnUrl(), formElement);
+            springyCommon.appendHiddenInput('pickupHolds', jQuery('#s-lc-pickup-holds').val(), formElement);
+            springyCommon.appendHiddenInput('method', springyPage.bookingMethod, formElement);
+
+            return true;
+        }
+
+        function bookingSuccessCallback(data) {
+            pageBusyEnd("#btn-form-submit");
+            if (data.error) {
+                jQuery("#s-lc-eq-errors").html(data.error).show();
+                return;
+            }
+
+            jQuery('#s-lc-eq-form, .s-lc-spaces-setup-info').hide();
+            jQuery('#s-lc-eq-success').html(data.html).show().focus();
+
+            springySession.clear();
+
+            return;
+        }
+
+        function bookingErrorCallback(xhr) {
+            pageBusyEnd("#btn-form-submit");
+
+            var errorMessage = ajaxErrorGetText(xhr);
+            jQuery('#s-lc-eq-errors').html(errorMessage).show().focus();
+        }
+
+        function submitPendingTimes() {
+            var payload = {
+                patron: springySpaces.patron,
+                patronHash: springySpaces.patronHash,
+                returnUrl: springySpaces.getReturnUrl(),
+                bookings: preparePendingBookingsPayload(),
+                method: springyPage.bookingMethod,
+            };
+
+            pageBusyBegin("#submit_times");
+
+            jQuery.ajax({
+                type: 'post',
+                url: '/ajax/space/times',
+                data: payload,
+                dataType: 'json',
+            })
+            .always(function () {
+                pageBusyEnd("#submit_times");
+            })
+            .done(function(data) {
+                if (data.redirect) {
+                    // redirect to libauth checkout page
+                    window.location = data.redirect;
+                    return;
+                }
+
+                // hide a bunch of stuff
+                jQuery('.s-lc-spaces-setup-info').hide();
+
+                // setup booking form + terms html
+                jQuery("#s-lc-eq-form").html(data.html).show();
+                springyCommon.setupCustomRequiredValidation();
+
+                // scroll to the top of the page
+                window.scrollTo(0, 0);
+            })
+            .fail(ajaxErrorHandler);
+
+            return false;
+        }
+
+        function makeCartAndGoToEquipPage() {
+            // we only allow user to do this if all the room bookings start at the same time
+            if (pendingRoomBookings.length > 1) {
+                var startTime = pendingRoomBookings[0].start;
+                for (var i = 1; i < pendingRoomBookings.length; i++) {
+                    var bookingInfo = pendingRoomBookings[i];
+                    if (!bookingInfo.start.isSame(startTime)) {
+                        errorAlert('You can only create an Equipment Cart if all your room bookings begin at the same time.');
+                        return false;
+                    }
+                }
+            }
+
+            var payload = {
+                blowAwayCart: pendingBookingsBlowAwayCart,
+                returnUrl: springySpaces.getReturnUrl(),
+                bookings: preparePendingBookingsPayload(),
+                method: springyPage.bookingMethod,
+            };
+
+            workingAlert();
+
+            jQuery.ajax({
+                type: 'post',
+                url: "/ajax/space/createcart",
+                data: payload,
+                dataType: 'json',
+            })
+            .always(function (data) {
+                stopAlert();
+            })
+            .done(function(data) {
+                if (data.success) {
+                    // redirect to new page
+                    window.location = data.redirect;
+                } else if (data.hasItems) {
+                    errorAlert("Cart already has items in it. If you click the shopping cart again, the existing items in the cart will be replaced by the selected rooms.");
+                    pendingBookingsBlowAwayCart = true;
+                } else {
+                    errorAlert(data.error);
+                }
+            })
+            .fail(ajaxErrorHandler);
+
+            return false;
+        }
+
+        function changeBookingTimes() {
+            // show the old form box + availability grid
+            jQuery('.s-lc-spaces-setup-info').show();
+
+            // hide the terms + booking form
+            jQuery('#s-lc-eq-form, #s-lc-eq-errors').hide();
+
+            return false;
+        }
+
+        function getSpaceResourceContent(info) {
+            var html = '';
+            var resourceData = info.resource.extendedProps;
+            var resourceId = springyPage.isSeatBooking ? resourceData.seatId : resourceData.eid;
+            var title  = escapeHtml(info.fieldValue);
+
+            if (resourceData.hasInfo) {
+                html += '<a href="#" class="s-lc-item-more-info" data-eid="' + resourceId + '"' +
+                    ' aria-label="Click\u0020for\u0020more\u0020info\u0020about ' + title + '">' +
+                    '<span class="s-lc-info-label">Info</span>' +
+                    '</a>';
+            }
+
+            var additionalClasses = '';
+            var additionalIcons = '';
+            var filterIds = resourceData.filterIds || [];
+
+            for (var i = 0; i < filterIds.length; i++) {
+                var filterId = filterIds[i];
+                if (filterId in springyPage.searchFilters) {
+                    var filter = springyPage.searchFilters[filterId];
+
+                    additionalClasses += ' s-lc-filter-' + filterId;
+                    additionalIcons += ' <i class="fa ' + filter.icon + ' fa-lg" aria-hidden="true"></i>';
+                }
+            }
+
+            var resourceLabel = '<span class="fc-cell-text' + additionalClasses + '">' + title + additionalIcons + '</span>';
+
+            if (resourceData.url !== undefined) {
+                html += '<a href="' + resourceData.url + '">' + resourceLabel + '</a>';
+            } else {
+                html += resourceLabel;
+            }
+
+            return {
+                html: html,
+            };
+        }
+
+        jQuery(function () {
+            springyPublic.registerClearBackForwardCache();
+
+            jQuery('#lid').on('change', goToPageForLocation);
+            jQuery('#gid').on('change', goToPageForGroup);
+
+            jQuery('#eq_cart').on('click', makeCartAndGoToEquipPage);
+
+            jQuery('#s-lc-eq-form-times').on('submit', submitPendingTimes);
+        });
+    </script>
+
+
+    <script defer src="https://static-assets-ca.libcal.com/js_189/direct/public/equipment/spaces-all-locations.min.js"></script>
+        <script>
+        var springyPage = {
+            wantAlternatingBackground: false,
+            timelineOptions: {
+                resourceAreaWidth: '33%',
+                initialView: "timelineSingleDay",
+            },
+            itemNotSetValue: -1,
+            isSeatBooking: false,
+            seatId: 0,
+            zoneId: 0,
+            filterIds: [],
+            isDailyBookings: false,
+            availabilityNotSetValue: -1,
+            locationHasEquipment: true,
+            locationIdsWithEquipment: [1350,3158,2077,3078,1858,2152,3855],
+            locationIds: [1347,1348,1349],
+            language: {
+                resourceColumnLabel: 'Space',
+                infoLabel: 'Info',
+                clickMoreInfoLabel: 'Click\u0020for\u0020more\u0020info\u0020about',
+            },
+            returnUrl: '',
+            pageIndex: 0,
+            pageSize: 18,
+            bookingMethod: 17,
+        };
+
+        var resourcesLocationIdMap = [];
+        var resourceNameIdMap = [];
+                    var resources = [];
+                                                                                                    resources.push({
+    id: "eid_9331",
+    title: "Blackburn\u00202251C (Capacity 8)",
+    url: "/space/9331",
+    eid: 9331,
+    gid: 2388,
+    lid: 1347,
+    grouping: "Business\u0020Library\u0020Study\u0020Rooms",
+    gtype: 2,
+    gBookingSelectableTime: false,
+    capacity: 8,
+    hasInfo: true,
+    thumbnail: "//s3.amazonaws.com/libapps/accounts/27233/images/business-blackburn.jpg",
+    filterIds: [],
+});
+
+resourceNameIdMap["eid_9331"] = "Blackburn\u00202251C";
+                                            resources.push({
+    id: "eid_9332",
+    title: "MBA\u002064\u00202251B (Capacity 8)",
+    url: "/space/9332",
+    eid: 9332,
+    gid: 2388,
+    lid: 1347,
+    grouping: "Business\u0020Library\u0020Study\u0020Rooms",
+    gtype: 2,
+    gBookingSelectableTime: false,
+    capacity: 8,
+    hasInfo: true,
+    thumbnail: "//s3.amazonaws.com/libapps/accounts/27233/images/business-mba64.jpg",
+    filterIds: [],
+});
+
+resourceNameIdMap["eid_9332"] = "MBA\u002064\u00202251B";
+                                                                                                                                                                                                                                                                                            resourcesLocationIdMap[1347] = resources;
+                    var resources = [];
+                                                                        resources.push({
+    id: "eid_9348",
+    title: "Media\u0020Room\u0020171A (Capacity 5)",
+    url: "/space/9348",
+    eid: 9348,
+    gid: 2390,
+    lid: 1348,
+    grouping: "Taylor\u0020Study\u0020Rooms",
+    gtype: 2,
+    gBookingSelectableTime: false,
+    capacity: 5,
+    hasInfo: true,
+    thumbnail: "//libapps-ca.s3.amazonaws.com/accounts/27233/images/Taylor_171A.jpg",
+    filterIds: [],
+});
+
+resourceNameIdMap["eid_9348"] = "Media\u0020Room\u0020171A";
+                                            resources.push({
+    id: "eid_9349",
+    title: "Media\u0020Room\u0020171B (Capacity 5)",
+    url: "/space/9349",
+    eid: 9349,
+    gid: 2390,
+    lid: 1348,
+    grouping: "Taylor\u0020Study\u0020Rooms",
+    gtype: 2,
+    gBookingSelectableTime: false,
+    capacity: 5,
+    hasInfo: true,
+    thumbnail: "//libapps-ca.s3.amazonaws.com/accounts/27233/images/Taylor_171B.jpg",
+    filterIds: [],
+});
+
+resourceNameIdMap["eid_9349"] = "Media\u0020Room\u0020171B";
+                                            resources.push({
+    id: "eid_9350",
+    title: "Media\u0020Room\u0020171C (Capacity 5)",
+    url: "/space/9350",
+    eid: 9350,
+    gid: 2390,
+    lid: 1348,
+    grouping: "Taylor\u0020Study\u0020Rooms",
+    gtype: 2,
+    gBookingSelectableTime: false,
+    capacity: 5,
+    hasInfo: true,
+    thumbnail: "//libapps-ca.s3.amazonaws.com/accounts/27233/images/Taylor_171C.jpg",
+    filterIds: [],
+});
+
+resourceNameIdMap["eid_9350"] = "Media\u0020Room\u0020171C";
+                                            resources.push({
+    id: "eid_9351",
+    title: "Media\u0020Room\u0020171D (Capacity 5)",
+    url: "/space/9351",
+    eid: 9351,
+    gid: 2390,
+    lid: 1348,
+    grouping: "Taylor\u0020Study\u0020Rooms",
+    gtype: 2,
+    gBookingSelectableTime: false,
+    capacity: 5,
+    hasInfo: true,
+    thumbnail: "//libapps-ca.s3.amazonaws.com/accounts/27233/images/Taylor_171D.jpg",
+    filterIds: [],
+});
+
+resourceNameIdMap["eid_9351"] = "Media\u0020Room\u0020171D";
+                                            resources.push({
+    id: "eid_9352",
+    title: "Media\u0020Room\u0020171E (Capacity 5)",
+    url: "/space/9352",
+    eid: 9352,
+    gid: 2390,
+    lid: 1348,
+    grouping: "Taylor\u0020Study\u0020Rooms",
+    gtype: 2,
+    gBookingSelectableTime: false,
+    capacity: 5,
+    hasInfo: true,
+    thumbnail: "//libapps-ca.s3.amazonaws.com/accounts/27233/images/Taylor_171E.jpg",
+    filterIds: [],
+});
+
+resourceNameIdMap["eid_9352"] = "Media\u0020Room\u0020171E";
+                                            resources.push({
+    id: "eid_9341",
+    title: "Study\u0020Room\u0020154 (Capacity 10)",
+    url: "/space/9341",
+    eid: 9341,
+    gid: 2390,
+    lid: 1348,
+    grouping: "Taylor\u0020Study\u0020Rooms",
+    gtype: 2,
+    gBookingSelectableTime: false,
+    capacity: 10,
+    hasInfo: true,
+    thumbnail: "//s3.amazonaws.com/libapps/accounts/27233/images/Taylor_154.jpg",
+    filterIds: [],
+});
+
+resourceNameIdMap["eid_9341"] = "Study\u0020Room\u0020154";
+                                            resources.push({
+    id: "eid_9342",
+    title: "Study\u0020Room\u0020155 (Capacity 4)",
+    url: "/space/9342",
+    eid: 9342,
+    gid: 2390,
+    lid: 1348,
+    grouping: "Taylor\u0020Study\u0020Rooms",
+    gtype: 2,
+    gBookingSelectableTime: false,
+    capacity: 4,
+    hasInfo: true,
+    thumbnail: "//s3.amazonaws.com/libapps/accounts/27233/images/Taylor_155.jpg",
+    filterIds: [],
+});
+
+resourceNameIdMap["eid_9342"] = "Study\u0020Room\u0020155";
+                                            resources.push({
+    id: "eid_9343",
+    title: "Study\u0020Room\u0020156 (Capacity 4)",
+    url: "/space/9343",
+    eid: 9343,
+    gid: 2390,
+    lid: 1348,
+    grouping: "Taylor\u0020Study\u0020Rooms",
+    gtype: 2,
+    gBookingSelectableTime: false,
+    capacity: 4,
+    hasInfo: true,
+    thumbnail: "//s3.amazonaws.com/libapps/accounts/27233/images/Taylor_156.jpg",
+    filterIds: [],
+});
+
+resourceNameIdMap["eid_9343"] = "Study\u0020Room\u0020156";
+                                            resources.push({
+    id: "eid_9344",
+    title: "Study\u0020Room\u0020157 (Capacity 4)",
+    url: "/space/9344",
+    eid: 9344,
+    gid: 2390,
+    lid: 1348,
+    grouping: "Taylor\u0020Study\u0020Rooms",
+    gtype: 2,
+    gBookingSelectableTime: false,
+    capacity: 4,
+    hasInfo: true,
+    thumbnail: "//s3.amazonaws.com/libapps/accounts/27233/images/Taylor_157.jpg",
+    filterIds: [],
+});
+
+resourceNameIdMap["eid_9344"] = "Study\u0020Room\u0020157";
+                                            resources.push({
+    id: "eid_9345",
+    title: "Study\u0020Room\u0020158 (Capacity 4)",
+    url: "/space/9345",
+    eid: 9345,
+    gid: 2390,
+    lid: 1348,
+    grouping: "Taylor\u0020Study\u0020Rooms",
+    gtype: 2,
+    gBookingSelectableTime: false,
+    capacity: 4,
+    hasInfo: true,
+    thumbnail: "//s3.amazonaws.com/libapps/accounts/27233/images/Taylor_158.jpg",
+    filterIds: [],
+});
+
+resourceNameIdMap["eid_9345"] = "Study\u0020Room\u0020158";
+                                            resources.push({
+    id: "eid_9346",
+    title: "Study\u0020Room\u0020159 (Capacity 6)",
+    url: "/space/9346",
+    eid: 9346,
+    gid: 2390,
+    lid: 1348,
+    grouping: "Taylor\u0020Study\u0020Rooms",
+    gtype: 2,
+    gBookingSelectableTime: false,
+    capacity: 6,
+    hasInfo: true,
+    thumbnail: "//s3.amazonaws.com/libapps/accounts/27233/images/Taylor_159.jpg",
+    filterIds: [],
+});
+
+resourceNameIdMap["eid_9346"] = "Study\u0020Room\u0020159";
+                                            resources.push({
+    id: "eid_9347",
+    title: "Study\u0020Room\u0020160 (Capacity 4)",
+    url: "/space/9347",
+    eid: 9347,
+    gid: 2390,
+    lid: 1348,
+    grouping: "Taylor\u0020Study\u0020Rooms",
+    gtype: 2,
+    gBookingSelectableTime: false,
+    capacity: 4,
+    hasInfo: true,
+    thumbnail: "//s3.amazonaws.com/libapps/accounts/27233/images/Taylor_160.jpg",
+    filterIds: [],
+});
+
+resourceNameIdMap["eid_9347"] = "Study\u0020Room\u0020160";
+                                                                                                                                                                                                                            resources.push({
+    id: "eid_9353",
+    title: "Collaborative\u0020Table\u0020A (Capacity 6)",
+    url: "/space/9353",
+    eid: 9353,
+    gid: 6257,
+    lid: 1348,
+    grouping: "Collaborative\u0020Tables",
+    gtype: 2,
+    gBookingSelectableTime: false,
+    capacity: 6,
+    hasInfo: true,
+    thumbnail: "//s3.amazonaws.com/libapps/accounts/27233/images/Taylor_-_Media_Table_A.jpg",
+    filterIds: [],
+});
+
+resourceNameIdMap["eid_9353"] = "Collaborative\u0020Table\u0020A";
+                                            resources.push({
+    id: "eid_9354",
+    title: "Collaborative\u0020Table\u0020B (Capacity 6)",
+    url: "/space/9354",
+    eid: 9354,
+    gid: 6257,
+    lid: 1348,
+    grouping: "Collaborative\u0020Tables",
+    gtype: 2,
+    gBookingSelectableTime: false,
+    capacity: 6,
+    hasInfo: true,
+    thumbnail: "//s3.amazonaws.com/libapps/accounts/27233/images/Taylor_-_Media_Table_B.jpg",
+    filterIds: [],
+});
+
+resourceNameIdMap["eid_9354"] = "Collaborative\u0020Table\u0020B";
+                                            resources.push({
+    id: "eid_9355",
+    title: "Collaborative\u0020Table\u0020C (Capacity 6)",
+    url: "/space/9355",
+    eid: 9355,
+    gid: 6257,
+    lid: 1348,
+    grouping: "Collaborative\u0020Tables",
+    gtype: 2,
+    gBookingSelectableTime: false,
+    capacity: 6,
+    hasInfo: true,
+    thumbnail: "//s3.amazonaws.com/libapps/accounts/27233/images/Taylor_-_Media_Table_C.jpg",
+    filterIds: [],
+});
+
+resourceNameIdMap["eid_9355"] = "Collaborative\u0020Table\u0020C";
+                                            resources.push({
+    id: "eid_9356",
+    title: "Collaborative\u0020Table\u0020D (Capacity 6)",
+    url: "/space/9356",
+    eid: 9356,
+    gid: 6257,
+    lid: 1348,
+    grouping: "Collaborative\u0020Tables",
+    gtype: 2,
+    gBookingSelectableTime: false,
+    capacity: 6,
+    hasInfo: true,
+    thumbnail: "//s3.amazonaws.com/libapps/accounts/27233/images/Taylor_-_Media_Table_D.jpg",
+    filterIds: [],
+});
+
+resourceNameIdMap["eid_9356"] = "Collaborative\u0020Table\u0020D";
+                                            resources.push({
+    id: "eid_9357",
+    title: "Collaborative\u0020Table\u0020E (Capacity 6)",
+    url: "/space/9357",
+    eid: 9357,
+    gid: 6257,
+    lid: 1348,
+    grouping: "Collaborative\u0020Tables",
+    gtype: 2,
+    gBookingSelectableTime: false,
+    capacity: 6,
+    hasInfo: true,
+    thumbnail: "//s3.amazonaws.com/libapps/accounts/27233/images/Taylor_-_Media_Table_E.jpg",
+    filterIds: [],
+});
+
+resourceNameIdMap["eid_9357"] = "Collaborative\u0020Table\u0020E";
+                                                                                                                                                                            resourcesLocationIdMap[1348] = resources;
+                    var resources = [];
+                                                                                                                                resources.push({
+    id: "eid_9364",
+    title: "Study\u0020Room\u002017A (Capacity 8)",
+    url: "/reserve/weldon/17a",
+    eid: 9364,
+    gid: 2391,
+    lid: 1349,
+    grouping: "Weldon\u0020Library\u0020Study\u0020Rooms",
+    gtype: 2,
+    gBookingSelectableTime: false,
+    capacity: 8,
+    hasInfo: true,
+    thumbnail: "https://d1qywhc7l90rsa.cloudfront.net/accounts/27233/images/mdc17a.jpg",
+    filterIds: [],
+});
+
+resourceNameIdMap["eid_9364"] = "Study\u0020Room\u002017A";
+                                            resources.push({
+    id: "eid_9365",
+    title: "Study\u0020Room\u002017B (Capacity 8)",
+    url: "/reserve/weldon/17b",
+    eid: 9365,
+    gid: 2391,
+    lid: 1349,
+    grouping: "Weldon\u0020Library\u0020Study\u0020Rooms",
+    gtype: 2,
+    gBookingSelectableTime: false,
+    capacity: 8,
+    hasInfo: true,
+    thumbnail: "//s3.amazonaws.com/libapps/accounts/27233/images/17B.jpg",
+    filterIds: [],
+});
+
+resourceNameIdMap["eid_9365"] = "Study\u0020Room\u002017B";
+                                            resources.push({
+    id: "eid_9358",
+    title: "Study\u0020Room\u0020240 (Capacity 6)",
+    url: "/reserve/weldon/240",
+    eid: 9358,
+    gid: 2391,
+    lid: 1349,
+    grouping: "Weldon\u0020Library\u0020Study\u0020Rooms",
+    gtype: 2,
+    gBookingSelectableTime: false,
+    capacity: 6,
+    hasInfo: true,
+    thumbnail: "https://libapps-ca.s3.amazonaws.com/accounts/27233/images/weldon-240.jpg",
+    filterIds: [],
+});
+
+resourceNameIdMap["eid_9358"] = "Study\u0020Room\u0020240";
+                                            resources.push({
+    id: "eid_9360",
+    title: "Study\u0020Room\u0020245A (Capacity 6)",
+    url: "/reserve/weldon/245a",
+    eid: 9360,
+    gid: 2391,
+    lid: 1349,
+    grouping: "Weldon\u0020Library\u0020Study\u0020Rooms",
+    gtype: 2,
+    gBookingSelectableTime: false,
+    capacity: 6,
+    hasInfo: true,
+    thumbnail: "https://libapps-ca.s3.amazonaws.com/accounts/27233/images/weldon-245A.jpg",
+    filterIds: [],
+});
+
+resourceNameIdMap["eid_9360"] = "Study\u0020Room\u0020245A";
+                                            resources.push({
+    id: "eid_9361",
+    title: "Study\u0020Room\u0020245C (Capacity 10)",
+    url: "/reserve/weldon/245c",
+    eid: 9361,
+    gid: 2391,
+    lid: 1349,
+    grouping: "Weldon\u0020Library\u0020Study\u0020Rooms",
+    gtype: 2,
+    gBookingSelectableTime: false,
+    capacity: 10,
+    hasInfo: true,
+    thumbnail: "https://d1qywhc7l90rsa.cloudfront.net/accounts/27233/images/weldon-245C-1.jpg",
+    filterIds: [],
+});
+
+resourceNameIdMap["eid_9361"] = "Study\u0020Room\u0020245C";
+                                            resources.push({
+    id: "eid_9362",
+    title: "Study\u0020Room\u0020245D (Capacity 6)",
+    url: "/reserve/weldon/245d",
+    eid: 9362,
+    gid: 2391,
+    lid: 1349,
+    grouping: "Weldon\u0020Library\u0020Study\u0020Rooms",
+    gtype: 2,
+    gBookingSelectableTime: false,
+    capacity: 6,
+    hasInfo: true,
+    thumbnail: "https://libapps-ca.s3.amazonaws.com/accounts/27233/images/weldon-245D.jpg",
+    filterIds: [],
+});
+
+resourceNameIdMap["eid_9362"] = "Study\u0020Room\u0020245D";
+                                            resources.push({
+    id: "eid_9363",
+    title: "Study\u0020Room\u0020245E (Capacity 6)",
+    url: "/reserve/weldon/245e",
+    eid: 9363,
+    gid: 2391,
+    lid: 1349,
+    grouping: "Weldon\u0020Library\u0020Study\u0020Rooms",
+    gtype: 2,
+    gBookingSelectableTime: false,
+    capacity: 6,
+    hasInfo: true,
+    thumbnail: "https://d1qywhc7l90rsa.cloudfront.net/accounts/27233/images/weldon-245E.jpg",
+    filterIds: [],
+});
+
+resourceNameIdMap["eid_9363"] = "Study\u0020Room\u0020245E";
+                                            resources.push({
+    id: "eid_34298",
+    title: "Study\u0020Room\u0020342 (Capacity 6)",
+    url: "/reserve/weldon/342",
+    eid: 34298,
+    gid: 2391,
+    lid: 1349,
+    grouping: "Weldon\u0020Library\u0020Study\u0020Rooms",
+    gtype: 2,
+    gBookingSelectableTime: false,
+    capacity: 6,
+    hasInfo: true,
+    thumbnail: "https://d1qywhc7l90rsa.cloudfront.net/accounts/27233/images/weldon-342.jpg",
+    filterIds: [],
+});
+
+resourceNameIdMap["eid_34298"] = "Study\u0020Room\u0020342";
+                                            resources.push({
+    id: "eid_34299",
+    title: "Study\u0020Room\u0020441 (Capacity 6)",
+    url: "/reserve/weldon/441",
+    eid: 34299,
+    gid: 2391,
+    lid: 1349,
+    grouping: "Weldon\u0020Library\u0020Study\u0020Rooms",
+    gtype: 2,
+    gBookingSelectableTime: false,
+    capacity: 6,
+    hasInfo: true,
+    thumbnail: "https://d1qywhc7l90rsa.cloudfront.net/accounts/27233/images/weldon-342.jpg",
+    filterIds: [],
+});
+
+resourceNameIdMap["eid_34299"] = "Study\u0020Room\u0020441";
+                                            resources.push({
+    id: "eid_22796",
+    title: "Study\u0020Room\u0020M2 (Capacity 4)",
+    url: "/reserve/weldon/m2",
+    eid: 22796,
+    gid: 2391,
+    lid: 1349,
+    grouping: "Weldon\u0020Library\u0020Study\u0020Rooms",
+    gtype: 2,
+    gBookingSelectableTime: false,
+    capacity: 4,
+    hasInfo: true,
+    thumbnail: "https://libapps-ca.s3.amazonaws.com/accounts/27233/images/weldon-mezzanine-m2-m5.jpg",
+    filterIds: [],
+});
+
+resourceNameIdMap["eid_22796"] = "Study\u0020Room\u0020M2";
+                                            resources.push({
+    id: "eid_22797",
+    title: "Study\u0020Room\u0020M3 (Capacity 4)",
+    url: "/reserve/weldon/m3",
+    eid: 22797,
+    gid: 2391,
+    lid: 1349,
+    grouping: "Weldon\u0020Library\u0020Study\u0020Rooms",
+    gtype: 2,
+    gBookingSelectableTime: false,
+    capacity: 4,
+    hasInfo: true,
+    thumbnail: "https://libapps-ca.s3.amazonaws.com/accounts/27233/images/weldon-mezzanine-m2-m5.jpg",
+    filterIds: [],
+});
+
+resourceNameIdMap["eid_22797"] = "Study\u0020Room\u0020M3";
+                                            resources.push({
+    id: "eid_22798",
+    title: "Study\u0020Room\u0020M4 (Capacity 4)",
+    url: "/reserve/weldon/m4",
+    eid: 22798,
+    gid: 2391,
+    lid: 1349,
+    grouping: "Weldon\u0020Library\u0020Study\u0020Rooms",
+    gtype: 2,
+    gBookingSelectableTime: false,
+    capacity: 4,
+    hasInfo: true,
+    thumbnail: "https://libapps-ca.s3.amazonaws.com/accounts/27233/images/weldon-mezzanine-m2-m5.jpg",
+    filterIds: [],
+});
+
+resourceNameIdMap["eid_22798"] = "Study\u0020Room\u0020M4";
+                                            resources.push({
+    id: "eid_22799",
+    title: "Study\u0020Room\u0020M5 (Capacity 4)",
+    url: "/reserve/weldon/m5",
+    eid: 22799,
+    gid: 2391,
+    lid: 1349,
+    grouping: "Weldon\u0020Library\u0020Study\u0020Rooms",
+    gtype: 2,
+    gBookingSelectableTime: false,
+    capacity: 4,
+    hasInfo: true,
+    thumbnail: "https://libapps-ca.s3.amazonaws.com/accounts/27233/images/weldon-mezzanine-m2-m5.jpg",
+    filterIds: [],
+});
+
+resourceNameIdMap["eid_22799"] = "Study\u0020Room\u0020M5";
+                                            resources.push({
+    id: "eid_23237",
+    title: "Study\u0020Room\u0020M6 (Capacity 4)",
+    url: "/reserve/weldon/m6",
+    eid: 23237,
+    gid: 2391,
+    lid: 1349,
+    grouping: "Weldon\u0020Library\u0020Study\u0020Rooms",
+    gtype: 2,
+    gBookingSelectableTime: false,
+    capacity: 4,
+    hasInfo: true,
+    thumbnail: "https://libapps-ca.s3.amazonaws.com/accounts/27233/images/weldon-mezzanine-m6.jpg",
+    filterIds: [],
+});
+
+resourceNameIdMap["eid_23237"] = "Study\u0020Room\u0020M6";
+                                                                                                            resources.push({
+    id: "eid_35267",
+    title: "Scholars\u0020Lab\u00207A (Capacity 5)",
+    url: "/reserve/weldonscholarslab/7A",
+    eid: 35267,
+    gid: 8311,
+    lid: 1349,
+    grouping: "Weldon\u0020Scholars\u0020Lab",
+    gtype: 2,
+    gBookingSelectableTime: false,
+    capacity: 5,
+    hasInfo: true,
+    thumbnail: "https://d1qywhc7l90rsa.cloudfront.net/accounts/27233/images/scholarslab-7a.jpg",
+    filterIds: [],
+});
+
+resourceNameIdMap["eid_35267"] = "Scholars\u0020Lab\u00207A";
+                                            resources.push({
+    id: "eid_35268",
+    title: "Scholars\u0020Lab\u00209A (Capacity 5)",
+    url: "/reserve/weldonscholarslab/9A",
+    eid: 35268,
+    gid: 8311,
+    lid: 1349,
+    grouping: "Weldon\u0020Scholars\u0020Lab",
+    gtype: 2,
+    gBookingSelectableTime: false,
+    capacity: 5,
+    hasInfo: true,
+    thumbnail: "https://d1qywhc7l90rsa.cloudfront.net/accounts/27233/images/scholarslab-9a.jpg",
+    filterIds: [],
+});
+
+resourceNameIdMap["eid_35268"] = "Scholars\u0020Lab\u00209A";
+                                                                                                                                                                                                resources.push({
+    id: "eid_23621",
+    title: "Family\u0020Room (Capacity 6)",
+    url: "/reserve/weldonfamilyroom/familyroom",
+    eid: 23621,
+    gid: 4259,
+    lid: 1349,
+    grouping: "Weldon\u0020Family\u0020Room",
+    gtype: 2,
+    gBookingSelectableTime: false,
+    capacity: 6,
+    hasInfo: true,
+    thumbnail: "https://libapps-ca.s3.amazonaws.com/accounts/27233/images/weldon-family-room.jpg",
+    filterIds: [],
+});
+
+resourceNameIdMap["eid_23621"] = "Family\u0020Room";
+                                                                                                                    resourcesLocationIdMap[1349] = resources;
+        
+        var capacityRangesMap = {};
+                                capacityRangesMap[0] = {
+                min: 0,
+                max: 9223372036854775807
+            };
+                                capacityRangesMap[1] = {
+                min: 0,
+                max: 2
+            };
+                                capacityRangesMap[2] = {
+                min: 3,
+                max: 8
+            };
+                                capacityRangesMap[3] = {
+                min: 9,
+                max: 12
+            };
+                                capacityRangesMap[4] = {
+                min: 13,
+                max: 9223372036854775807
+            };
+            </script>
+    
+    <script>
+    var pendingBookingsLimitIssues = null;
+    var dateFormatStartTimeDict = "MMDDHHmm";
+    var dateFormatDayOfYear = "YYYY-MM-DD";
+    var issueTypeAdditionalText = {
+        "duration": " minutes",
+        "frequency": " bookings",
+    };
+    var frequencyDisplayStrings = {
+        "d": " per\u0020day",
+        "w": " per\u0020week",
+        "m": " per\u0020month",
+        "y": " per\u0020year",
+        "t": " at\u0020a\u0020time",
+    };
+
+    function pendingRoomBookingsAreNowEmpty() {
+        jQuery("#s-lc-eq-form-box").hide();
+    }
+
+    function renderPendingRoomBookings() {
+        // ensure all tooltips are hidden
+        jQuery(".tooltip").hide();
+
+        if (pendingRoomBookings.length == 0) {
+            pendingRoomBookingsAreNowEmpty();
+            return;
+        }
+
+        // refresh the shown cart items
+        // format the room data as html
+        var html = '<div>';
+
+        var startDateTimeFormat = springyPage.isDailyBookings ? springSpace.dateFormat : springSpace.getDateTimeFormat();
+        var endDateTimeFormat = springyPage.isDailyBookings ? springSpace.dateFormat : springSpace.getShortDateTimeFormat();
+        var totalCost = 0;
+
+        for (var i = 0; i < pendingRoomBookings.length; i++) {
+            var bookingInfo = pendingRoomBookings[i];
+            var bookingCost = bookingInfo.cost;
+            var resourceId = bookingInfo.seat_id > 0 ? bookingInfo.seat_id : bookingInfo.eid;
+            var resourceName = resourceNameIdMap['eid_' + resourceId];
+
+            html += '<div class="form-group s-lc-pending-booking" id="pending_booking_' + bookingInfo.id + '">';
+            html += '   <label class="col-md-5 control-label" for="bookingend_' + bookingInfo.id + '"><strong>' + resourceName + '</strong>: ' + bookingInfo.start.format(startDateTimeFormat) + ' ' + springLang.eq_js_until_det + '</label>';
+            html += '   <div class="col-md-3">';
+            html += '     <div class="input-group">';
+            html += '           <select id="bookingend_' + bookingInfo.id + '" name="bookingend_' + bookingInfo.id + '" data-booking="' + bookingInfo.id + '" class="form-control input-sm b-end-date">';
+
+            for (var selectionIndex = 0; selectionIndex < bookingInfo.options.length; selectionIndex++) {
+                var selected = bookingInfo.optionSelected == selectionIndex ? 'selected="selected"' : '';
+                var value = bookingInfo.options[selectionIndex];
+                var name = moment(value).format(endDateTimeFormat);
+                var checksum = bookingInfo.optionChecksums[selectionIndex];
+                html += '<option value="' + value + '" ' + selected + ' data-crc="' + checksum + '">' + name + '</option>';
+            }
+
+            html += '           </select>';
+            html += '           <div class="input-group-btn">';
+            html += '               <button type="button" class="btn btn-default btn-sm" onclick="return removePendingBooking(' + bookingInfo.id + ',' + bookingInfo.lid + ');"><i class="fa fa-trash-o" aria-hidden="true"></i><span class="sr-only">' + springLang.eq_js_rem_pending + '</span></button>';
+            html += '           </div>';
+            html += '       </div>';
+            html += '     </div>';
+            if (bookingCost > 0) {
+                var costDisplay = springSpace.formatCurrency(bookingCost);
+                var costPreview = "\u007Bamount\u007D".replace("\u007Bamount\u007D", costDisplay).replace("\u007Brate\u007D", "");
+                html += '<label class="col-md-3 control-label s-lc-billing-cost-single">' + costPreview + '</label>';
+            }
+            html += '   </div>';
+            html += '   </div>';
+            html += '</div>';
+
+            totalCost += bookingCost;
+        }
+
+        var bookingDurationOkay = true;
+        if (pendingBookingsLimitIssues) {
+            bookingDurationOkay = false;
+            pendingBookingsLimitIssues.forEach(function(issueDetails) {
+                var limitDisplay = issueDetails.allowed + issueTypeAdditionalText[issueDetails.type] + frequencyDisplayStrings[issueDetails.frequency];
+                var usedDisplay = issueDetails.used + issueTypeAdditionalText[issueDetails.type];
+                var issueDisplay = 'Sorry,\u0020you\u0020can\u0020only\u0020reserve\u0020\u007BlimitAmount\u007D,\u0020and\u0020you\u0020currently\u0020have\u0020\u007BusedAmount\u007D.\u0020Please\u0020adjust\u0020your\u0020booking.'.replace('{limitAmount}', limitDisplay).replace('{usedAmount}', usedDisplay);
+                var issueHtml = '<strong>' + issueDetails.group + '</strong>: ' + issueDisplay;
+
+                html += '\
+                    <div class="form-group">\
+                        <div class="col-md-offset-1 col-md-10">\
+                            <div class="alert alert-warning">' + issueHtml + '</div>\
+                        </div>\
+                    </div>';
+            });
+        }
+
+        if (totalCost > 0) {
+            html += '\
+                <div class="form-group s-lc-pending-booking">\
+                    <label class="col-md-5 control-label">Total\u0020cost\u0020for\u0020this\u0020reservation\u003A</label>\
+                    <label class="col-md-5 control-label s-lc-billing-cost-total">' + springSpace.formatCurrency(totalCost) + '</label>\
+                </div>';
+        }
+
+        html += '</div>';
+
+        // show the booking form box which contains the booking well, the terms + conditions and the booking form
+        jQuery("#s-lc-eq-form-box").show();
+
+        // put the item in the displayed cart + set the window focus to the cart
+        var roomCart = jQuery("#s-lc-eq-bwell");
+        roomCart.empty();
+        roomCart.html(html);
+        roomCart.focus();
+
+        // disable the add equipment and form submission buttons until the times are okay
+        jQuery("#submit_times, #eq_cart").prop('disabled', !bookingDurationOkay);
+
+        // setup delete icon tooltips
+        accessibleIcons();
+
+        // make the tooltip for the cart icon
+        jQuery("#eq_cart").tooltip({
+            title: springLang.eq_js_cart_tt,
+            html: true,
+            container: "body"
+        });
+
+        jQuery('.b-end-date').on('change', function() {
+            var changedBooking = jQuery(this);
+
+            updatePendingBookingDuration(changedBooking);
+        });
+    }
+
+    function preparePendingBookingsPayload() {
+        var payload = [];
+
+        for (var i = 0; i < pendingRoomBookings.length; i++) {
+            var bookingInfo = pendingRoomBookings[i];
+            payload.push({
+                id: bookingInfo.id,
+                eid: bookingInfo.eid,
+                seat_id: bookingInfo.seat_id,
+                gid: bookingInfo.gid,
+                lid: bookingInfo.lid,
+                start: bookingInfo.start.format(springSpace.phpDateTimeFormat),
+                end: bookingInfo.end.format(springSpace.phpDateTimeFormat),
+                checksum: bookingInfo.checksum,
+            });
+        }
+        return payload;
+    }
+
+    function updatePendingBookingsFromData(bookings) {
+        pendingRoomBookings = [];
+
+        for (var i = 0; i < bookings.length; i++) {
+            var booking = bookings[i];
+
+            pendingRoomBookings.push({
+                id: booking.id,
+                eid: booking.eid,
+                seat_id: booking.seat_id,
+                gid: booking.gid,
+                lid: booking.lid,
+                cost: booking.cost,
+                checksum: booking.checksum,
+
+                name: booking.name,
+                start: moment(booking.start),
+                end: moment(booking.end),
+
+                options: booking.options,
+                optionSelected: booking.optionSelected,
+                optionChecksums: booking.optionChecksums,
+            });
+        }
+    }
+
+    function pendingRoomBookingsUpdateListAndAvailability(payload, fcInstance) {
+        // if we are adding rooms, we might need to hide the previous booking success message
+        jQuery("#s-lc-eq-success").hide();
+
+        workingAlert();
+
+        // find out booking information
+        jQuery.ajax({
+            type: "post",
+            url: "/spaces/availability/booking/add",
+            data: payload,
+            dataType: "json",
+        })
+        .always(stopAlert)
+        .done(function(data) {
+            if (data.error) {
+                if (data.isRefreshRequired) {
+                    fcInstance.refetchEvents();
+                }
+
+                return errorAlert(data.error);
+            }
+
+            // success! the entire pending bookings array can be re-created now
+            pendingBookingsLimitIssues = data.limitIssues;
+            updatePendingBookingsFromData(data.bookings);
+
+            // this request might have came back with updated grid data
+            // if it did not - refresh the whole grid
+            if (data.gridUpdateData) {
+                updateGridEventsForItem(data.gridUpdateData, fcInstance);
+            } else if (fcInstance) {
+                fcInstance.refetchEvents();
+            }
+
+            renderPendingRoomBookings();
+        })
+        .fail(ajaxErrorHandler);
+
+        return false;
+    }
+
+    function createStartTimeToClassMap(gridData) {
+        var startTimeToClassMap = {};
+
+        gridData.forEach(function(gridElement) {
+            var startMoment = moment(gridElement.start);
+            startTimeToClassMap[startMoment.format(dateFormatStartTimeDict)] = [gridElement.className];
+        });
+
+        return startTimeToClassMap;
+    }
+
+    function updateGridEventsForItem(gridUpdateData, fcInstance) {
+        var changedItemId = gridUpdateData.itemId;
+        var changedRangeStart = moment(gridUpdateData.dateStart, springSpace.phpDateTimeFormat);
+        var changedRangeEnd = moment(gridUpdateData.dateEnd, springSpace.phpDateTimeFormat);
+        var startTimeToClassMap = createStartTimeToClassMap(gridUpdateData.gridData);
+
+        fcInstance.batchRendering(function() {
+            fcInstance.getEvents().forEach(function (clientEvent) {
+                if (clientEvent.extendedProps.itemId !== changedItemId) {
+                    return;
+                }
+
+                var clientEventStart = moment(clientEvent.start);
+                // if this event is before the day of events that was changed - forget it
+                // and we only want to process events that start before the changed range "end"
+                if (clientEventStart.isBefore(changedRangeStart) || !clientEventStart.isBefore(changedRangeEnd)) {
+                    return;
+                }
+
+                var startKey = clientEventStart.format(dateFormatStartTimeDict);
+                if (startKey in startTimeToClassMap) {
+                    // this slot is unavailable
+                    clientEvent.setProp('classNames', startTimeToClassMap[startKey]);
+                    clientEvent.setExtendedProp('status', 1);
+                } else {
+                    // this slot is available
+                    clientEvent.setProp('classNames', ["s-lc-eq-avail"]);
+                    clientEvent.setExtendedProp('status', 0);
+                }
+            });
+        });
+    }
+
+    function timeGridClickedOnAvailableRoom(calEvent, fcInstance) {
+        var resource = calEvent.getResources()[0];
+        var resourceData = resource.extendedProps;
+        var timeslotData = calEvent.extendedProps;
+        var view = fcInstance.view;
+
+        var payload = {
+            add: {
+                eid: resourceData.eid,
+                seat_id: resourceData.seatId,
+                gid: resourceData.gid,
+                lid: resourceData.lid,
+                start: moment(calEvent.start).format(springSpace.phpDateTimeFormat),
+                checksum: timeslotData.checksum,
+            },
+                        lid: resourceData.lid,
+                        start: moment(view.activeStart).format(dateFormatDayOfYear),
+            end: moment(view.activeEnd).format(dateFormatDayOfYear),
+            bookings: preparePendingBookingsPayload(),
+        }
+
+        return pendingRoomBookingsUpdateListAndAvailability(payload, fcInstance);
+    }
+
+    function updatePendingBookingDuration(changedBooking) {
+        var fcInstance = getCurrentTimelineInstance(locationIdInFocus);
+        var view = fcInstance.view;
+        var selectedElement = changedBooking.find(':selected');
+
+        var payload = {
+            update: {
+                id: changedBooking.data('booking'),
+                checksum: selectedElement.data('crc'),
+                end: changedBooking.val()
+            },
+                        lid: locationIdInFocus,
+                        start: moment(view.activeStart).format(dateFormatDayOfYear),
+            end: moment(view.activeEnd).format(dateFormatDayOfYear),
+            bookings: preparePendingBookingsPayload(),
+        }
+
+        return pendingRoomBookingsUpdateListAndAvailability(payload, fcInstance);
+    }
+
+    function removePendingBooking(pendingId, locationId) {
+        var timeline = getCurrentTimelineInstance(locationId);
+        var view = timeline.view;
+
+        var payload = {
+            removeId: pendingId,
+                        lid: locationIdInFocus,
+                        start: moment(view.activeStart).format(dateFormatDayOfYear),
+            end: moment(view.activeEnd).format(dateFormatDayOfYear),
+            bookings: preparePendingBookingsPayload(),
+        }
+
+        return pendingRoomBookingsUpdateListAndAvailability(payload, timeline);
+    }
+
+    function formatEventsForFullCalendar(events) {
+        events.forEach(function(eventData) {
+            eventData.resourceId = "eid_" + eventData.itemId;
+
+            if (eventData.className) {
+                // this slot is unavailable
+                eventData.status = 1;
+                eventData.classNames = [eventData.className];
+            } else {
+                // this slot is available
+                eventData.classNames = ["s-lc-eq-avail"];
+                eventData.status = 0;
+            }
+        });
+
+        return events;
+    }
+
+    function timeGridRoomFetchEventsForTimePeriod(start, end, callback, lid, gid, eid) {
+        var data = {
+            lid: lid,
+            gid: gid,
+            eid: eid,
+            seat: springyPage.isSeatBooking,
+            seatId: springyPage.seatId,
+            zone: springyPage.zoneId,
+            filters: springyPage.filterIds,
+            start: moment(start).format(dateFormatDayOfYear),
+            end: moment(end).format(dateFormatDayOfYear),
+            bookings: preparePendingBookingsPayload(),
+            pageIndex: springyPage.pageIndex,
+            pageSize: springyPage.pageSize,
+        };
+
+        var url = '/spaces/availability/grid';
+
+                        if (typeof springyPage.autoCreateBookingDate === 'string') {
+            url = '/spaces/availability/grid/pre-create'
+            data.autoCreateBookingDate = springyPage.autoCreateBookingDate;
+            springyPage.autoCreateBookingDate = null;
+        }
+
+        springyCommon.closeAllPopups();
+
+        jQuery.ajax({
+            type: 'post',
+            url: url,
+            data: data,
+            dataType: 'json',
+        })
+        .done(function(data) {
+            callback(formatEventsForFullCalendar(data.slots));
+
+            // sometimes on an initial view of the availability grid we auto-create a booking
+            // (currently this is only possible via maps)
+            if (data.isPreCreatedBooking) {
+                updatePendingBookingsFromData(data.bookings);
+                renderPendingRoomBookings();
+            }
+
+            var isAtEndOfWindowLimit = data.windowEnd === true;
+            jQuery('#s-lc-window-limit-warning').toggle(isAtEndOfWindowLimit);
+            jQuery('.fc-next-button').prop('disabled', isAtEndOfWindowLimit);
+
+                        var selectorPrefix = '#s-lc-time-grid-' + lid + ' ';
+            var isNextAvailableButtonWanted = (document.querySelector(selectorPrefix + '.s-lc-eq-avail') === null);
+            jQuery(selectorPrefix + '.fc-goToNextAvailable-button').toggle(isNextAvailableButtonWanted);
+        })
+        .fail(function(xhr) {
+            // let fullcalendar know that the request has completed with no results
+            callback([]);
+
+            // and display the error to the user
+            ajaxErrorHandler(xhr);
+        });
+    }
+</script>
+
+
+
+</body>
+</html>
