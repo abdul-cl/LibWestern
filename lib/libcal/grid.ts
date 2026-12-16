@@ -38,11 +38,14 @@ export interface RoomStatus {
   bookUrl: string;
 }
 
+// fromTorontoLocal throws on anything else, so reject a format change at the parse boundary.
+const localTime = z.string().regex(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/);
+
 const gridShape = z.object({
   slots: z.array(
     z.object({
-      start: z.string(),
-      end: z.string(),
+      start: localTime,
+      end: localTime,
       itemId: z.number(),
       className: z.string().optional(),
     }),

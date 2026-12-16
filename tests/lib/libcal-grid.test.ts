@@ -48,6 +48,13 @@ describe('parseGrid', () => {
     expect(() => parseGrid({})).toThrow(LibcalShapeError);
     expect(() => parseGrid('<html>maintenance</html>')).toThrow(LibcalShapeError);
   });
+
+  test('throws LibcalShapeError when a slot time is not "YYYY-MM-DD HH:MM[:SS]"', () => {
+    const bad = { slots: [{ start: '2026-12-16T10:00:00Z', end: '2026-12-16 10:30:00', itemId: 1 }] };
+    expect(() => parseGrid(bad)).toThrow(LibcalShapeError);
+    const badEnd = { slots: [{ start: '2026-12-16 10:00:00', end: 'soon', itemId: 1 }] };
+    expect(() => parseGrid(badEnd)).toThrow(LibcalShapeError);
+  });
 });
 
 describe('fetchGridUncached', () => {
@@ -89,7 +96,7 @@ describe('fetchGridUncached', () => {
     });
   });
 
-  test('{ok:false} on 500, on HTML body, on bad shape, on network error, each with one warn', async () => {
+  test('{ok:false} on 500, on HTML body, on bad shape, on bad slot time format, on network error, each with one warn', async () => {
     const net = vi.fn(async () => {
       throw new Error('down');
     });
@@ -97,6 +104,7 @@ describe('fetchGridUncached', () => {
       ok('boom', 500),
       ok('<html>maintenance</html>'),
       ok('{"nope":1}'),
+      ok('{"slots":[{"start":"2026-12-16T10:00:00Z","end":"2026-12-16T10:30:00Z","itemId":1}]}'),
       net,
     ];
     for (const f of cases) {
@@ -104,7 +112,7 @@ describe('fetchGridUncached', () => {
       expect(r.ok).toBe(false);
       if (!r.ok) expect(r.reason.length).toBeGreaterThan(0);
     }
-    expect(warn).toHaveBeenCalledTimes(4);
+    expect(warn).toHaveBeenCalledTimes(5);
     expect(String(warn.mock.calls[0][0])).toContain('[libcal] grid 1349 2026-12-16 failed: HTTP 500');
   });
 });
