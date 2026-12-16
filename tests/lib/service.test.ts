@@ -206,6 +206,24 @@ describe('getSpotDetail', () => {
     expect((await getSpotDetail('hall-lots', now, d))?.roomStatuses).toBeUndefined();
   });
 
+  test('bookable room forecast agrees with its estimate and follows free blocks', async () => {
+    // Room 1 free from 10:00 to 11:00 Toronto only.
+    const slots = slotsFor('2026-12-16', () => true).map(sl =>
+      sl.itemId === 1 && (sl.start.endsWith('10:00:00') || sl.start.endsWith('10:30:00')) ? { ...sl, booked: false } : sl,
+    );
+    const detail = await getSpotDetail('room-1', now, deps({ grid: { ok: true, slots } }));
+    expect(detail?.forecast[0]).toMatchObject({ at: now.toISOString(), percent: detail?.estimate.percent, label: detail?.estimate.label });
+    expect(detail?.forecast[0]).toMatchObject({ percent: 100, label: 'Lots of space' });
+    const at = (iso: string) => detail?.forecast.find(p => p.at === iso);
+    expect(at('2026-12-16T16:00:00.000Z')).toMatchObject({ percent: 0, label: 'Very unlikely' }); // 11:00 Toronto
+    expect(at('2026-12-16T15:00:00.000Z')).toBeUndefined(); // before `at`
+  });
+
+  test('bookable room forecast is Unknown without room data', async () => {
+    const detail = await getSpotDetail('room-1', now, deps({ grid: { ok: false, reason: 'x' } }));
+    expect(detail?.forecast[0]).toMatchObject({ percent: null, label: 'Unknown' });
+  });
+
   test('grid failure: still a detail with a forecast, no roomStatuses', async () => {
     const detail = await getSpotDetail('lib-lots', now, deps({ grid: { ok: false, reason: 'x' } }));
     expect(detail?.forecast.length).toBeGreaterThan(0);

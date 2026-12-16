@@ -207,6 +207,12 @@ function toView(e: Entry, candidates: Candidate[]): SpotView {
   return view;
 }
 
+/** True iff some free block of the room covers instant `t`. */
+export function freeAt(room: RoomStatus, t: Date): boolean {
+  const ms = t.getTime();
+  return room.freeBlocks.some(b => new Date(b.start).getTime() <= ms && ms < new Date(b.end).getTime());
+}
+
 export async function getSpotsView(at: Date, deps: Deps = defaultDeps): Promise<SpotView[]> {
   const entries = buildEntries(await buildContext(at, deps));
   const candidates = toCandidates(entries);
@@ -222,7 +228,14 @@ export async function getSpotDetail(id: string, at: Date, deps: Deps = defaultDe
   const { spot, building } = entry;
   const detail: SpotDetail = {
     ...toView(entry, toCandidates(entries)),
-    forecast: forecast(spot, at, t => contextAt(rc, spot, building, t)),
+    forecast: forecast(
+      spot,
+      at,
+      t => contextAt(rc, spot, building, t),
+      spot.kind === 'bookable-room'
+        ? ctx => estimateBookable(entry.room ? freeAt(entry.room, ctx.at) : null, ctx.open)
+        : undefined,
+    ),
   };
   if (spot.kind === 'library-floor' && building.spacesLid !== undefined) {
     const statuses = rc.statusesByLid(building.spacesLid);

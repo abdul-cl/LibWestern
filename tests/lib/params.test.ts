@@ -18,6 +18,9 @@ describe('parseAt', () => {
   test('Z means an instant', () => {
     expect(parseAt('2026-12-16T10:30:00Z', now)).toEqual({ ok: true, at: new Date('2026-12-16T10:30:00Z') });
   });
+  test.each(['12-16-2026', 'Dec-16-2026', '2026-12-16', '2026-12-16 10:30', '2026-12-16T10'])('rejects non-ISO %s', raw => {
+    expect(parseAt(raw, now).ok).toBe(false);
+  });
   test('malformed wall time is not ok', () => expect(parseAt('2026-12-16 25', now).ok).toBe(false));
 });
 

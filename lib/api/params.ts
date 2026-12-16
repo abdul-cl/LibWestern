@@ -6,7 +6,8 @@ export const CACHE_CONTROL = 's-maxage=60, stale-while-revalidate=120';
 export const ROOM_LIDS: readonly number[] = [1347, 1348, 1349];
 
 const DAY_MS = 86_400_000;
-const HAS_OFFSET = /(Z|[+-]\d{2}:?\d{2})$/i;
+const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/i;
+const WALL_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/;
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
 
@@ -17,14 +18,16 @@ export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
 export function parseAt(raw: string | null, now: Date): { ok: true; at: Date } | { ok: false; error: string } {
   if (raw === null || raw === '') return { ok: true, at: now };
   let at: Date;
-  if (HAS_OFFSET.test(raw)) {
+  if (INSTANT.test(raw)) {
     at = new Date(raw);
-  } else {
+  } else if (WALL_TIME.test(raw)) {
     try {
       at = fromTorontoLocal(raw);
     } catch {
       return { ok: false, error: `invalid at: ${raw}` };
     }
+  } else {
+    return { ok: false, error: `invalid at: ${raw}` };
   }
   if (Number.isNaN(at.getTime())) return { ok: false, error: `invalid at: ${raw}` };
   // The brief's own example (yesterday 10:00 Toronto at 10:30 today) must pass, so "1 day back" is

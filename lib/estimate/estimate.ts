@@ -120,6 +120,7 @@ export function forecast(
   spot: Spot,
   from: Date,
   ctxAt: (d: Date) => EstimateContext,
+  estimateAt: (ctx: EstimateContext) => Estimate = ctx => estimateSpot(spot, ctx),
 ): { at: string; percent: number | null; label: Label }[] {
   const first = ctxAt(from).open;
   const end =
@@ -129,7 +130,7 @@ export function forecast(
   const points: { at: string; percent: number | null; label: Label }[] = [];
   for (let t = from.getTime(); t < end.getTime() && points.length < MAX_POINTS; t += STEP_MS) {
     const at = new Date(t);
-    const e = estimateSpot(spot, ctxAt(at));
+    const e = estimateAt(ctxAt(at));
     points.push({ at: at.toISOString(), percent: e.percent, label: e.label });
   }
   return points;
