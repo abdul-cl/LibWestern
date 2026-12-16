@@ -1,0 +1,265 @@
+import { BUILDINGS } from '@/data/buildings';
+import { HOLIDAYS } from '@/data/calendar';
+import { STATIC_SCHEDULES } from '@/data/hours';
+import { LIBCAL_ROOMS } from '@/data/rooms.generated';
+import { SPOTS } from '@/data/spots';
+import { NORMAL_BOOKED_RATIO } from '@/lib/estimate/config';
+import {
+  estimateBookable,
+  estimateSpot,
+  forecast,
+  type EstimateContext,
+  type LiveSignal,
+} from '@/lib/estimate/estimate';
+import { openState, staticLookup, type HoursLookup, type OpenState } from '@/lib/hours';
+import { bookedRatio, fetchGrid, summarizeRooms, type GridResult, type RoomStatus } from '@/lib/libcal/grid';
+import { fetchLibcalHoursCached, libcalLookup, type HoursMap } from '@/lib/libcal/hours';
+import { phaseAt } from '@/lib/phase';
+import {
+  alternativesFor,
+  recommend,
+  type Candidate,
+  type Recommendation,
+  type RecommendQuery,
+} from '@/lib/recommend';
+import { addDaysISO, dayTypeOf, fromTorontoLocal, torontoParts } from '@/lib/time';
+import type { Building, Estimate, LatLng, LibcalRoom, Spot } from '@/lib/types';
+
+export interface Deps {
+  fetchGrid: typeof fetchGrid;
+  fetchHours: () => Promise<HoursMap | null>;
+  now: () => Date;
+  /** Catalogue overrides, for tests. Default to the curated data. */
+  spots?: readonly Spot[];
+  buildings?: readonly Building[];
+  rooms?: readonly LibcalRoom[];
+}
+
+export const defaultDeps: Deps = {
+  fetchGrid,
+  fetchHours: fetchLibcalHoursCached,
+  now: () => new Date(),
+};
+
+export interface SpotView {
+  spot: Spot & { coords: LatLng };
+  building: { id: string; name: string };
+  estimate: Estimate;
+  rooms?: { free: number; total: number; liveAvailable: boolean };
+  alternatives?: Recommendation[];
+}
+
+export interface SpotDetail extends SpotView {
+  forecast: ReturnType<typeof forecast>;
+  roomStatuses?: RoomStatus[];
+}
+
+/** A requested time at most this far behind now still counts as now. */
+const PAST_GRACE_MS = 5 * 60_000;
+const GRID_DAYS_AHEAD = 7;
+const HOUR_MS = 3_600_000;
+
+interface Entry {
+  spot: Spot;
+  building: Building;
+  estimate: Estimate;
+  room?: RoomStatus;
+  rooms?: { free: number; total: number; liveAvailable: boolean };
+}
+
+/** Everything one request shares: catalogue, hours, and each spaces lid's grid (fetched once). */
+interface RequestContext {
+  at: Date;
+  now: Date;
+  spots: readonly Spot[];
+  buildings: ReadonlyMap<string, Building>;
+  hoursMap: HoursMap | null;
+  /** Grids by spaces lid; empty when `at` is in the past or beyond the 7 day room window. */
+  grids: ReadonlyMap<number, GridResult>;
+  roomsByLid: (lid: number) => readonly LibcalRoom[];
+  statusesByLid: (lid: number) => RoomStatus[] | null;
+}
+
+function hoursLookupFor(b: Building, hoursMap: HoursMap | null): HoursLookup {
+  if (b.hours.source === 'libcal') return libcalLookup(hoursMap, b.hours.lid);
+  const schedule = STATIC_SCHEDULES[b.hours.scheduleId];
+  return schedule ? staticLookup(schedule) : () => 'unknown';
+}
+
+function gridWindowOpen(at: Date, now: Date): boolean {
+  if (at.getTime() < now.getTime() - PAST_GRACE_MS) return false;
+  const today = torontoParts(now).dateISO;
+  const day = torontoParts(at).dateISO;
+  return day >= today && day <= addDaysISO(today, GRID_DAYS_AHEAD);
+}
+
+async function safeGrid(deps: Deps, lid: number, dateISO: string): Promise<GridResult> {
+  try {
+    return await deps.fetchGrid(lid, dateISO);
+  } catch (e) {
+    return { ok: false, reason: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+async function safeHours(deps: Deps): Promise<HoursMap | null> {
+  try {
+    return await deps.fetchHours();
+  } catch {
+    return null;
+  }
+}
+
+async function buildContext(at: Date, deps: Deps): Promise<RequestContext> {
+  const now = deps.now();
+  const spots = deps.spots ?? SPOTS;
+  const buildings = new Map((deps.buildings ?? BUILDINGS).map(b => [b.id, b]));
+  const allRooms = deps.rooms ?? LIBCAL_ROOMS;
+
+  const lids = [...new Set([...buildings.values()].flatMap(b => (b.spacesLid ? [b.spacesLid] : [])))];
+  const dateISO = torontoParts(at).dateISO;
+  const fetchGrids = gridWindowOpen(at, now);
+  const [hoursMap, results] = await Promise.all([
+    safeHours(deps),
+    Promise.all(fetchGrids ? lids.map(lid => safeGrid(deps, lid, dateISO)) : []),
+  ]);
+  const grids = new Map<number, GridResult>(fetchGrids ? lids.map((lid, i) => [lid, results[i]]) : []);
+
+  const roomsByLid = (lid: number) => allRooms.filter(r => r.lid === lid);
+  const statusCache = new Map<number, RoomStatus[] | null>();
+  const statusesByLid = (lid: number): RoomStatus[] | null => {
+    if (!statusCache.has(lid)) {
+      const g = grids.get(lid);
+      statusCache.set(lid, g?.ok ? summarizeRooms(g.slots, roomsByLid(lid), at) : null);
+    }
+    return statusCache.get(lid) ?? null;
+  };
+  return { at, now, spots, buildings, hoursMap, grids, roomsByLid, statusesByLid };
+}
+
+/** The estimate context for one spot's building at instant `t`. */
+function contextAt(rc: RequestContext, spot: Spot, building: Building, t: Date): EstimateContext {
+  const parts = torontoParts(t);
+  const open: OpenState = openState(hoursLookupFor(building, rc.hoursMap), t);
+  let signal: LiveSignal | undefined;
+  const grid = building.spacesLid !== undefined ? rc.grids.get(building.spacesLid) : undefined;
+  if (spot.kind === 'library-floor' && grid?.ok) {
+    const ratio = bookedRatio(grid.slots, t);
+    if (ratio !== null) {
+      signal = {
+        bookedRatio: ratio,
+        normalRatio: NORMAL_BOOKED_RATIO,
+        hoursAhead: Math.max(0, (t.getTime() - rc.now.getTime()) / HOUR_MS),
+      };
+    }
+  }
+  return {
+    at: t,
+    phase: phaseAt(parts.dateISO),
+    dayType: dayTypeOf(parts, HOLIDAYS),
+    halfHour: parts.halfHour,
+    open,
+    ...(signal ? { signal } : {}),
+  };
+}
+
+function buildEntries(rc: RequestContext): Entry[] {
+  const entries: Entry[] = [];
+  for (const spot of rc.spots) {
+    const building = rc.buildings.get(spot.buildingId);
+    if (!building) continue;
+    const ctx = contextAt(rc, spot, building, rc.at);
+
+    if (spot.kind === 'bookable-room') {
+      const statuses = spot.libcal ? rc.statusesByLid(spot.libcal.lid) : null;
+      const room = statuses?.find(r => r.eid === spot.libcal?.eid);
+      entries.push({ spot, building, estimate: estimateBookable(room ? room.freeNow : null, ctx.open), ...(room ? { room } : {}) });
+      continue;
+    }
+
+    const entry: Entry = { spot, building, estimate: estimateSpot(spot, ctx) };
+    if (spot.kind === 'library-floor' && building.spacesLid !== undefined) {
+      const statuses = rc.statusesByLid(building.spacesLid);
+      entry.rooms = {
+        free: statuses ? statuses.filter(r => r.freeNow).length : 0,
+        total: rc.roomsByLid(building.spacesLid).length,
+        liveAvailable: statuses !== null,
+      };
+    }
+    entries.push(entry);
+  }
+  return entries;
+}
+
+function toCandidates(entries: Entry[]): Candidate[] {
+  return entries.map(e => ({ spot: e.spot, building: e.building, estimate: e.estimate, ...(e.room ? { room: e.room } : {}) }));
+}
+
+function toView(e: Entry, candidates: Candidate[]): SpotView {
+  const view: SpotView = {
+    spot: { ...e.spot, coords: e.spot.coords ?? e.building.coords },
+    building: { id: e.building.id, name: e.building.name },
+    estimate: e.estimate,
+  };
+  if (e.rooms) view.rooms = e.rooms;
+  if (e.estimate.label === 'Tight' || e.estimate.label === 'Very unlikely') {
+    view.alternatives = alternativesFor(e.spot.id, candidates);
+  }
+  return view;
+}
+
+export async function getSpotsView(at: Date, deps: Deps = defaultDeps): Promise<SpotView[]> {
+  const entries = buildEntries(await buildContext(at, deps));
+  const candidates = toCandidates(entries);
+  return entries.map(e => toView(e, candidates));
+}
+
+export async function getSpotDetail(id: string, at: Date, deps: Deps = defaultDeps): Promise<SpotDetail | null> {
+  const rc = await buildContext(at, deps);
+  const entries = buildEntries(rc);
+  const entry = entries.find(e => e.spot.id === id);
+  if (!entry) return null;
+
+  const { spot, building } = entry;
+  const detail: SpotDetail = {
+    ...toView(entry, toCandidates(entries)),
+    forecast: forecast(spot, at, t => contextAt(rc, spot, building, t)),
+  };
+  if (spot.kind === 'library-floor' && building.spacesLid !== undefined) {
+    const statuses = rc.statusesByLid(building.spacesLid);
+    if (statuses) detail.roomStatuses = statuses;
+  } else if (entry.room) {
+    detail.roomStatuses = [entry.room];
+  }
+  return detail;
+}
+
+export async function getRooms(
+  lid: number,
+  dateISO: string,
+  deps: Deps = defaultDeps,
+): Promise<{ liveAvailable: boolean; rooms: RoomStatus[] }> {
+  const now = deps.now();
+  const grid = await safeGrid(deps, lid, dateISO);
+  if (!grid.ok) return { liveAvailable: false, rooms: [] };
+  const at = dateISO === torontoParts(now).dateISO ? now : fromTorontoLocal(`${dateISO} 00:00`);
+  const rooms = (deps.rooms ?? LIBCAL_ROOMS).filter(r => r.lid === lid);
+  return { liveAvailable: true, rooms: summarizeRooms(grid.slots, rooms, at) };
+}
+
+/** Null when `fromSpotId` names no known spot. */
+export async function getRecommendations(
+  q: RecommendQuery & { fromSpotId?: string },
+  at: Date,
+  deps: Deps = defaultDeps,
+): Promise<Recommendation[] | null> {
+  const { fromSpotId, ...query } = q;
+  const rc = await buildContext(at, deps);
+  let from = query.from;
+  if (fromSpotId !== undefined) {
+    const origin = rc.spots.find(s => s.id === fromSpotId);
+    const building = origin && rc.buildings.get(origin.buildingId);
+    if (!origin || !building) return null;
+    from = origin.coords ?? building.coords;
+  }
+  return recommend(toCandidates(buildEntries(rc)), { ...query, ...(from ? { from } : {}) });
+}

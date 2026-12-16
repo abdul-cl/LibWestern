@@ -1,0 +1,252 @@
+import { describe, expect, test, vi } from 'vitest';
+import {
+  getRecommendations,
+  getRooms,
+  getSpotDetail,
+  getSpotsView,
+  type Deps,
+} from '@/lib/service';
+import type { GridResult, GridSlot } from '@/lib/libcal/grid';
+import type { HoursMap } from '@/lib/libcal/hours';
+import type { Building, DayHours, LibcalRoom, Spot } from '@/lib/types';
+
+const now = new Date('2026-12-16T15:30:00Z'); // Wed 10:30 Toronto
+
+const LID = 1349;
+const buildings: Building[] = [
+  { id: 'lib', name: 'Lib', coords: { lat: 43.0, lng: -81.0 }, hours: { source: 'libcal', lid: 1 }, isLibrary: true, spacesLid: LID },
+  { id: 'hall', name: 'Hall', coords: { lat: 43.001, lng: -81.0 }, hours: { source: 'libcal', lid: 2 }, isLibrary: false },
+  { id: 'far', name: 'Far', coords: { lat: 43.02, lng: -81.0 }, hours: { source: 'libcal', lid: 2 }, isLibrary: false },
+];
+
+function spot(id: string, buildingId: string, over: Partial<Spot> = {}): Spot {
+  return {
+    id,
+    name: id,
+    buildingId,
+    floor: '1',
+    kind: 'library-floor',
+    seats: 300,
+    seatsSource: 'estimated',
+    noise: 'quiet',
+    amenities: [],
+    profile: 'big-library',
+    confidence: 'medium',
+    ...over,
+  };
+}
+
+const spots: Spot[] = [
+  // Saturated occupancy, 100 seats: Tight.
+  spot('lib-tight', 'lib', { seats: 100, floorWeight: 50 }),
+  // Very low occupancy, many seats: Lots of space.
+  spot('lib-lots', 'lib', { seats: 1000, floorWeight: 0.001 }),
+  spot('room-1', 'lib', { kind: 'bookable-room', seats: 6, libcal: { lid: LID, eid: 1 }, groupMax: 6, noise: 'social' }),
+  spot('hall-lots', 'hall', { kind: 'informal', seats: 1000, floorWeight: 0.001, profile: 'faculty-lounge' }),
+  spot('far-lots', 'far', { kind: 'informal', seats: 1000, floorWeight: 0.001, profile: 'faculty-lounge' }),
+];
+
+const rooms: LibcalRoom[] = [
+  { eid: 1, lid: LID, name: 'Room 1', capacity: 6, grouping: 'g' },
+  { eid: 2, lid: LID, name: 'Room 2', capacity: 6, grouping: 'g' },
+  { eid: 3, lid: 1348, name: 'Other lid', capacity: 6, grouping: 'g' },
+];
+
+const allDay: DayHours = [{ from: '00:00', to: '24:00' }];
+const daytime: DayHours = [{ from: '08:00', to: '23:00' }];
+
+function hoursMap(h: DayHours): HoursMap {
+  const days = new Map<string, DayHours>();
+  for (let d = 10; d <= 28; d++) days.set(`2026-12-${d}`, h);
+  return new Map([[1, days], [2, days]]);
+}
+
+function slotsFor(dateISO: string, booked: (eid: number) => boolean): GridSlot[] {
+  const out: GridSlot[] = [];
+  for (const eid of [1, 2]) {
+    for (let m = 8 * 60; m < 20 * 60; m += 30) {
+      const t = (x: number) => `${dateISO} ${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}:00`;
+      out.push({ start: t(m), end: t(m + 30), itemId: eid, booked: booked(eid) });
+    }
+  }
+  return out;
+}
+
+function deps(over: Partial<Deps> & { grid?: GridResult; hours?: HoursMap | null } = {}): Deps & { fetchGrid: ReturnType<typeof vi.fn> } {
+  const grid: GridResult = over.grid ?? { ok: true, slots: slotsFor('2026-12-16', eid => eid === 2) };
+  const fetchGrid = vi.fn(async () => grid);
+  return {
+    fetchGrid,
+    fetchHours: async () => (over.hours === undefined ? hoursMap(allDay) : over.hours),
+    now: () => now,
+    spots,
+    buildings,
+    rooms,
+    ...over,
+    ...({ fetchGrid } as object),
+  } as Deps & { fetchGrid: ReturnType<typeof vi.fn> };
+}
+
+const byId = <T extends { spot: { id: string } }>(views: T[], id: string): T => {
+  const v = views.find(x => x.spot.id === id);
+  if (!v) throw new Error(`missing view ${id}`);
+  return v;
+};
+
+describe('getSpotsView', () => {
+  test('LibCal grid failure: every view still has an estimate, rooms.liveAvailable false, no throw', async () => {
+    const d = deps({ grid: { ok: false, reason: 'HTTP 503' } });
+    const views = await getSpotsView(now, d);
+    expect(views).toHaveLength(spots.length);
+    for (const v of views) expect(v.estimate.label).toBeDefined();
+    expect(byId(views, 'lib-lots').rooms).toEqual({ free: 0, total: 2, liveAvailable: false });
+    expect(byId(views, 'lib-lots').estimate.percent).not.toBeNull();
+    expect(byId(views, 'room-1').estimate.label).toBe('Unknown');
+    expect(byId(views, 'hall-lots').rooms).toBeUndefined();
+  });
+
+  test('fetchGrid rejecting is also fail-soft', async () => {
+    const d = deps();
+    d.fetchGrid.mockRejectedValue(new Error('boom'));
+    const views = await getSpotsView(now, d);
+    expect(byId(views, 'lib-lots').rooms?.liveAvailable).toBe(false);
+  });
+
+  test('empty slots on a holiday: rooms.free 0, liveAvailable true', async () => {
+    const views = await getSpotsView(now, deps({ grid: { ok: true, slots: [] } }));
+    expect(byId(views, 'lib-lots').rooms).toEqual({ free: 0, total: 2, liveAvailable: true });
+    expect(byId(views, 'room-1').estimate.label).toBe('Very unlikely');
+  });
+
+  test('live grid: counts free rooms and marks the free room spot', async () => {
+    const views = await getSpotsView(now, deps());
+    expect(byId(views, 'lib-lots').rooms).toEqual({ free: 1, total: 2, liveAvailable: true });
+    expect(byId(views, 'room-1').estimate.label).toBe('Lots of space');
+    expect(byId(views, 'room-1').spot.coords).toEqual(buildings[0].coords);
+  });
+
+  test('live booking pressure lowers library-floor chances', async () => {
+    const mid = [spot('mid', 'lib', { seats: 300, floorWeight: 1 })];
+    const quiet = await getSpotsView(now, deps({ spots: mid, grid: { ok: true, slots: slotsFor('2026-12-16', () => false) } }));
+    const packed = await getSpotsView(now, deps({ spots: mid, grid: { ok: true, slots: slotsFor('2026-12-16', () => true) } }));
+    expect(packed[0].estimate.percent as number).toBeLessThan(quiet[0].estimate.percent as number);
+  });
+
+  test('hours feed null: unknown-hours, not Closed', async () => {
+    const views = await getSpotsView(now, deps({ hours: null }));
+    for (const v of views.filter(x => x.spot.kind !== 'bookable-room')) {
+      expect(v.estimate.status).toBe('unknown-hours');
+      expect(v.estimate.label).not.toBe('Closed');
+    }
+    expect(byId(views, 'room-1').estimate.status).toBe('unknown-hours');
+  });
+
+  test('3am: every library-floor estimate is Closed with opensAt; recommendations are []', async () => {
+    const at = new Date('2026-12-16T08:00:00Z'); // 03:00 Toronto
+    const d = deps({ hours: hoursMap(daytime) });
+    const views = await getSpotsView(at, d);
+    for (const v of views) {
+      expect(v.estimate.label).toBe('Closed');
+      expect(v.estimate.opensAt).toBe('2026-12-16T13:00:00.000Z');
+    }
+    expect(await getRecommendations({}, at, d)).toEqual([]);
+  });
+
+  test('at 10 days ahead: fetchGrid not called, rooms not live', async () => {
+    const at = new Date('2026-12-26T15:30:00Z');
+    const d = deps();
+    const views = await getSpotsView(at, d);
+    expect(d.fetchGrid).not.toHaveBeenCalled();
+    expect(byId(views, 'lib-lots').rooms).toEqual({ free: 0, total: 2, liveAvailable: false });
+  });
+
+  test('past times use the model only; a defaulted at a few ms old still counts as now', async () => {
+    const d = deps();
+    await getSpotsView(new Date(now.getTime() - 2 * 3600_000), d);
+    expect(d.fetchGrid).not.toHaveBeenCalled();
+    await getSpotsView(new Date(now.getTime() - 5), d);
+    expect(d.fetchGrid).toHaveBeenCalledTimes(1);
+  });
+
+  test('fetches one grid per spaces building, for the requested Toronto date', async () => {
+    const d = deps();
+    await getSpotsView(new Date('2026-12-18T15:30:00Z'), d);
+    expect(d.fetchGrid).toHaveBeenCalledTimes(1);
+    expect(d.fetchGrid).toHaveBeenCalledWith(LID, '2026-12-18');
+  });
+
+  test('Tight floor gets alternatives (other buildings only); Lots of space floor does not', async () => {
+    const views = await getSpotsView(now, deps());
+    const tight = byId(views, 'lib-tight');
+    expect(tight.estimate.label).toBe('Tight');
+    expect(tight.alternatives?.length).toBeGreaterThan(0);
+    const ids = tight.alternatives?.map(a => a.spotId) ?? [];
+    expect(ids).not.toContain('lib-tight');
+    expect(ids).not.toContain('lib-lots');
+    expect(ids).toContain('hall-lots');
+    expect(byId(views, 'lib-lots').estimate.label).toBe('Lots of space');
+    expect(byId(views, 'lib-lots').alternatives).toBeUndefined();
+  });
+});
+
+describe('getSpotDetail', () => {
+  test('returns forecast and roomStatuses for a library floor; unknown id is null', async () => {
+    const d = deps();
+    const detail = await getSpotDetail('lib-lots', now, d);
+    expect(detail).not.toBeNull();
+    expect(detail?.forecast.length).toBeGreaterThan(0);
+    expect(detail?.forecast[0].at).toBe(now.toISOString());
+    expect(detail?.roomStatuses?.map(r => r.eid)).toEqual([1, 2]);
+    expect(await getSpotDetail('nope', now, d)).toBeNull();
+  });
+
+  test('bookable room gets only its own room; informal spot gets none', async () => {
+    const d = deps();
+    expect((await getSpotDetail('room-1', now, d))?.roomStatuses?.map(r => r.eid)).toEqual([1]);
+    expect((await getSpotDetail('hall-lots', now, d))?.roomStatuses).toBeUndefined();
+  });
+
+  test('grid failure: still a detail with a forecast, no roomStatuses', async () => {
+    const detail = await getSpotDetail('lib-lots', now, deps({ grid: { ok: false, reason: 'x' } }));
+    expect(detail?.forecast.length).toBeGreaterThan(0);
+    expect(detail?.roomStatuses).toBeUndefined();
+  });
+});
+
+describe('getRooms', () => {
+  test('summarises at now for today', async () => {
+    const d = deps();
+    const r = await getRooms(LID, '2026-12-16', d);
+    expect(r.liveAvailable).toBe(true);
+    expect(r.rooms.map(x => [x.eid, x.freeNow])).toEqual([[1, true], [2, false]]);
+  });
+
+  test('summarises from the start of a later date', async () => {
+    const d = deps({ grid: { ok: true, slots: slotsFor('2026-12-18', () => false) } });
+    const r = await getRooms(LID, '2026-12-18', d);
+    // Summarised from midnight (not from now), so the 08:00 slots are upcoming rather than current.
+    expect(r.rooms.every(x => !x.freeNow && x.nextFreeAt === '2026-12-18T13:00:00.000Z')).toBe(true);
+    expect(r.rooms[0].freeBlocks[0].start).toBe('2026-12-18T13:00:00.000Z');
+  });
+
+  test('grid failure: liveAvailable false', async () => {
+    expect(await getRooms(LID, '2026-12-16', deps({ grid: { ok: false, reason: 'x' } }))).toEqual({ liveAvailable: false, rooms: [] });
+  });
+});
+
+describe('getRecommendations', () => {
+  test('unknown fromSpotId is null', async () => {
+    expect(await getRecommendations({ fromSpotId: 'nope' }, now, deps())).toBeNull();
+  });
+
+  test('ranks by walk from a spot and respects noLibraries', async () => {
+    const r = await getRecommendations({ fromSpotId: 'lib-tight', noLibraries: true }, now, deps());
+    expect(r?.map(x => x.spotId)).toEqual(['hall-lots', 'far-lots']);
+    expect(r?.[0].walkMinutes).not.toBeNull();
+  });
+
+  test('free bookable room is recommended for a group', async () => {
+    const r = await getRecommendations({ group: 4 }, now, deps());
+    expect(r?.map(x => x.spotId)).toContain('room-1');
+  });
+});

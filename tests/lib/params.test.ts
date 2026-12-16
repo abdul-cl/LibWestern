@@ -1,0 +1,64 @@
+import { describe, expect, test } from 'vitest';
+import { parseAt, parseRoomsQuery, recommendQuerySchema } from '@/lib/api/params';
+
+const now = new Date('2026-12-16T15:30:00Z');
+
+describe('parseAt', () => {
+  test('defaults to now', () => expect(parseAt(null, now)).toEqual({ ok: true, at: now }));
+  test('accepts an offset instant within 1 day back', () => {
+    expect(parseAt('2026-12-15T10:00:00-05:00', now).ok).toBe(true);
+  });
+  test('rejects more than 1 day back', () => expect(parseAt('2026-12-14T00:00:00Z', now).ok).toBe(false));
+  test('rejects more than 30 days ahead', () => expect(parseAt('2027-01-20T00:00:00Z', now).ok).toBe(false));
+  test('rejects garbage', () => expect(parseAt('not-a-date', now).ok).toBe(false));
+  test('no offset means Toronto wall time', () => {
+    const r = parseAt('2026-12-16T10:30', now);
+    expect(r).toEqual({ ok: true, at: new Date('2026-12-16T15:30:00.000Z') });
+  });
+  test('Z means an instant', () => {
+    expect(parseAt('2026-12-16T10:30:00Z', now)).toEqual({ ok: true, at: new Date('2026-12-16T10:30:00Z') });
+  });
+  test('malformed wall time is not ok', () => expect(parseAt('2026-12-16 25', now).ok).toBe(false));
+});
+
+describe('recommendQuerySchema', () => {
+  const parse = (o: Record<string, string>) => recommendQuerySchema.safeParse(o);
+  test('spot id from', () => {
+    expect(parse({ from: 'weldon-2' })).toMatchObject({ success: true, data: { fromSpotId: 'weldon-2' } });
+  });
+  test('coordinate from', () => {
+    expect(parse({ from: '43.0,-81.27' })).toMatchObject({ success: true, data: { from: { lat: 43, lng: -81.27 } } });
+  });
+  test('coerces numbers and booleans', () => {
+    const r = parse({ group: '4', limit: '7', outlets: 'true', food: '0', noLibraries: '1', noise: 'quiet' });
+    expect(r).toMatchObject({
+      success: true,
+      data: { group: 4, limit: 7, outlets: true, food: false, noLibraries: true, noise: 'quiet' },
+    });
+  });
+  test.each<Record<string, string>>([
+    { group: 'abc' },
+    { limit: 'NaN' },
+    { noise: 'loud' },
+    { outlets: 'yes' },
+    { from: '95,0' },
+    { group: '0' },
+  ])(
+    'rejects %o',
+    o => expect(parse(o).success).toBe(false),
+  );
+});
+
+describe('parseRoomsQuery', () => {
+  const q = (s: string) => parseRoomsQuery(new URLSearchParams(s), now);
+  test('defaults date to today', () => {
+    expect(q('lid=1349')).toEqual({ ok: true, value: { lid: 1349, dateISO: '2026-12-16' } });
+  });
+  test('rejects unknown lid, past dates, and dates > 7 days ahead', () => {
+    expect(q('lid=1').ok).toBe(false);
+    expect(q('lid=1349&date=2026-12-15').ok).toBe(false);
+    expect(q('lid=1349&date=2026-12-24').ok).toBe(false);
+    expect(q('lid=1349&date=2026-12-23').ok).toBe(true);
+    expect(q('lid=1349&date=2026-02-31').ok).toBe(false);
+  });
+});
