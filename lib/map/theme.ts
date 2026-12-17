@@ -1,0 +1,35 @@
+import type { Label } from '@/lib/types';
+
+/** Warm dark palette. Mirrored as CSS variables in app/globals.css. */
+export const THEME = {
+  bg: '#12100d',
+  ground: '#1a1612',
+  campusGround: '#1f1a15',
+  road: '#2e271f',
+  path: '#262019',
+  grass: '#1e261b',
+  water: '#172227',
+  building: '#2b241d',
+  buildingEdge: '#3d342a',
+  contextBuilding: '#1d1813',
+  spot: '#cbb49a',
+  spotHover: '#e8c9a0',
+  accent: '#d4a373',
+  text: '#efe6d8',
+  muted: '#a89a86',
+  panel: '#1b1713',
+  border: '#3a3128',
+} as const;
+
+export const STATUS_COLORS: Record<Label, string> = {
+  'Lots of space': '#9cbf8e',
+  'Filling up': '#e0b25c',
+  Tight: '#d9895b',
+  'Very unlikely': '#c4625a',
+  Closed: '#6b6157',
+  Unknown: '#8a8072',
+};
+
+export function statusColor(label: Label): string {
+  return STATUS_COLORS[label];
+}
