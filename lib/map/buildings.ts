@@ -44,7 +44,8 @@ function summarize(buildingId: string, views: SpotView[]): BuildingSummary {
 
   const byFloor = new Map<string, SpotView[]>();
   for (const v of views) {
-    if (v.spot.kind === 'bookable-room') continue;
+    // Aliased buildings' spots join `views` but never form floors of the target building.
+    if (v.spot.kind === 'bookable-room' || v.building.id !== buildingId) continue;
     const list = byFloor.get(v.spot.floor) ?? [];
     list.push(v);
     byFloor.set(v.spot.floor, list);

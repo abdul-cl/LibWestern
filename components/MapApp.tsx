@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Legend from '@/components/Legend';
 import TopBar from '@/components/TopBar';
+import { isCampusData } from '@/lib/map/validate';
 import { useSpots } from '@/lib/map/useSpots';
 import type { CampusData } from '@/lib/map/types';
 
@@ -19,9 +20,13 @@ export default function MapApp() {
     fetch('/campus.json', { signal: ctrl.signal })
       .then(r => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return r.json() as Promise<CampusData>;
+        return r.json() as Promise<unknown>;
       })
-      .then(setCampus)
+      .then(body => {
+        if (ctrl.signal.aborted) return;
+        if (!isCampusData(body)) throw new Error('Unexpected campus data');
+        setCampus(body);
+      })
       .catch(e => {
         if (!ctrl.signal.aborted) setCampusError(e instanceof Error ? e.message : 'Failed to load');
       });

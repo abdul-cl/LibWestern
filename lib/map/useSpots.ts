@@ -2,9 +2,11 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { groupByBuilding, type BuildingSummary } from '@/lib/map/buildings';
+import { parseSpotsBody } from '@/lib/map/validate';
 import type { SpotView } from '@/lib/service';
 
 const POLL_MS = 60_000;
+const REQUEST_TIMEOUT_MS = 12_000;
 
 export function spotsUrl(at: string | null): string {
   return at ? `/api/spots?at=${encodeURIComponent(at)}` : '/api/spots';
@@ -25,29 +27,43 @@ export function useSpots(at: string | null): UseSpots {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    let ctrl: AbortController | null = null;
+    let current: { ctrl: AbortController; cancelled: boolean } | null = null;
     const load = async () => {
-      ctrl?.abort();
-      const c = new AbortController();
-      ctrl = c;
+      if (current) {
+        current.cancelled = true;
+        current.ctrl.abort();
+      }
+      const req = { ctrl: new AbortController(), cancelled: false };
+      current = req;
+      let timedOut = false;
+      const timer = setTimeout(() => {
+        timedOut = true;
+        req.ctrl.abort();
+      }, REQUEST_TIMEOUT_MS);
       try {
-        const res = await fetch(spotsUrl(at), { signal: c.signal, cache: 'no-store' });
+        const res = await fetch(spotsUrl(at), { signal: req.ctrl.signal, cache: 'no-store' });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const body = (await res.json()) as { spots: SpotView[] };
-        setViews(body.spots);
+        const spots = parseSpotsBody(await res.json());
+        if (req.cancelled || timedOut) throw new Error('aborted');
+        if (!spots) throw new Error('Unexpected response');
+        setViews(spots);
         setError(null);
       } catch (e) {
-        if (c.signal.aborted) return;
-        setError(e instanceof Error ? e.message : 'Request failed');
+        if (req.cancelled) return;
+        setError(timedOut ? 'Live data timed out' : e instanceof Error ? e.message : 'Request failed');
       } finally {
-        if (!c.signal.aborted) setSettled({ at });
+        clearTimeout(timer);
+        if (!req.cancelled) setSettled({ at });
       }
     };
     void load();
-    const timer = setInterval(() => void load(), POLL_MS);
+    const interval = setInterval(() => void load(), POLL_MS);
     return () => {
-      clearInterval(timer);
-      ctrl?.abort();
+      clearInterval(interval);
+      if (current) {
+        current.cancelled = true;
+        current.ctrl.abort();
+      }
     };
   }, [at]);
 

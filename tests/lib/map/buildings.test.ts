@@ -146,11 +146,22 @@ describe('groupByBuilding', () => {
     expect(s.buildingId).toBe('business');
     expect(s.name).toBe('Business');
     expect(s.views.map(v => v.spot.id).sort()).toEqual(['bz', 'iv']);
-    expect(s.floors).toHaveLength(2);
+    expect(s.floors.map(f => f.spotIds)).toEqual([['bz']]);
   });
 
   test('alias-only building takes the first view name', () => {
     const s = groupByBuilding([view({ id: 'iv', b: 'ivey', bName: 'Ivey', floor: '2nd' })]).get('business')!;
     expect(s.name).toBe('Ivey');
+  });
+
+  test('aliased spots join views but never floors', () => {
+    const s = groupByBuilding([
+      view({ id: 'business-main', b: 'business', bName: 'Business', floor: 'Main', level: 1, seats: 100 }),
+      view({ id: 'ivey-atrium', b: 'ivey', bName: 'Ivey', floor: 'Main', level: 1, kind: 'informal', seats: 20 }),
+    ]).get('business')!;
+    expect(s.floors).toHaveLength(1);
+    expect(s.floors[0].spotIds).toEqual(['business-main']);
+    expect(s.floors[0].seats).toBe(100);
+    expect(s.views.map(v => v.spot.id)).toContain('ivey-atrium');
   });
 });
