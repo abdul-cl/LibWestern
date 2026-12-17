@@ -1,0 +1,59 @@
+import { readFileSync, statSync } from 'node:fs';
+import { describe, expect, test } from 'vitest';
+import { MAP_ALIASES, UNMATCHED_OK } from '@/data/campus-overrides';
+import { BUILDINGS } from '@/data/buildings';
+import { SPOTS } from '@/data/spots';
+import { project } from '@/lib/map/geo';
+import { BBOX } from '@/scripts/fetch-campus';
+import type { CampusData } from '@/lib/map/types';
+
+const path = new URL('../../public/campus.json', import.meta.url);
+const campus = JSON.parse(readFileSync(path, 'utf8')) as CampusData;
+
+describe('public/campus.json', () => {
+  test('has the campus content the map needs and stays small', () => {
+    expect(campus.buildings.length).toBeGreaterThan(100);
+    expect(campus.roads.length).toBeGreaterThan(0);
+    expect(campus.areas.some((a) => a.kind === 'campus')).toBe(true);
+    expect(statSync(path).size).toBeLessThanOrEqual(2.5 * 1024 * 1024);
+    expect(campus.attribution).toContain('OpenStreetMap');
+  });
+
+  test('every building that has spots has a footprint, or an explicit reasoned exemption', () => {
+    const matched = new Set(campus.buildings.map((b) => b.buildingId).filter((id): id is string => !!id));
+    const withSpots = [...new Set(SPOTS.map((s) => s.buildingId))];
+    const missing = withSpots.filter((id) => !matched.has(id) && !(id in UNMATCHED_OK) && !(id in MAP_ALIASES && matched.has(MAP_ALIASES[id])));
+    expect(missing).toEqual([]);
+    for (const [id, reason] of Object.entries(UNMATCHED_OK)) {
+      expect(BUILDINGS.some((b) => b.id === id), `${id} is not a known building`).toBe(true);
+      expect(reason.trim().length, `${id} needs a reason`).toBeGreaterThan(10);
+    }
+  });
+
+  test('ivey is aliased to a matched business footprint, and never claims one itself', () => {
+    expect(MAP_ALIASES.ivey).toBe('business');
+    const matched = campus.buildings.map((b) => b.buildingId);
+    expect(matched).toContain('business');
+    expect(matched).not.toContain('ivey');
+  });
+
+  test('a footprint is claimed by at most one building', () => {
+    const ids = campus.buildings.map((b) => b.buildingId).filter(Boolean);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  test('bounds match the query bbox and every area and road point lies inside', () => {
+    const { south, west, north, east } = BBOX;
+    const [minX, maxZ] = project(south, west);
+    const [maxX, minZ] = project(north, east);
+    const b = campus.bounds;
+    for (const [got, want] of [[b.minX, minX], [b.maxX, maxX], [b.minZ, minZ], [b.maxZ, maxZ]]) expect(Math.abs(got - want)).toBeLessThanOrEqual(1);
+    const pts = [...campus.roads.flatMap((r) => r.line), ...campus.areas.flatMap((a) => a.ring)];
+    for (const [x, z] of pts) {
+      expect(x).toBeGreaterThanOrEqual(minX - 0.5);
+      expect(x).toBeLessThanOrEqual(maxX + 0.5);
+      expect(z).toBeGreaterThanOrEqual(minZ - 0.5);
+      expect(z).toBeLessThanOrEqual(maxZ + 0.5);
+    }
+  });
+});

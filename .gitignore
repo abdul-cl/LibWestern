@@ -44,3 +44,7 @@ next-env.d.ts
 
 # Written by `next dev` for AI coding tools
 AGENTS.md
+
+# tooling notes (never commit)
+.superpowers/
+public/campus.json.tmp
