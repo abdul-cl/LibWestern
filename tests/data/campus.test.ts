@@ -3,6 +3,8 @@ import { describe, expect, test } from 'vitest';
 import { MAP_ALIASES, UNMATCHED_OK } from '@/data/campus-overrides';
 import { BUILDINGS } from '@/data/buildings';
 import { SPOTS } from '@/data/spots';
+import { project } from '@/lib/map/geo';
+import { BBOX } from '@/scripts/fetch-campus';
 import type { CampusData } from '@/lib/map/types';
 
 const path = new URL('../../public/campus.json', import.meta.url);
@@ -40,14 +42,18 @@ describe('public/campus.json', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  test('all coordinates lie within the stated bounds', () => {
-    const { minX, maxX, minZ, maxZ } = campus.bounds;
-    const pts = [...campus.buildings.flatMap((b) => [...b.ring, ...(b.holes ?? []).flat()]), ...campus.roads.flatMap((r) => r.line), ...campus.areas.flatMap((a) => a.ring)];
+  test('bounds match the query bbox and every area and road point lies inside', () => {
+    const { south, west, north, east } = BBOX;
+    const [minX, maxZ] = project(south, west);
+    const [maxX, minZ] = project(north, east);
+    const b = campus.bounds;
+    for (const [got, want] of [[b.minX, minX], [b.maxX, maxX], [b.minZ, minZ], [b.maxZ, maxZ]]) expect(Math.abs(got - want)).toBeLessThanOrEqual(1);
+    const pts = [...campus.roads.flatMap((r) => r.line), ...campus.areas.flatMap((a) => a.ring)];
     for (const [x, z] of pts) {
-      expect(x).toBeGreaterThanOrEqual(minX);
-      expect(x).toBeLessThanOrEqual(maxX);
-      expect(z).toBeGreaterThanOrEqual(minZ);
-      expect(z).toBeLessThanOrEqual(maxZ);
+      expect(x).toBeGreaterThanOrEqual(minX - 0.5);
+      expect(x).toBeLessThanOrEqual(maxX + 0.5);
+      expect(z).toBeGreaterThanOrEqual(minZ - 0.5);
+      expect(z).toBeLessThanOrEqual(maxZ + 0.5);
     }
   });
 });

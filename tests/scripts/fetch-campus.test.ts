@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import { buildCampusData, ENDPOINTS, fetchOverpass, type FetchDeps } from '@/scripts/fetch-campus';
+import { buildCampusData, ENDPOINTS, fetchOverpass, projectedBbox, type FetchDeps } from '@/scripts/fetch-campus';
 import { centroid, ORIGIN } from '@/lib/map/geo';
 import type { Building } from '@/lib/types';
 import type { XZ } from '@/lib/map/types';
@@ -63,14 +63,18 @@ describe('buildCampusData: geometry', () => {
     expect(weldon.height).toBeGreaterThan(0);
   });
 
-  test('bounds enclose every coordinate, which are rounded to 0.1 m', () => {
-    const pts = [...base.buildings.flatMap((b) => b.ring), ...base.roads.flatMap((r) => r.line), ...base.areas.flatMap((a) => a.ring)];
-    for (const [x, z] of pts) {
-      expect(x).toBeGreaterThanOrEqual(base.bounds.minX);
-      expect(x).toBeLessThanOrEqual(base.bounds.maxX);
-      expect(z).toBeGreaterThanOrEqual(base.bounds.minZ);
-      expect(z).toBeLessThanOrEqual(base.bounds.maxZ);
+  test('bounds are the projected query bbox, and areas and roads stay inside it', () => {
+    expect(base.bounds).toEqual(projectedBbox());
+    const { minX, maxX, minZ, maxZ } = base.bounds;
+    for (const [x, z] of [...base.roads.flatMap((r) => r.line), ...base.areas.flatMap((a) => a.ring)]) {
+      expect(x).toBeGreaterThanOrEqual(minX);
+      expect(x).toBeLessThanOrEqual(maxX);
+      expect(z).toBeGreaterThanOrEqual(minZ);
+      expect(z).toBeLessThanOrEqual(maxZ);
+    }
+    for (const [x, z] of base.buildings.flatMap((b) => b.ring)) {
       expect(Math.abs(x * 10 - Math.round(x * 10))).toBeLessThan(1e-6);
+      expect(Math.abs(z * 10 - Math.round(z * 10))).toBeLessThan(1e-6);
     }
     expect(base.attribution).toContain('OpenStreetMap');
   });

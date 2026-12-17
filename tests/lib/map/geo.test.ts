@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { centroid, heightFromTags, ORIGIN, pointInPolygon, polygonArea, project } from '@/lib/map/geo';
+import { centroid, clipLine, clipPolygon, heightFromTags, ORIGIN, pointInPolygon, polygonArea, project } from '@/lib/map/geo';
 import type { XZ } from '@/lib/map/types';
 
 describe('project', () => {
@@ -63,5 +63,37 @@ describe('heightFromTags', () => {
 
   test('a tiny height still gives at least one level', () => {
     expect(heightFromTags({ height: '2' })).toEqual({ height: 2, levels: 1 });
+  });
+});
+
+describe('clipping', () => {
+  const rect = { minX: 0, maxX: 10, minZ: 0, maxZ: 10 };
+
+  test('a polygon half outside is cut at the edge', () => {
+    const clipped = clipPolygon([[5, 2], [15, 2], [15, 8], [5, 8]], rect);
+    expect(polygonArea(clipped)).toBe(30);
+    expect(Math.max(...clipped.map((p) => p[0]))).toBe(10);
+  });
+
+  test('a polygon wholly outside disappears; one wholly inside is unchanged', () => {
+    expect(clipPolygon([[20, 20], [30, 20], [30, 30]], rect)).toEqual([]);
+    expect(polygonArea(clipPolygon(square, rect))).toBe(100);
+  });
+
+  test('a polygon that swallows the rectangle becomes the rectangle', () => {
+    expect(polygonArea(clipPolygon([[-50, -50], [50, -50], [50, 50], [-50, 50]], rect))).toBe(100);
+  });
+
+  test('a line crossing out and back splits into two pieces', () => {
+    const pieces = clipLine([[2, 5], [15, 5], [15, 8], [8, 8]], rect);
+    expect(pieces).toEqual([
+      [[2, 5], [10, 5]],
+      [[10, 8], [8, 8]],
+    ]);
+  });
+
+  test('a line wholly outside is dropped; one inside is kept whole', () => {
+    expect(clipLine([[20, 0], [30, 0]], rect)).toEqual([]);
+    expect(clipLine([[1, 1], [2, 2], [3, 1]], rect)).toEqual([[[1, 1], [2, 2], [3, 1]]]);
   });
 });

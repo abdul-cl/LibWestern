@@ -4,10 +4,9 @@
 
 /** LibWestern building id -> OSM object id ("way/123" or "relation/123"). */
 export const CAMPUS_OVERRIDES: Record<string, string> = {
-  // OSM's names for these two are the reverse of the real buildings (the "Social Science Center" way is the UCC
-  // by position, and vice versa), so they are pinned by position, not name.
-  ucc: 'way/141710484',
-  ssc: 'way/141710486',
+  // These two follow OpenStreetMap's names, not our approximate coordinates in data/buildings.ts.
+  ucc: 'way/141710486', // "University Community Center" (building:levels=4)
+  ssc: 'way/141710484', // "Social Science Center"
   pab: 'way/142286122', // "Physics Building"
   thompson: 'way/118764098', // "Thompson Engineering Building"
   nsc: 'way/116779542', // "Natural Sciences Building"

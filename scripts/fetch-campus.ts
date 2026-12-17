@@ -5,7 +5,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { CAMPUS_OVERRIDES, MAP_ALIASES } from '@/data/campus-overrides';
 import { SPOTS } from '@/data/spots';
 import { BUILDINGS } from '@/data/buildings';
-import { centroid, heightFromTags, ORIGIN, pointInPolygon, polygonArea, project } from '@/lib/map/geo';
+import { centroid, clipLine, clipPolygon, heightFromTags, ORIGIN, pointInPolygon, polygonArea, project } from '@/lib/map/geo';
+import type { Rect } from '@/lib/map/geo';
 import type { CampusArea, CampusBuilding, CampusData, CampusRoad, XZ } from '@/lib/map/types';
 import type { Building } from '@/lib/types';
 
@@ -129,6 +130,13 @@ function areaKind(tags: Record<string, string>): CampusArea['kind'] | null {
   return null;
 }
 
+/** The query bbox in local metres; the map's extent. */
+export function projectedBbox(): Rect {
+  const [minX, maxZ] = project(BBOX.south, BBOX.west);
+  const [maxX, minZ] = project(BBOX.north, BBOX.east);
+  return { minX, maxX, minZ, maxZ };
+}
+
 const dist = (a: XZ, b: XZ) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
 export function buildCampusData(
@@ -139,19 +147,22 @@ export function buildCampusData(
 ): { data: CampusData; unmatched: string[] } {
   const elements = parseElements(overpassJson);
 
+  // Overpass returns whole ways, some reaching kilometres past the bbox: clip to it.
+  const rect = projectedBbox();
   const areas: CampusArea[] = [];
   const roads: CampusRoad[] = [];
   for (const el of elements) {
     const tags = el.tags ?? {};
     if (tags.building === undefined && el.type === 'way' && tags.highway && el.geometry && el.geometry.length >= 2) {
       const kind: CampusRoad['kind'] = MAJOR.has(tags.highway) ? 'major' : MINOR.has(tags.highway) ? 'minor' : 'path';
-      roads.push({ kind, width: kind === 'major' ? 12 : kind === 'minor' ? 7 : 3, line: toXZ(el.geometry) });
+      for (const line of clipLine(toXZ(el.geometry), rect)) roads.push({ kind, width: kind === 'major' ? 12 : kind === 'minor' ? 7 : 3, line });
       continue;
     }
     if (tags.building !== undefined) continue;
     const kind = areaKind(tags);
     const r = kind && rings(el);
-    if (kind && r) areas.push({ kind, ring: r.ring });
+    const ring = kind && r ? clipPolygon(r.ring, rect) : [];
+    if (kind && ring.length) areas.push({ kind, ring });
   }
 
   const campusRings = areas.filter((a) => a.kind === 'campus').map((a) => a.ring);
@@ -161,6 +172,8 @@ export function buildCampusData(
     if (tags.building === undefined) continue;
     const r = rings(el);
     if (!r || polygonArea(r.ring) < MIN_AREA_M2) continue;
+    const [cx, cz] = centroid(r.ring);
+    if (cx < rect.minX || cx > rect.maxX || cz < rect.minZ || cz > rect.maxZ) continue;
     const campus = campusRings.some((c) => pointInPolygon(centroid(r.ring), c));
     const { height, levels } = heightFromTags(tags, campus);
     const b: CampusBuilding = { osmId: `${el.type}/${el.id}`, ring: r.ring, height, levels, campus };
@@ -208,12 +221,9 @@ export function buildCampusData(
     else { taken.add(c.index); buildings[c.index].buildingId = c.id; }
   }
 
-  const all: XZ[] = [...buildings.flatMap((b) => b.ring), ...roads.flatMap((r) => r.line), ...areas.flatMap((a) => a.ring)];
-  const xs = all.map((p) => p[0]);
-  const zs = all.map((p) => p[1]);
   const data: CampusData = {
     origin: { lat: ORIGIN.lat, lng: ORIGIN.lng },
-    bounds: all.length ? { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) } : { minX: 0, maxX: 0, minZ: 0, maxZ: 0 },
+    bounds: rect,
     buildings,
     roads,
     areas,
@@ -275,6 +285,9 @@ async function main(): Promise<void> {
   const { data, unmatched } = buildCampusData(json, spotBuildings, CAMPUS_OVERRIDES, MAP_ALIASES);
   if (data.buildings.length < MIN_BUILDINGS || data.roads.length === 0) {
     throw new Error(`Suspiciously small result (${data.buildings.length} buildings, ${data.roads.length} roads). Not overwriting.`);
+  }
+  if (!data.areas.some((a) => a.kind === 'campus') || !data.buildings.some((b) => b.buildingId)) {
+    throw new Error('Result has no university polygon or no matched spot building. Not overwriting.');
   }
   const matched = data.buildings.filter((b) => b.buildingId).map((b) => `${b.buildingId} -> ${b.osmId}${b.name ? ` (${b.name})` : ''}`);
   const out = fileURLToPath(new URL('../public/campus.json', import.meta.url));
