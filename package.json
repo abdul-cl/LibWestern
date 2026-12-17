@@ -10,6 +10,7 @@
     "test": "cross-env TZ=UTC vitest run",
     "typecheck": "next typegen && tsc --noEmit",
     "sync:rooms": "tsx scripts/sync-rooms.ts",
+    "campus:fetch": "tsx scripts/fetch-campus.ts",
     "db:migrate": "drizzle-kit migrate"
   },
   "dependencies": {
