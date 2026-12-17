@@ -2,7 +2,7 @@
 
 LibWestern estimates where Western University students can find a study seat right now. It covers libraries by floor, the 36 bookable LibCal study rooms (with live availability), affiliate-college libraries, lecture halls, and lesser-known "hidden gem" spots, and it recommends alternatives when a place is likely full.
 
-It is a student portfolio project. This repository is the backend: the estimator, the live-room integration, the recommender, a JSON API, and a snapshot collector. The page at `/` is a plain table for checking the data. A 3D campus map is the next phase and will replace it.
+It is a student portfolio project: the estimator, the live-room integration, the recommender, a JSON API, a snapshot collector, and a 3D campus map as the home page. The plain data table that used to live at `/` is now at `/check`.
 
 > **Not affiliated with Western University.** LibWestern is an unofficial student project. It reads publicly available pages and feeds and is not endorsed by the university or its libraries.
 
@@ -99,6 +99,20 @@ Things to keep an eye on:
 | `GET /api/recommend?from=&noise=&group=&outlets=&food=&noLibraries=&limit=&at=` | Ranked recommendations; `from` is a spot id or `lat,lng` | `/api/recommend?from=weldon-main&noise=quiet&outlets=true&limit=5` |
 | `POST /api/collect` | Snapshot collector; requires header `x-collect-secret` | `curl -X POST -H "x-collect-secret: $COLLECT_SECRET" $LIBWESTERN_URL/api/collect` |
 
-## Next phase
+## Campus map
 
-A 3D campus map UI that replaces the check table at `/` and uses this API.
+The home page (`/`) is a 3D map of Western's campus in a warm dark theme. Buildings with study spots glow and carry a pill with their seat chance, coloured by how likely you are to find a seat. Buildings with several floors split into floor slabs coloured per floor when you point at them.
+
+- **Desktop:** hovering a spot building opens a panel on the right. It stays open while you move onto it, and closes with Esc, its close button, or a click on empty map. Hovering another spot building switches it.
+- **Touch:** tapping a spot building opens the panel as a bottom sheet; tap empty map, the close button, or drag the handle down to close it.
+- **Panel sections** (dropdowns): floors, study rooms (live LibCal availability with booking links), best time today, why we think this, a try-instead list, and spot info (noise, amenities, tips).
+- **Time picker:** the top bar can show the map and panel for another time up to 30 days ahead (room times only exist up to 7 days ahead).
+- If the API is down the map still renders and the panel says live data is unavailable.
+
+The campus geometry (buildings, roads, water, green space) is a committed snapshot in `public/campus.json`, pulled from OpenStreetMap. Regenerate it with:
+
+```bash
+npm run campus:fetch
+```
+
+Map data © OpenStreetMap contributors, available under the [Open Database License](https://www.openstreetmap.org/copyright). The map shows the attribution in its corner.

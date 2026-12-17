@@ -1,9 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import BuildingPanel from '@/components/panel/BuildingPanel';
 import Legend from '@/components/Legend';
 import CampusCanvas from '@/components/map/CampusCanvas';
 import TopBar from '@/components/TopBar';
+import { type PanelEvent, panelOpenState } from '@/lib/map/panel';
 import { isCampusData } from '@/lib/map/validate';
 import { useSpots } from '@/lib/map/useSpots';
 import type { CampusData } from '@/lib/map/types';
@@ -11,7 +13,7 @@ import type { CampusData } from '@/lib/map/types';
 export default function MapApp() {
   const [at, setAt] = useState<string | null>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
   const [campus, setCampus] = useState<CampusData | null>(null);
   const [campusError, setCampusError] = useState<string | null>(null);
   const spots = useSpots(at);
@@ -34,13 +36,26 @@ export default function MapApp() {
     return () => ctrl.abort();
   }, []);
 
-  // The scene calls onHover/onSelect; the panel (Task 4) reads selectedId. Hovering a spot building also selects it,
-  // so the panel stays on the last hovered building after the pointer leaves.
-  const onHover = (id: string | null) => {
-    setHoveredId(id);
-    if (id) setSelectedId(id);
-  };
-  const onSelect = (id: string | null) => setSelectedId(id);
+  // Which building's panel is open (sticky: see panelOpenState). The scene reports pointer events through these.
+  const dispatch = useCallback((event: PanelEvent) => setOpenId(prev => panelOpenState(prev, event)), []);
+  const onHover = useCallback(
+    (id: string | null) => {
+      setHoveredId(id);
+      dispatch({ type: 'hover', id });
+    },
+    [dispatch],
+  );
+  const onSelect = useCallback((id: string | null) => dispatch({ type: 'select', id }), [dispatch]);
+  const close = useCallback(() => dispatch({ type: 'close' }), [dispatch]);
+
+  useEffect(() => {
+    if (openId === null) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [openId, close]);
 
   return (
     <div className="app">
@@ -58,7 +73,7 @@ export default function MapApp() {
               campus={campus}
               summaries={spots.summaries}
               hoveredId={hoveredId}
-              selectedId={selectedId}
+              selectedId={openId}
               onHover={onHover}
               onSelect={onSelect}
             />
@@ -66,7 +81,9 @@ export default function MapApp() {
             <p className="placeholder">{campusError ? 'Campus map unavailable' : 'Loading campus map…'}</p>
           )}
         </div>
-        <div data-testid="panel-slot" className="panel-slot" data-selected={selectedId ?? ''} />
+        <div data-testid="panel-slot" className="panel-slot" data-selected={openId ?? ''}>
+          {openId ? <BuildingPanel key={openId} buildingId={openId} summary={spots.summaries.get(openId)} at={at} onClose={close} /> : null}
+        </div>
         <Legend />
         <p className="attribution">
           <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
