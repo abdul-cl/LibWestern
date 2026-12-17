@@ -1,0 +1,11 @@
+{
+  "/_global-error/page": "/_global-error",
+  "/_not-found/page": "/_not-found",
+  "/api/collect/route": "/api/collect",
+  "/api/recommend/route": "/api/recommend",
+  "/api/rooms/route": "/api/rooms",
+  "/api/spots/[id]/route": "/api/spots/[id]",
+  "/api/spots/route": "/api/spots",
+  "/favicon.ico/route": "/favicon.ico",
+  "/page": "/"
+}
