@@ -1,6 +1,8 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
+import ErrorBoundary from '@/components/ErrorBoundary';
 import BuildingPanel from '@/components/panel/BuildingPanel';
 import Legend from '@/components/Legend';
 import CampusCanvas from '@/components/map/CampusCanvas';
@@ -59,7 +61,7 @@ export default function MapApp() {
 
   return (
     <div className="app">
-      <TopBar at={at} onAt={setAt} stale={spots.error !== null} />
+      <TopBar at={at} onAt={setAt} error={spots.error} />
       <main className="map-wrap">
         <div
           data-testid="map-area"
@@ -69,20 +71,54 @@ export default function MapApp() {
           data-campus={campus ? 'ready' : campusError ? 'error' : 'loading'}
         >
           {campus ? (
-            <CampusCanvas
-              campus={campus}
-              summaries={spots.summaries}
-              hoveredId={hoveredId}
-              selectedId={openId}
-              onHover={onHover}
-              onSelect={onSelect}
-            />
+            <ErrorBoundary
+              fallback={
+                <div className="map-fallback" role="alert">
+                  <p>The 3D map can&apos;t run on this device.</p>
+                  <Link href="/check" className="map-fallback__link">
+                    Open the data table
+                  </Link>
+                </div>
+              }
+            >
+              <CampusCanvas
+                campus={campus}
+                summaries={spots.summaries}
+                hoveredId={hoveredId}
+                selectedId={openId}
+                onHover={onHover}
+                onSelect={onSelect}
+              />
+            </ErrorBoundary>
           ) : (
             <p className="placeholder">{campusError ? 'Campus map unavailable' : 'Loading campus map…'}</p>
           )}
         </div>
         <div data-testid="panel-slot" className="panel-slot" data-selected={openId ?? ''}>
-          {openId ? <BuildingPanel key={openId} buildingId={openId} summary={spots.summaries.get(openId)} at={at} onClose={close} /> : null}
+          {openId ? (
+            <ErrorBoundary
+              key={openId}
+              fallback={
+                <aside className="panel panel--error" role="alert">
+                  <div className="panel__body">
+                    <p className="pnote panel__pad pnote--error">Something went wrong showing this building.</p>
+                    <button type="button" className="btn panel__fallback-close" onClick={close}>
+                      Close
+                    </button>
+                  </div>
+                </aside>
+              }
+            >
+              <BuildingPanel
+                buildingId={openId}
+                summary={spots.summaries.get(openId)}
+                at={at}
+                loading={spots.loading}
+                error={spots.error}
+                onClose={close}
+              />
+            </ErrorBoundary>
+          ) : null}
         </div>
         <Legend />
         <p className="attribution">

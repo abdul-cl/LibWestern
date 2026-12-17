@@ -3,6 +3,7 @@
 import type { BuildingSummary } from '@/lib/map/buildings';
 import { bestPoint, formatTime, mainSpot, sparklinePath } from '@/lib/map/panel';
 import { THEME } from '@/lib/map/theme';
+import { bestTimeTitle } from '@/lib/map/time';
 import { useLazy } from '@/lib/map/useLazy';
 import Section from './Section';
 
@@ -59,5 +60,5 @@ function Forecast({ spotId, at }: { spotId: string; at: string | null }) {
 
 export default function BestTimeSection({ summary, at }: { summary: BuildingSummary; at: string | null }) {
   const spot = mainSpot(summary);
-  return <Section title="Best time today">{open => (open ? <Forecast spotId={spot.spot.id} at={at} /> : null)}</Section>;
+  return <Section title={bestTimeTitle(at)}>{open => (open ? <Forecast spotId={spot.spot.id} at={at} /> : null)}</Section>;
 }

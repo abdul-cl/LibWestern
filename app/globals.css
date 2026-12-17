@@ -113,6 +113,10 @@ a {
   color: var(--accent);
 }
 
+.link__short {
+  display: none;
+}
+
 .stale {
   color: #e0b25c;
 }
@@ -133,6 +137,30 @@ a {
 
 .placeholder {
   color: var(--muted);
+}
+
+/* Shown in the map area when the 3D scene cannot start (e.g. no WebGL). */
+.map-fallback {
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  max-width: min(360px, calc(100% - 32px));
+  padding: 22px 26px;
+  text-align: center;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.map-fallback__link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.panel--error .panel__fallback-close {
+  margin: 0 20px 20px;
 }
 
 .legend {
@@ -166,7 +194,7 @@ a {
 
 .attribution {
   position: absolute;
-  right: 8px;
+  left: 12px;
   bottom: 6px;
   font-size: 11px;
   color: var(--muted);
@@ -736,8 +764,7 @@ a {
     top: auto;
     left: 0;
     width: 100%;
-    max-height: 70vh;
-    max-height: 70dvh;
+    max-height: 62%; /* of the map area, so a third of the map stays in view */
     border-left: 0;
     border-top: 1px solid var(--border);
     border-radius: 16px 16px 0 0;
@@ -762,6 +789,80 @@ a {
 
   .panel__head {
     padding-top: 8px;
+  }
+
+  /* The panel covers the bottom; keep the attribution visible at the top of the map */
+  .attribution {
+    left: auto;
+    right: 8px;
+    bottom: auto;
+    top: 6px;
+  }
+}
+
+/* Phone: one compact top bar row (52 px) */
+@media (max-width: 640px) {
+  .topbar {
+    position: relative;
+    flex-wrap: nowrap;
+    gap: 8px;
+    height: 52px;
+    padding: 0 10px;
+  }
+
+  .brand {
+    flex: none;
+    font-size: 17px;
+  }
+
+  .topbar-right {
+    flex: 1;
+    min-width: 0;
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    gap: 8px;
+    font-size: 13px;
+  }
+
+  .topbar .btn,
+  .topbar .time-input {
+    padding: 4px 7px;
+    font-size: 13px;
+  }
+
+  .topbar .btn {
+    flex: none;
+  }
+
+  .topbar .time-input {
+    flex: 0 1 auto;
+    min-width: 0;
+    width: 11.5em;
+  }
+
+  .link {
+    flex: none;
+  }
+
+  .link__long {
+    display: none;
+  }
+
+  .link__short {
+    display: inline;
+  }
+
+  /* The message drops under the bar instead of widening it */
+  .stale {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    z-index: 30;
+    padding: 4px 10px;
+    font-size: 12px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
   }
 }
 

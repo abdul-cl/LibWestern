@@ -3,8 +3,7 @@
 import { useFrame } from '@react-three/fiber';
 import { type RefObject, useCallback, useRef } from 'react';
 import * as THREE from 'three';
-import { statusColor } from '@/lib/map/theme';
-import type { Estimate } from '@/lib/types';
+import type { MarkerLabel } from '@/lib/map/markers';
 import type { SpotHandlers, SpotMotion } from './SpotBuilding';
 
 // Markers are plain DOM in one overlay above the canvas (not drei <Html>, which makes a React root per marker and
@@ -51,16 +50,15 @@ export function useMarkerPin(pins: MarkerPins, id: string, x: number, z: number,
 
 interface Props {
   id: string;
-  name: string;
-  estimate: Estimate;
+  label: MarkerLabel;
   /** Hovered or selected. */
   active: boolean;
   handlers: SpotHandlers;
   pins: MarkerPins;
 }
 
-/** Always-on pill above a spot building: its name and best seat chance. Hover or click it like the building itself. */
-export default function SpotMarker({ id, name, estimate, active, handlers, pins }: Props) {
+/** Always-on pill above a spot building: its name and best seat chance (a dash until live data arrives). Hover or click it like the building itself. */
+export default function SpotMarker({ id, label, active, handlers, pins }: Props) {
   const register = useCallback(
     (el: HTMLDivElement | null) => {
       if (!el) return;
@@ -72,14 +70,14 @@ export default function SpotMarker({ id, name, estimate, active, handlers, pins 
     [pins, id],
   );
 
-  const pct = estimate.percent === null ? '—' : `${estimate.percent}%`;
+  const { name, percent, color } = label;
   return (
     <div ref={register} className={active ? 'spot-pin is-active' : 'spot-pin'}>
       <button
         type="button"
         className="spot-marker"
         title={name}
-        aria-label={estimate.percent === null ? `${name}, no seat estimate` : `${name}, ${estimate.percent}% seat chance`}
+        aria-label={percent === '—' ? `${name}, no seat estimate` : `${name}, ${percent} seat chance`}
         onPointerEnter={e => {
           if (e.pointerType !== 'touch') handlers.markerOver(id);
         }}
@@ -88,9 +86,9 @@ export default function SpotMarker({ id, name, estimate, active, handlers, pins 
         }}
         onClick={() => handlers.select(id)}
       >
-        <span className="spot-marker__dot" style={{ background: statusColor(estimate.label) }} />
+        <span className="spot-marker__dot" style={{ background: color }} />
         <span className="spot-marker__name">{name}</span>
-        <span className="spot-marker__pct">{pct}</span>
+        <span className="spot-marker__pct">{percent}</span>
       </button>
     </div>
   );

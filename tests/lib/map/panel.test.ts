@@ -74,9 +74,33 @@ describe('mainSpot', () => {
 });
 
 describe('hoursLine', () => {
-  test('open with closing time', () => expect(hoursLine({ status: 'open', closesAt: '2026-12-18T02:00:00Z' })).toBe('Open until 9:00 PM'));
-  test('closed with opening time', () => expect(hoursLine({ status: 'closed', opensAt: '2026-12-17T13:00:00Z' })).toBe('Closed · opens 8:00 AM'));
-  test('unknown hours', () => expect(hoursLine({ status: 'unknown-hours' })).toBe('Hours unknown'));
+  const now = new Date('2026-12-17T15:00:00Z'); // Thu 10:00 AM in Toronto
+  test('open with closing time the same day', () =>
+    expect(hoursLine({ status: 'open', closesAt: '2026-12-18T02:00:00Z' }, now)).toBe('Open until 9:00 PM'));
+  test('open with no closing time', () => expect(hoursLine({ status: 'open' }, now)).toBe('Open now'));
+  test('overnight close before 6 AM reads naturally', () =>
+    expect(hoursLine({ status: 'open', closesAt: '2026-12-18T06:00:00Z' }, now)).toBe('Open until 1:00 AM'));
+  test('a close the next day after 6 AM names the day', () =>
+    expect(hoursLine({ status: 'open', closesAt: '2026-12-18T14:00:00Z' }, now)).toBe('Open until tomorrow 9:00 AM'));
+  test('a close two days out names the date even before 6 AM', () =>
+    expect(hoursLine({ status: 'open', closesAt: '2026-12-19T06:00:00Z' }, now)).toBe('Open until Sat, Dec 19, 1:00 AM'));
+  test('closed, opening later the same day', () =>
+    expect(hoursLine({ status: 'closed', opensAt: '2026-12-17T22:00:00Z' }, now)).toBe('Closed · opens 5:00 PM'));
+  test('closed, opening the next day', () =>
+    expect(hoursLine({ status: 'closed', opensAt: '2026-12-18T12:30:00Z' }, now)).toBe('Closed · opens tomorrow 7:30 AM'));
+  test('closed, opening three days ahead', () =>
+    expect(hoursLine({ status: 'closed', opensAt: '2026-12-21T12:30:00Z' }, now)).toBe('Closed · opens Mon, Dec 21, 7:30 AM'));
+  test('uses the Toronto date of the viewed time (late evening)', () => {
+    const lateEvening = new Date('2026-12-18T03:30:00Z'); // 10:30 PM Thu in Toronto
+    expect(hoursLine({ status: 'closed', opensAt: '2026-12-18T12:30:00Z' }, lateEvening)).toBe('Closed · opens tomorrow 7:30 AM');
+  });
+  test('across the March DST change', () => {
+    const sat = new Date('2027-03-13T20:00:00Z'); // Sat 3:00 PM EST
+    expect(hoursLine({ status: 'closed', opensAt: '2027-03-14T12:00:00Z' }, sat)).toBe('Closed · opens tomorrow 8:00 AM');
+    expect(hoursLine({ status: 'closed', opensAt: '2027-03-15T12:00:00Z' }, sat)).toBe('Closed · opens Mon, Mar 15, 8:00 AM');
+  });
+  test('closed with no known opening', () => expect(hoursLine({ status: 'closed' }, now)).toBe('Closed'));
+  test('unknown hours', () => expect(hoursLine({ status: 'unknown-hours' }, now)).toBe('Hours unknown'));
 });
 
 describe('roomsDate', () => {

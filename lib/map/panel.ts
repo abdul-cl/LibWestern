@@ -1,7 +1,7 @@
 import { type BuildingSummary, floorLevel } from '@/lib/map/buildings';
 import { asciiSpaces } from '@/lib/recommend';
 import type { SpotView } from '@/lib/service';
-import { torontoParts } from '@/lib/time';
+import { addDaysISO, torontoParts } from '@/lib/time';
 import type { Estimate } from '@/lib/types';
 
 export type PanelEvent = { type: 'hover' | 'select' | 'close' | 'empty'; id?: string | null };
@@ -69,11 +69,36 @@ export function bestPoint(points: Point[]): { index: number; percent: number } |
   return best;
 }
 
-/** "Open until 9:00 PM", "Closed · opens 8:00 AM" or "Hours unknown", from a spot's estimate. */
-export function hoursLine(e: Pick<Estimate, 'status' | 'opensAt' | 'closesAt'>): string {
+const dayFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Toronto', weekday: 'short', month: 'short', day: 'numeric' });
+/** An overnight close up to this hour (Toronto, next day) reads without the day. */
+const OVERNIGHT_UNTIL_MIN = 6 * 60;
+
+/** "" for the viewed Toronto day, "tomorrow " for the next one, else "Mon, Jan 4, ". */
+function dayPrefix(iso: string, viewedAt: Date): string {
+  const d = new Date(iso);
+  const date = torontoParts(d).dateISO;
+  const today = torontoParts(viewedAt).dateISO;
+  if (date === today) return '';
+  if (date === addDaysISO(today, 1)) return 'tomorrow ';
+  return `${asciiSpaces(dayFormat.format(d))}, `;
+}
+
+/** "Open until 9:00 PM", "Closed · opens tomorrow 7:30 AM" or "Hours unknown", from a spot's estimate, as seen at `viewedAt`. */
+export function hoursLine(e: Pick<Estimate, 'status' | 'opensAt' | 'closesAt'>, viewedAt: Date): string {
   if (e.status === 'unknown-hours') return 'Hours unknown';
-  if (e.status === 'open') return e.closesAt ? `Open until ${formatTime(e.closesAt)}` : 'Open now';
-  return e.opensAt ? `Closed · opens ${formatTime(e.opensAt)}` : 'Closed';
+  if (e.status === 'open') {
+    if (!e.closesAt) return 'Open now';
+    const prefix = dayPrefix(e.closesAt, viewedAt);
+    const overnight = prefix === 'tomorrow ' && torontoParts(new Date(e.closesAt)).minutes < OVERNIGHT_UNTIL_MIN;
+    return `Open until ${overnight ? '' : prefix}${formatTime(e.closesAt)}`;
+  }
+  return e.opensAt ? `Closed · opens ${dayPrefix(e.opensAt, viewedAt)}${formatTime(e.opensAt)}` : 'Closed';
+}
+
+/** The line shown in place of live data when a building has no summary yet. */
+export function liveDataNote(loading: boolean, error: string | null): string {
+  if (error === null) return loading ? 'Loading live data…' : 'Live data unavailable — try again in a minute.';
+  return error === 'Live data unavailable' || error === 'Live data timed out' ? 'Live data unavailable — try again in a minute.' : error;
 }
 
 const LOCAL_AT = /^(\d{4}-\d{2}-\d{2})[T ]\d{2}:\d{2}(?::\d{2})?$/;

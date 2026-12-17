@@ -1,7 +1,7 @@
 'use client';
 
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
-import { type RefObject, useEffect, useMemo, useRef } from 'react';
+import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import type { BuildingSummary } from '@/lib/map/buildings';
 import { centroid } from '@/lib/map/geo';
@@ -10,7 +10,7 @@ import { statusColor, THEME } from '@/lib/map/theme';
 import type { CampusBuilding } from '@/lib/map/types';
 import FloorStack from './FloorStack';
 import { extrudeFootprint } from './footprint';
-import { EDGE_ANGLE, GLOW_HOVER, GLOW_REST, MODEL_FINISH, SAND, SAND_EDGE, SAND_HOVER, SPOT_FINISH } from './look';
+import { EDGE_ANGLE, GLOW_HOVER, GLOW_REST, SAND, SAND_EDGE, SAND_HOVER, SPOT_FINISH } from './look';
 import { type MarkerPins, useMarkerPin } from './SpotMarker';
 
 /** What pointer input on a spot building or its marker does (implemented by CampusCanvas). */
@@ -72,7 +72,7 @@ function haloMap(): THREE.CanvasTexture {
 interface Props {
   id: string;
   building: CampusBuilding;
-  /** Undefined until /api/spots answers (or while it is down): the building is then plain scenery. */
+  /** Undefined until /api/spots answers (or while it is down): a plain sand block, still hoverable, with no status tint. */
   summary: BuildingSummary | undefined;
   hovered: boolean;
   selected: boolean;
@@ -81,7 +81,7 @@ interface Props {
   pins: MarkerPins;
 }
 
-/** A footprint that carries a LibWestern building id. */
+/** A footprint that carries a LibWestern building id: always a study building, with or without live data yet. */
 export default function SpotBuilding({ id, building, summary, hovered, selected, handlers, pins }: Props) {
   // Height 1, scaled per use: the block, each floor slab and the hit volume share it. Disposed here, so the meshes
   // using it opt out of R3F's dispose-on-unmount (dispose={null}), which would free it under the others.
@@ -95,18 +95,6 @@ export default function SpotBuilding({ id, building, summary, hovered, selected,
     [geometry, edges],
   );
 
-  if (!summary) {
-    return (
-      <group scale={[1, building.height, 1]}>
-        <mesh geometry={geometry} castShadow receiveShadow dispose={null}>
-          <meshStandardMaterial color={THEME.building} {...MODEL_FINISH} />
-        </mesh>
-        <lineSegments geometry={edges} dispose={null}>
-          <lineBasicMaterial color={THEME.buildingEdge} />
-        </lineSegments>
-      </group>
-    );
-  }
   return (
     <LiveBuilding
       id={id}
@@ -123,7 +111,6 @@ export default function SpotBuilding({ id, building, summary, hovered, selected,
 }
 
 interface LiveProps extends Props {
-  summary: BuildingSummary;
   geometry: THREE.BufferGeometry;
   edges: THREE.BufferGeometry;
 }
@@ -138,10 +125,15 @@ function LiveBuilding({ id, building, summary, hovered, selected, handlers, pins
     return { x: c[0], z: c[1], radius: ringRadius(building.ring, c) };
   }, [building.ring]);
 
-  const floors = summary.multiFloor ? summary.floors : null;
+  const floors = summary?.multiFloor ? summary.floors : null;
   const open = hovered || selected;
-  // The hit volume always covers the fully exploded stack, so moving across the gaps between floors never leaves it.
-  const top = stackHeight(building.height, floors?.length ?? 1, 1);
+  const count = floors?.length ?? 1;
+  // Fully exploded height: how far the marker rides up. The hit volume itself follows the visible stack (below).
+  const top = stackHeight(building.height, count, 1);
+  const hit = useRef<THREE.Mesh>(null);
+  useLayoutEffect(() => {
+    hit.current?.scale.set(1, stackHeight(building.height, count, motion.current.explode), 1);
+  }, [building.height, count]);
 
   // Wake the on-demand render loop when a target changes; the frame callback keeps it awake until things settle.
   useEffect(() => {
@@ -155,6 +147,9 @@ function LiveBuilding({ id, building, summary, hovered, selected, handlers, pins
     const glowTo = hovered ? 1 : selected ? SELECTED_GLOW : 0;
     m.explode = settle(m.explode, explodeTo, RATE, dt);
     m.glow = settle(m.glow, glowTo, RATE, dt);
+    // The hit volume is as tall as the visible stack, so empty map behind a collapsed roof stays unhoverable. It grows
+    // only while the building is hovered or open, and with the slabs, so crossing the gaps between floors never leaves it.
+    hit.current?.scale.set(1, stackHeight(building.height, count, m.explode), 1);
     if (halo.current) halo.current.opacity = HALO_REST + HALO_HOVER * m.glow;
     if (m.explode !== explodeTo || m.glow !== glowTo) state.invalidate();
   }, -2);
@@ -167,7 +162,7 @@ function LiveBuilding({ id, building, summary, hovered, selected, handlers, pins
       {floors ? (
         <FloorStack geometry={geometry} height={building.height} floors={floors} motion={motion} />
       ) : (
-        <Block geometry={geometry} edges={edges} height={building.height} roof={statusColor(summary.best.label)} motion={motion} />
+        <Block geometry={geometry} edges={edges} height={building.height} roof={summary ? statusColor(summary.best.label) : THEME.spot} motion={motion} />
       )}
       <mesh position={[place.x, 0.3, place.z]} rotation-x={-Math.PI / 2}>
         <planeGeometry args={[haloSize, haloSize]} />
@@ -183,8 +178,8 @@ function LiveBuilding({ id, building, summary, hovered, selected, handlers, pins
       </mesh>
       {/* Invisible hit volume: the one object that takes this building's pointer events. */}
       <mesh
+        ref={hit}
         geometry={geometry}
-        scale={[1, top, 1]}
         visible={false}
         dispose={null}
         onPointerOver={(e: ThreeEvent<PointerEvent>) => {

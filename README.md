@@ -10,7 +10,11 @@ It is a student portfolio project: the estimator, the live-room integration, the
 
 ```mermaid
 flowchart LR
-  Browser --> API["Next.js API routes + check page"]
+  Browser --> Map["Map home page + building panel"]
+  Browser --> Check["/check data table"]
+  Map -->|"static snapshot"| Campus["public/campus.json"]
+  Map --> API["Next.js API routes"]
+  Check --> API
   API --> Service["lib/service.ts"]
   Service --> Grid["LibCal availability grid"]
   Service --> Hours["LibCal hours feed"]
@@ -106,8 +110,8 @@ The home page (`/`) is a 3D map of Western's campus in a warm dark theme. Buildi
 - **Desktop:** hovering a spot building opens a panel on the right. It stays open while you move onto it, and closes with Esc, its close button, or a click on empty map. Hovering another spot building switches it.
 - **Touch:** tapping a spot building opens the panel as a bottom sheet; tap empty map, the close button, or drag the handle down to close it.
 - **Panel sections** (dropdowns): floors, study rooms (live LibCal availability with booking links), best time today, why we think this, a try-instead list, and spot info (noise, amenities, tips).
-- **Time picker:** the top bar can show the map and panel for another time up to 30 days ahead (room times only exist up to 7 days ahead).
-- If the API is down the map still renders and the panel says live data is unavailable.
+- **Time picker:** the top bar can show the map and panel for another time, from the start of yesterday to 30 days ahead (the picker enforces that range; room times only exist up to 7 days ahead). While a newly picked time loads, the map never shows the previous time's data.
+- If the API is down or slow, the map still renders and every study building stays hoverable and tappable: each shows as a plain sand block with a pill reading its name and a dash. Its panel shows the building name and "Loading live data…", then "Live data unavailable" if the request fails. Buildings switch to their coloured and stacked look once data arrives. If WebGL is unavailable, the map area shows a card linking to `/check`, and the top bar and legend stay.
 
 The campus geometry (buildings, roads, water, green space) is a committed snapshot in `public/campus.json`, pulled from OpenStreetMap. Regenerate it with:
 

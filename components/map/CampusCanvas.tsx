@@ -6,6 +6,7 @@ import { type ComponentRef, type CSSProperties, useCallback, useLayoutEffect, us
 import * as THREE from 'three';
 import type { BuildingSummary } from '@/lib/map/buildings';
 import { cameraStart } from '@/lib/map/geometry';
+import { markerLabel } from '@/lib/map/markers';
 import { THEME } from '@/lib/map/theme';
 import type { CampusData } from '@/lib/map/types';
 import Ground from './Ground';
@@ -187,15 +188,13 @@ export default function CampusCanvas({ campus, summaries, hoveredId, selectedId,
     () => campus.buildings.flatMap(b => (b.buildingId ? [{ id: b.buildingId, building: b }] : [])),
     [campus.buildings],
   );
-  // Markers for buildings with data, the one with the most seats last so it draws on top where markers overlap.
+  // A marker for every spot building (a dash until its data arrives), the one with the most seats last so it draws on top
+  // where markers overlap.
   const markers = useMemo(() => {
-    const seats = (s: BuildingSummary) => s.views.reduce((n, v) => n + v.spot.seats, 0);
+    const seats = (s: BuildingSummary | undefined) => s?.views.reduce((n, v) => n + v.spot.seats, 0) ?? 0;
     return spots
-      .flatMap(({ id, building }) => {
-        const summary = summaries.get(id);
-        return summary ? [{ key: building.osmId, id, summary }] : [];
-      })
-      .sort((a, b) => seats(a.summary) - seats(b.summary));
+      .map(({ id, building }) => ({ key: building.osmId, id, label: markerLabel(id, summaries.get(id)), seats: seats(summaries.get(id)) }))
+      .sort((a, b) => a.seats - b.seats);
   }, [spots, summaries]);
   const pins = useRef(new Map<string, HTMLElement>());
   const router = useRouter(onHover, onSelect);
@@ -227,12 +226,11 @@ export default function CampusCanvas({ campus, summaries, hoveredId, selectedId,
       </Canvas>
       {/* Above the canvas, outside its event target: marker events never reach the 3D scene's pointer handling. */}
       <div className="spot-markers">
-        {markers.map(({ key, id, summary }) => (
+        {markers.map(({ key, id, label }) => (
           <SpotMarker
             key={key}
             id={id}
-            name={summary.name}
-            estimate={summary.best}
+            label={label}
             active={hoveredId === id || selectedId === id}
             handlers={router.handlers}
             pins={pins}
