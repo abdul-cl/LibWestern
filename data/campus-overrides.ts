@@ -13,10 +13,15 @@ export const CAMPUS_OVERRIDES: Record<string, string> = {
   nsc: 'way/116779542', // "Natural Sciences Building"
   kings: 'way/144835424', // "Cardinal Carter Library" (the library; the nearest footprint is a dormitory)
   'fims-nursing': 'way/558927474', // "FIMS & Nursing Building"
+  business: 'relation/7379137', // the Johnston library is in the Richard Ivey Building
   sei: 'way/1300081894', // "Ronald D. Schmeichel Building for Entrepreneurship and Innovation"
 };
 
+/**
+ * On the map, the key building's spots are shown as part of the target building (the same physical building).
+ * An aliased id never claims a footprint itself.
+ */
+export const MAP_ALIASES: Record<string, string> = { ivey: 'business' };
+
 /** Buildings with spots that intentionally have no footprint of their own on the map: id -> reason. */
-export const UNMATCHED_OK: Record<string, string> = {
-  business: 'The Johnston Business Library is inside the Richard Ivey Building, whose footprint is already claimed by "ivey".',
-};
+export const UNMATCHED_OK: Record<string, string> = {};

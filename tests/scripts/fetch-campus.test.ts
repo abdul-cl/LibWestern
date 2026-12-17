@@ -111,6 +111,12 @@ describe('buildCampusData: matching', () => {
     expect(bad.unmatched).toEqual(['ghost']);
   });
 
+  test('an aliased building never claims a footprint', () => {
+    const { data, unmatched } = buildCampusData(fixture, [lw('weldon', weldonC), lw('ivey', weldonC)], {}, { ivey: 'business' });
+    expect(unmatched).toEqual([]);
+    expect(data.buildings.find((b) => b.osmId === WELDON)?.buildingId).toBe('weldon');
+  });
+
   test('a footprint takes one building only: the nearer centroid wins, the other is unmatched', () => {
     const ring = footprint(WELDON).ring;
     const nearer: XZ = [weldonC[0] + 1, weldonC[1]];

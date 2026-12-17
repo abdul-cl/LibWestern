@@ -2,7 +2,7 @@
 // Data (c) OpenStreetMap contributors, ODbL. Never overwrites the committed file with a bad result.
 import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { CAMPUS_OVERRIDES } from '@/data/campus-overrides';
+import { CAMPUS_OVERRIDES, MAP_ALIASES } from '@/data/campus-overrides';
 import { SPOTS } from '@/data/spots';
 import { BUILDINGS } from '@/data/buildings';
 import { centroid, heightFromTags, ORIGIN, pointInPolygon, polygonArea, project } from '@/lib/map/geo';
@@ -135,6 +135,7 @@ export function buildCampusData(
   overpassJson: unknown,
   spotBuildings: readonly Building[],
   overrides: Record<string, string>,
+  aliases: Record<string, string> = {},
 ): { data: CampusData; unmatched: string[] } {
   const elements = parseElements(overpassJson);
 
@@ -174,6 +175,7 @@ export function buildCampusData(
   const claims: Claim[] = [];
   const unmatched: string[] = [];
   for (const lb of spotBuildings) {
+    if (lb.id in aliases) continue; // shown as part of another building; never claims a footprint itself
     const p = project(lb.coords.lat, lb.coords.lng);
     const ov = overrides[lb.id];
     let index = -1;
@@ -270,7 +272,7 @@ async function main(): Promise<void> {
   });
   const withSpots = new Set(SPOTS.map((s) => s.buildingId));
   const spotBuildings = BUILDINGS.filter((b) => withSpots.has(b.id));
-  const { data, unmatched } = buildCampusData(json, spotBuildings, CAMPUS_OVERRIDES);
+  const { data, unmatched } = buildCampusData(json, spotBuildings, CAMPUS_OVERRIDES, MAP_ALIASES);
   if (data.buildings.length < MIN_BUILDINGS || data.roads.length === 0) {
     throw new Error(`Suspiciously small result (${data.buildings.length} buildings, ${data.roads.length} roads). Not overwriting.`);
   }

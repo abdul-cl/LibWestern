@@ -1,6 +1,6 @@
 import { readFileSync, statSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import { UNMATCHED_OK } from '@/data/campus-overrides';
+import { MAP_ALIASES, UNMATCHED_OK } from '@/data/campus-overrides';
 import { BUILDINGS } from '@/data/buildings';
 import { SPOTS } from '@/data/spots';
 import type { CampusData } from '@/lib/map/types';
@@ -20,12 +20,19 @@ describe('public/campus.json', () => {
   test('every building that has spots has a footprint, or an explicit reasoned exemption', () => {
     const matched = new Set(campus.buildings.map((b) => b.buildingId).filter((id): id is string => !!id));
     const withSpots = [...new Set(SPOTS.map((s) => s.buildingId))];
-    const missing = withSpots.filter((id) => !matched.has(id) && !(id in UNMATCHED_OK));
+    const missing = withSpots.filter((id) => !matched.has(id) && !(id in UNMATCHED_OK) && !(id in MAP_ALIASES && matched.has(MAP_ALIASES[id])));
     expect(missing).toEqual([]);
     for (const [id, reason] of Object.entries(UNMATCHED_OK)) {
       expect(BUILDINGS.some((b) => b.id === id), `${id} is not a known building`).toBe(true);
       expect(reason.trim().length, `${id} needs a reason`).toBeGreaterThan(10);
     }
+  });
+
+  test('ivey is aliased to a matched business footprint, and never claims one itself', () => {
+    expect(MAP_ALIASES.ivey).toBe('business');
+    const matched = campus.buildings.map((b) => b.buildingId);
+    expect(matched).toContain('business');
+    expect(matched).not.toContain('ivey');
   });
 
   test('a footprint is claimed by at most one building', () => {
