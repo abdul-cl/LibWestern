@@ -171,3 +171,97 @@ a {
   font-size: 11px;
   color: var(--muted);
 }
+
+.attribution a:hover {
+  color: var(--accent);
+}
+
+/* Spot markers: pills over the 3D map, one per spot building, their stem pointing at its roof. The scene moves each
+   pin (a zero-size point at the stem tip) every frame; pins stay hidden until it has placed them. */
+.spot-markers {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  overflow: clip; /* not a scroll container: focusing a pill must never scroll the layer out of line with the map */
+  pointer-events: none;
+}
+
+.spot-pin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  will-change: transform;
+}
+
+.spot-pin.is-active {
+  z-index: 1;
+}
+
+.spot-marker {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 170px;
+  padding: 3px 9px 3px 7px;
+  font: 500 11px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--text);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  pointer-events: auto;
+  background: color-mix(in srgb, var(--panel) 90%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.4);
+  transform: translate(-50%, -9px);
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+.spot-marker::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 1px;
+  height: 9px;
+  background: linear-gradient(var(--border), transparent);
+}
+
+.spot-marker:hover,
+.is-active > .spot-marker {
+  border-color: var(--accent);
+  box-shadow: 0 4px 18px rgb(212 163 115 / 0.28);
+  transform: translate(-50%, -11px);
+}
+
+.is-active > .spot-marker::after {
+  background: linear-gradient(var(--accent), transparent);
+}
+
+.spot-marker:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.spot-marker__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.spot-marker__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.spot-marker__pct {
+  flex: none;
+  color: var(--accent);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}

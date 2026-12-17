@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Legend from '@/components/Legend';
+import CampusCanvas from '@/components/map/CampusCanvas';
 import TopBar from '@/components/TopBar';
 import { isCampusData } from '@/lib/map/validate';
 import { useSpots } from '@/lib/map/useSpots';
@@ -33,14 +34,13 @@ export default function MapApp() {
     return () => ctrl.abort();
   }, []);
 
-  // Tasks 3 and 4 plug these in: the scene calls onHover/onSelect, the panel reads selectedId.
+  // The scene calls onHover/onSelect; the panel (Task 4) reads selectedId. Hovering a spot building also selects it,
+  // so the panel stays on the last hovered building after the pointer leaves.
   const onHover = (id: string | null) => {
     setHoveredId(id);
     if (id) setSelectedId(id);
   };
   const onSelect = (id: string | null) => setSelectedId(id);
-  void onHover;
-  void onSelect;
 
   return (
     <div className="app">
@@ -53,11 +53,26 @@ export default function MapApp() {
           data-buildings={spots.summaries.size}
           data-campus={campus ? 'ready' : campusError ? 'error' : 'loading'}
         >
-          <p className="placeholder">{campusError ? 'Campus map unavailable' : 'Loading campus map…'}</p>
+          {campus ? (
+            <CampusCanvas
+              campus={campus}
+              summaries={spots.summaries}
+              hoveredId={hoveredId}
+              selectedId={selectedId}
+              onHover={onHover}
+              onSelect={onSelect}
+            />
+          ) : (
+            <p className="placeholder">{campusError ? 'Campus map unavailable' : 'Loading campus map…'}</p>
+          )}
         </div>
         <div data-testid="panel-slot" className="panel-slot" data-selected={selectedId ?? ''} />
         <Legend />
-        <p className="attribution">© OpenStreetMap contributors</p>
+        <p className="attribution">
+          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+            © OpenStreetMap contributors
+          </a>
+        </p>
       </main>
     </div>
   );
