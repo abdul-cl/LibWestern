@@ -1,7 +1,7 @@
 'use client';
 
 import { MapControls, useCursor } from '@react-three/drei';
-import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
+import { Canvas, events as createPointerEvents, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import {
   type ComponentRef,
   type CSSProperties,
@@ -17,13 +17,16 @@ import {
 import * as THREE from 'three';
 import type { BuildingSummary } from '@/lib/map/buildings';
 import { controlSettings } from '@/lib/map/controls';
+import { pointerNdc } from '@/lib/map/pointer';
+import { tapSlop } from '@/lib/map/tap';
 import { type CameraStart, cameraStart } from '@/lib/map/geometry';
 import { markerLabel } from '@/lib/map/markers';
 import { THEME } from '@/lib/map/theme';
 import type { CampusData } from '@/lib/map/types';
 import Ground from './Ground';
 import SceneryBuildings from './SceneryBuildings';
-import SpotBuilding, { type SpotHandlers, TAP_SLOP } from './SpotBuilding';
+import { pointerTypeOf } from './pointerType';
+import SpotBuilding, { type SpotHandlers } from './SpotBuilding';
 import SpotMarker from './SpotMarker';
 
 export interface CampusCanvasProps {
@@ -68,8 +71,6 @@ const SHADOW_REACH = 1600;
 const FOG_NEAR = 1.35;
 const FOG_FAR = 4;
 
-/** Scene clicks this soon after a pill tap are its echo. */
-const ECHO_MS = 250;
 
 /** How far past the campus edge the camera target may go (m), so panning near the edge does not feel stuck. */
 const EDGE_MARGIN = 150;
@@ -77,6 +78,21 @@ const EDGE_MARGIN = 150;
 const RESET_RATE = 9;
 const CANVAS_STYLE: CSSProperties = { position: 'absolute', inset: 0 };
 const COARSE = '(pointer: coarse)';
+
+/**
+ * The Canvas's event source is the stage, not the canvas element, and pills inside it can be the event target, so the
+ * default offsetX/Y pointer is wrong. Use client coordinates relative to the stage's rectangle (the stage does not
+ * sit at the top-left of the window: the top bar is above it).
+ */
+const stageEvents: Parameters<typeof Canvas>[0]['events'] = store => ({
+  ...createPointerEvents(store),
+  compute(event, state) {
+    const rect = (event.currentTarget as Element | null)?.getBoundingClientRect() ?? state.size;
+    const { x, y } = pointerNdc(event.clientX, event.clientY, rect);
+    state.pointer.set(x, y);
+    state.raycaster.setFromCamera(state.pointer, state.camera);
+  },
+});
 
 /** True on a touch screen, following changes (a tablet docked to a mouse, devtools device mode). */
 function useCoarsePointer(): boolean {
@@ -110,7 +126,7 @@ function useRouter(onHover: (id: string | null) => void, onSelect: (id: string |
   useLayoutEffect(() => {
     latest.current = { onHover, onSelect };
   });
-  const pointer = useRef({ scene: null as string | null, marker: null as string | null, dragging: false, reported: null as string | null, tappedAt: -Infinity });
+  const pointer = useRef({ scene: null as string | null, marker: null as string | null, dragging: false, reported: null as string | null, });
 
   return useMemo(() => {
     const report = () => {
@@ -120,12 +136,7 @@ function useRouter(onHover: (id: string | null) => void, onSelect: (id: string |
       p.reported = id;
       latest.current.onHover(id);
     };
-    // A pill tap is also followed by a click on the stage (the pointer is captured there), which the 3D scene may read
-    // as a click on whatever is behind the pill. Scene clicks right after a pill tap are that echo: ignore them.
-    const select = (id: string | null) => {
-      if (performance.now() - pointer.current.tappedAt < ECHO_MS) return;
-      latest.current.onSelect(id);
-    };
+    const select = (id: string | null) => latest.current.onSelect(id);
     return {
       handlers: {
         over: id => {
@@ -146,10 +157,7 @@ function useRouter(onHover: (id: string | null) => void, onSelect: (id: string |
           pointer.current.marker = null;
           report();
         },
-        markerTap: id => {
-          pointer.current.tappedAt = performance.now();
-          latest.current.onSelect(id);
-        },
+        markerTap: select,
         select,
       },
       dragStart: () => {
@@ -161,7 +169,7 @@ function useRouter(onHover: (id: string | null) => void, onSelect: (id: string |
       },
       missed: () => select(null),
       groundClick: e => {
-        if (e.delta <= TAP_SLOP) select(null);
+        if (e.delta <= tapSlop(pointerTypeOf(e.nativeEvent))) select(null);
       },
     };
   }, []);
@@ -319,7 +327,7 @@ export default function CampusCanvas({ campus, summaries, hoveredId, selectedId,
       <Canvas
         style={CANVAS_STYLE}
         eventSource={stage as RefObject<HTMLElement>}
-        eventPrefix="client"
+        events={stageEvents}
         dpr={[1, 2]}
         flat
         shadows="percentage"
