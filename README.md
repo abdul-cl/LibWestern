@@ -10,7 +10,7 @@ It is a student portfolio project: the estimator, the live-room integration, the
 
 ```mermaid
 flowchart LR
-  Browser --> Map["Map home page + building panel"]
+  Browser --> Map["Map home page + building popup"]
   Browser --> Check["/check data table"]
   Map -->|"static snapshot"| Campus["public/campus.json"]
   Map --> API["Next.js API routes"]
@@ -105,13 +105,16 @@ Things to keep an eye on:
 
 ## Campus map
 
-The home page (`/`) is a 3D map of Western's campus in a warm dark theme. Buildings with study spots glow and carry a pill with their seat chance, coloured by how likely you are to find a seat. Buildings with several floors split into floor slabs coloured per floor when you point at them.
+The home page (`/`) is a 3D map of Western's campus in a warm dark theme. Buildings with study spots glow and carry a pill with their seat chance, coloured by how likely you are to find a seat. Buildings with several floors split into floor slabs coloured per floor while their popup is open.
 
-- **Desktop:** hovering a spot building opens a panel on the right. It stays open while you move onto it, and closes with Esc, its close button, or a click on empty map. Hovering another spot building switches it.
-- **Touch:** tapping a spot building opens the panel as a bottom sheet; tap empty map, the close button, or drag the handle down to close it.
-- **Panel sections** (dropdowns): floors, study rooms (live LibCal availability with booking links), best time today, why we think this, a try-instead list, and spot info (noise, amenities, tips).
-- **Time picker:** the top bar can show the map and panel for another time, from the start of yesterday to 30 days ahead (the picker enforces that range; room times only exist up to 7 days ahead). While a newly picked time loads, the map never shows the previous time's data.
-- If the API is down or slow, the map still renders and every study building stays hoverable and tappable: each shows as a plain sand block with a pill reading its name and a dash. Its panel shows the building name and "Loading live data…", then "Live data unavailable" if the request fails. Buildings switch to their coloured and stacked look once data arrives. If WebGL is unavailable, the map area shows a card linking to `/check`, and the top bar and legend stay.
+Each study building's details open in a popup that appears from the building itself, with a small tail pointing at it.
+
+- **Desktop:** resting the pointer on a study building (or its pill) for a moment opens a preview popup just above it. It stays open while the pointer is on the building or the popup and closes shortly after the pointer leaves both. On the way to the popup you can pass over other buildings: another building only takes over once the pointer rests on it (0.3 s). Click the building, or anywhere in the popup, to pin it: a pinned popup stays until you press its close button or Esc, or click empty map. Clicking another building switches to it.
+- **Phones and touch screens:** tap a study building or its pill: the map glides so the building sits in the lower part of the screen, and its popup opens above it. Tap another building to switch, or tap empty map or the close button to close. One finger pans the map and two fingers zoom it, also when the gesture starts on a pill; scrolling inside the popup never moves the map.
+- **Popup contents:** the building's name, opening hours, seat chance and confidence, then dropdown sections: floors (open at first on desktop), study rooms (live LibCal availability with booking links), best time today, why we think this, a try-instead list, and spot info (noise, amenities, tips). The popup always stays fully on screen: it is sized to fit beside its building (and resized as you pan or zoom), flips below the building near the top of the map, slides along the edges, and if a pinned building moves off screen it waits at the edge without its tail. The colour key and the map attribution stay visible.
+- **Edge pointers:** a study building that is out of view gets a small chip at the edge of the map, in its direction, with its status colour and name (buildings in nearly the same direction share one chip showing "+N"). Click or tap a chip to glide to the building and open its popup. Dragging or pinching from a chip still moves the map; chips stay clear of the top bar, the key and the reset button.
+- **Time picker:** the top bar can show the map and popups for another time, from the start of yesterday to 30 days ahead (the picker enforces that range; room times only exist up to 7 days ahead). While a newly picked time loads, the map never shows the previous time's data.
+- If the API is down or slow, the map still renders and every study building stays hoverable and tappable: each shows as a plain sand block with a pill reading its name and a dash. Its popup shows the building name and "Loading live data…", then "Live data unavailable" if the request fails. Buildings switch to their coloured and stacked look once data arrives. If WebGL is unavailable, the map area shows a card linking to `/check`, and the top bar and legend stay.
 
 The campus geometry (buildings, roads, water, green space) is a committed snapshot in `public/campus.json`, pulled from OpenStreetMap. Regenerate it with:
 

@@ -1,27 +1,7 @@
 import { describe, expect, test } from 'vitest';
-import { bestPoint, formatTime, hoursLine, mainSpot, panelOpenState, roomsDate, sparklinePath } from '@/lib/map/panel';
+import { bestPoint, formatTime, hoursLine, mainSpot, roomsDate, sparklinePath } from '@/lib/map/panel';
 import type { BuildingSummary } from '@/lib/map/buildings';
 import type { SpotView } from '@/lib/service';
-
-describe('panelOpenState', () => {
-  test('hover with an id opens that building', () => {
-    expect(panelOpenState(null, { type: 'hover', id: 'weldon' })).toBe('weldon');
-    expect(panelOpenState('weldon', { type: 'hover', id: 'taylor' })).toBe('taylor');
-  });
-  test('hover with null keeps the open building (sticky)', () => {
-    expect(panelOpenState('weldon', { type: 'hover', id: null })).toBe('weldon');
-    expect(panelOpenState('weldon', { type: 'hover' })).toBe('weldon');
-    expect(panelOpenState(null, { type: 'hover', id: null })).toBeNull();
-  });
-  test('select opens the id, or closes on null', () => {
-    expect(panelOpenState(null, { type: 'select', id: 'ucc' })).toBe('ucc');
-    expect(panelOpenState('ucc', { type: 'select', id: null })).toBeNull();
-  });
-  test('close and empty close', () => {
-    expect(panelOpenState('ucc', { type: 'close' })).toBeNull();
-    expect(panelOpenState('ucc', { type: 'empty' })).toBeNull();
-  });
-});
 
 describe('formatTime', () => {
   test('Toronto time, plain spaces', () => {

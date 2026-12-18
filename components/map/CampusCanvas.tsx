@@ -12,30 +12,41 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
-  useSyncExternalStore,
 } from 'react';
 import * as THREE from 'three';
+import { type Anchor, type AnchorStore, anchorFromNdc, anchorHeight } from '@/lib/map/anchors';
 import type { BuildingSummary } from '@/lib/map/buildings';
 import { controlSettings } from '@/lib/map/controls';
+import { focusShift } from '@/lib/map/focus';
+import { centroid } from '@/lib/map/geo';
 import { pointerNdc } from '@/lib/map/pointer';
 import { tapSlop } from '@/lib/map/tap';
 import { type CameraStart, cameraStart } from '@/lib/map/geometry';
 import { markerLabel } from '@/lib/map/markers';
 import { THEME } from '@/lib/map/theme';
 import type { CampusData } from '@/lib/map/types';
+import { useCoarsePointer } from '@/lib/map/useCoarsePointer';
+import EdgePointers from './EdgePointers';
 import Ground from './Ground';
 import SceneryBuildings from './SceneryBuildings';
 import { pointerTypeOf } from './pointerType';
-import SpotBuilding, { type SpotHandlers } from './SpotBuilding';
-import SpotMarker from './SpotMarker';
+import SpotBuilding, { type SpotHandlers, type SpotMotion, type SpotMotions } from './SpotBuilding';
+import SpotMarker, { type MarkerPins, type PillWrite, placePill, unwrittenPill } from './SpotMarker';
 
 export interface CampusCanvasProps {
   campus: CampusData;
   summaries: Map<string, BuildingSummary>;
+  /** Filled every frame with each study building's screen anchor; the pills, the popup and edge pointers follow it. */
+  anchors: AnchorStore;
+  /** The building under the pointer: it glows. */
   hoveredId: string | null;
+  /** The building whose popup is open: its floors come apart and its pill steps aside for the popup. */
   selectedId: string | null;
   onHover(id: string | null): void;
-  onSelect(id: string | null): void;
+  /** A click or tap on a building or its pill (`touch`: by a finger), or on empty map (null). */
+  onSelect(id: string | null, touch: boolean): void;
+  /** A pointer at the map's edge was tapped or clicked (`touch`: by a finger): go to that building and open it. */
+  onGoTo(id: string, touch: boolean): void;
   /** Filled with the camera handle once the scene is up. */
   ref?: Ref<CampusHandle>;
 }
@@ -44,6 +55,20 @@ export interface CampusCanvasProps {
 export interface CampusHandle {
   /** Glides back to the opening view. */
   resetView(): void;
+  /**
+   * Glides the map (camera and target together, keeping distance and angles) so building `id`'s anchor, at its opened
+   * height, ends at the horizontal centre and `screenY` (a fraction of the stage height; default 0.5) down. ~450 ms.
+   */
+  focusBuilding(id: string, opts?: { screenY?: number }): void;
+}
+
+/** Where a study building's anchor sits: its footprint's centroid, on top of its stack of `floors`. */
+interface Place {
+  id: string;
+  x: number;
+  z: number;
+  height: number;
+  floors: number;
 }
 
 type Controls = ComponentRef<typeof MapControls>;
@@ -74,10 +99,10 @@ const FOG_FAR = 4;
 
 /** How far past the campus edge the camera target may go (m), so panning near the edge does not feel stuck. */
 const EDGE_MARGIN = 150;
-/** Reset view: the camera closes in on the start at this rate (1/s), about 500 ms to settle. */
+/** Camera glides close in on their goal at these rates (1/s): reset view about 500 ms to settle, focus about 450 ms. */
 const RESET_RATE = 9;
+const FOCUS_RATE = 10;
 const CANVAS_STYLE: CSSProperties = { position: 'absolute', inset: 0 };
-const COARSE = '(pointer: coarse)';
 
 /**
  * The Canvas's event source is the stage, not the canvas element, and pills inside it can be the event target, so the
@@ -94,19 +119,6 @@ const stageEvents: Parameters<typeof Canvas>[0]['events'] = store => ({
   },
 });
 
-/** True on a touch screen, following changes (a tablet docked to a mouse, devtools device mode). */
-function useCoarsePointer(): boolean {
-  return useSyncExternalStore(
-    notify => {
-      const mq = window.matchMedia(COARSE);
-      mq.addEventListener('change', notify);
-      return () => mq.removeEventListener('change', notify);
-    },
-    () => window.matchMedia(COARSE).matches,
-    () => false,
-  );
-}
-
 interface Router {
   handlers: SpotHandlers;
   dragStart(): void;
@@ -114,29 +126,31 @@ interface Router {
   /** A click on the background, past the ground. */
   missed(): void;
   groundClick(e: ThreeEvent<MouseEvent>): void;
+  /** The mouse is over an edge pointer (it sits above the scene): no building is hovered while it is. */
+  chipOver(over: boolean): void;
 }
 
 /**
  * Turns scene and marker pointer events into MapApp's onHover/onSelect. The hovered building is the marker under the
  * pointer, else the building under it. Hover changes wait while the camera is being dragged, and are only reported
- * when they change (so a zoom after Esc does not reopen the panel).
+ * when they change (so a zoom after Esc does not reopen the popup).
  */
-function useRouter(onHover: (id: string | null) => void, onSelect: (id: string | null) => void): Router {
+function useRouter(onHover: (id: string | null) => void, onSelect: (id: string | null, touch: boolean) => void): Router {
   const latest = useRef({ onHover, onSelect });
   useLayoutEffect(() => {
     latest.current = { onHover, onSelect };
   });
-  const pointer = useRef({ scene: null as string | null, marker: null as string | null, dragging: false, reported: null as string | null, });
+  const pointer = useRef({ scene: null as string | null, marker: null as string | null, chip: false, dragging: false, reported: null as string | null, });
 
   return useMemo(() => {
     const report = () => {
       const p = pointer.current;
-      const id = p.marker ?? p.scene;
+      const id = p.chip ? null : (p.marker ?? p.scene);
       if (p.dragging || id === p.reported) return;
       p.reported = id;
       latest.current.onHover(id);
     };
-    const select = (id: string | null) => latest.current.onSelect(id);
+    const select = (id: string | null, pointerType: string) => latest.current.onSelect(id, pointerType === 'touch');
     return {
       handlers: {
         over: id => {
@@ -167,9 +181,14 @@ function useRouter(onHover: (id: string | null) => void, onSelect: (id: string |
         pointer.current.dragging = false;
         report();
       },
-      missed: () => select(null),
+      chipOver: over => {
+        pointer.current.chip = over;
+        report();
+      },
+      missed: () => select(null, ''),
       groundClick: e => {
-        if (e.delta <= tapSlop(pointerTypeOf(e.nativeEvent))) select(null);
+        const pointerType = pointerTypeOf(e.nativeEvent);
+        if (e.delta <= tapSlop(pointerType)) select(null, pointerType);
       },
     };
   }, []);
@@ -254,18 +273,29 @@ function CameraControls({ target, bounds, coarse, onStart, onEnd }: ControlsProp
   );
 }
 
-/** Exposes the camera handle and runs its animations (the scene renders on demand, so each frame asks for the next). */
-function CameraRig({ handle, start }: { handle: Ref<CampusHandle> | undefined; start: CameraStart }) {
+interface RigProps {
+  handle: Ref<CampusHandle> | undefined;
+  start: CameraStart;
+  bounds: Bounds;
+  places: ReadonlyMap<string, Place>;
+}
+
+const focusPoint = new THREE.Vector3();
+const focusMove = new THREE.Vector3();
+
+/** Exposes the camera handle and runs its glides (the scene renders on demand, so each frame asks for the next). */
+function CameraRig({ handle, start, bounds, places }: RigProps) {
   const controls = useThree(s => s.controls) as Controls | null;
+  const camera = useThree(s => s.camera);
   const invalidate = useThree(s => s.invalidate);
-  const goal = useMemo(() => ({ position: new THREE.Vector3(...start.position), target: new THREE.Vector3(...start.target) }), [start]);
-  const gliding = useRef(false);
+  // Where the current glide is heading, and how fast it closes in (0: not gliding).
+  const glide = useRef({ rate: 0, position: new THREE.Vector3(), target: new THREE.Vector3() });
 
   // Touching the map takes over from a glide.
   useLayoutEffect(() => {
     if (!controls) return;
     const stop = () => {
-      gliding.current = false;
+      glide.current.rate = 0;
     };
     controls.addEventListener('start', stop);
     return () => controls.removeEventListener('start', stop);
@@ -275,31 +305,95 @@ function CameraRig({ handle, start }: { handle: Ref<CampusHandle> | undefined; s
     handle,
     () => ({
       resetView() {
-        gliding.current = true;
+        const g = glide.current;
+        g.position.set(...start.position);
+        g.target.set(...start.target);
+        g.rate = RESET_RATE;
+        invalidate();
+      },
+      focusBuilding(id, opts) {
+        const place = places.get(id);
+        if (!place || !controls) return;
+        const g = glide.current;
+        // Aim at the anchor as it will be once the building is open (its floors apart), since it is about to be.
+        focusPoint.set(place.x, anchorHeight(place.height, place.floors, 1), place.z);
+        focusShift(camera, controls.target, focusPoint, opts?.screenY ?? 0.5, focusMove);
+        // Keep the goal on the map, as the controls would, so the glide can land.
+        g.target.copy(controls.target).add(focusMove);
+        g.target.x = THREE.MathUtils.clamp(g.target.x, bounds.minX - EDGE_MARGIN, bounds.maxX + EDGE_MARGIN);
+        g.target.z = THREE.MathUtils.clamp(g.target.z, bounds.minZ - EDGE_MARGIN, bounds.maxZ + EDGE_MARGIN);
+        g.position.copy(camera.position).add(focusMove.subVectors(g.target, controls.target));
+        g.rate = FOCUS_RATE;
         invalidate();
       },
     }),
-    [invalidate],
+    [invalidate, start, places, bounds, controls, camera],
   );
 
   useFrame(({ camera }, delta) => {
-    if (!gliding.current || !controls) return;
-    const k = 1 - Math.exp(-RESET_RATE * Math.min(delta, 0.1));
-    camera.position.lerp(goal.position, k);
-    controls.target.lerp(goal.target, k);
-    if (camera.position.distanceToSquared(goal.position) + controls.target.distanceToSquared(goal.target) < 0.01) {
-      camera.position.copy(goal.position);
-      controls.target.copy(goal.target);
-      gliding.current = false;
+    const g = glide.current;
+    if (g.rate === 0 || !controls) return;
+    const k = 1 - Math.exp(-g.rate * Math.min(delta, 0.1));
+    camera.position.lerp(g.position, k);
+    controls.target.lerp(g.target, k);
+    if (camera.position.distanceToSquared(g.position) + controls.target.distanceToSquared(g.target) < 0.01) {
+      camera.position.copy(g.position);
+      controls.target.copy(g.target);
+      g.rate = 0;
     }
     controls.update();
     invalidate(); // keep going until it lands (controls.update also asks for a frame via onChange; this covers the last one)
+  }, -1); // with the controls' own update: the camera has moved before the anchors are read (priority 0)
+  return null;
+}
+
+/** Reused every frame: the projected point, and the anchor handed to the store (which copies it). */
+const projected = new THREE.Vector3();
+const scratch: Anchor = { x: 0, y: 0, onScreen: false, behind: false };
+
+interface TrackerProps {
+  places: readonly Place[];
+  motions: SpotMotions;
+  pins: MarkerPins;
+  anchors: AnchorStore;
+  /** The building whose popup is open. */
+  openId: string | null;
+}
+
+/**
+ * The one per-frame pass over the study buildings, after the camera and the floor stacks have moved: projects each
+ * building's anchor (its top-centre) onto the stage, records it in the anchor store, keeps the building's pill on it,
+ * then flushes the store so the popup (and edge pointers) follow. Allocates nothing once every pill has been seen.
+ * The open building's anchor is the top of its opened stack, where its floors are heading: its popup waits there for
+ * them instead of chasing them up (and flipping sides on the way). Its pill, hidden meanwhile, is left where it was
+ * when the popup opened (no writes), so a pointer resting on it keeps hovering the building: R3F only hit-tests again
+ * when the pointer moves, so a pill that slid out from under a still pointer would end the hover, and the preview with it.
+ */
+function AnchorTracker({ places, motions, pins, anchors, openId }: TrackerProps) {
+  const written = useRef(new Map<string, PillWrite>());
+  useFrame(({ camera, size }) => {
+    camera.updateMatrixWorld(); // the controls moved it this frame; its matrices otherwise update only at render
+    for (let i = 0; i < places.length; i++) {
+      const p = places[i];
+      const explode = p.id === openId ? 1 : (motions.current.get(p.id)?.explode ?? 0);
+      projected.set(p.x, anchorHeight(p.height, p.floors, explode), p.z).applyMatrix4(camera.matrixWorldInverse);
+      const behind = projected.z >= 0; // the camera looks down its -z axis
+      projected.applyMatrix4(camera.projectionMatrix);
+      anchors.setAnchor(p.id, anchorFromNdc(projected.x, projected.y, behind, size.width, size.height, scratch));
+      const el = pins.current.get(p.id);
+      const anchor = anchors.getAnchor(p.id);
+      if (!el || !anchor || p.id === openId) continue;
+      let last = written.current.get(p.id);
+      if (!last) written.current.set(p.id, (last = unwrittenPill()));
+      placePill(el, anchor, size.width, size.height, last);
+    }
+    anchors.flush();
   });
   return null;
 }
 
 /** The 3D campus: ground, scenery, spot buildings with floor stacks and markers, lights and the map camera. */
-export default function CampusCanvas({ campus, summaries, hoveredId, selectedId, onHover, onSelect, ref }: CampusCanvasProps) {
+export default function CampusCanvas({ campus, summaries, anchors, hoveredId, selectedId, onHover, onSelect, onGoTo, ref }: CampusCanvasProps) {
   const start = useMemo(() => cameraStart(campus.bounds), [campus.bounds]);
   const camera = useMemo(() => ({ position: start.position, fov: 40, near: 3, far: 9000 }), [start]);
   const spots = useMemo(
@@ -314,7 +408,19 @@ export default function CampusCanvas({ campus, summaries, hoveredId, selectedId,
       .map(({ id, building }) => ({ key: building.osmId, id, label: markerLabel(id, summaries.get(id)), seats: seats(summaries.get(id)) }))
       .sort((a, b) => a.seats - b.seats);
   }, [spots, summaries]);
+  const labels = useMemo(() => new Map(markers.map(m => [m.id, m.label])), [markers]);
+  const places = useMemo(
+    () =>
+      spots.map(({ id, building }): Place => {
+        const [x, z] = centroid(building.ring);
+        const summary = summaries.get(id);
+        return { id, x, z, height: building.height, floors: summary?.multiFloor ? summary.floors.length : 1 };
+      }),
+    [spots, summaries],
+  );
+  const placeById = useMemo(() => new Map(places.map(p => [p.id, p])), [places]);
   const pins = useRef(new Map<string, HTMLElement>());
+  const motions = useRef(new Map<string, SpotMotion>());
   const router = useRouter(onHover, onSelect);
   const coarse = useCoarsePointer();
   const stage = useRef<HTMLDivElement>(null);
@@ -340,7 +446,7 @@ export default function CampusCanvas({ campus, summaries, hoveredId, selectedId,
         <hemisphereLight args={[SKY, BOUNCE, SKY_INTENSITY]} />
         <Sun />
         <FogFollowsCamera />
-        <CameraRig handle={ref} start={start} />
+        <CameraRig handle={ref} start={start} bounds={campus.bounds} places={placeById} />
         <CameraControls target={start.target} bounds={campus.bounds} coarse={coarse} onStart={router.dragStart} onEnd={router.dragEnd} />
         <Ground campus={campus} onClick={router.groundClick} />
         <SceneryBuildings buildings={campus.buildings} />
@@ -353,9 +459,10 @@ export default function CampusCanvas({ campus, summaries, hoveredId, selectedId,
             hovered={hoveredId === id}
             selected={selectedId === id}
             handlers={router.handlers}
-            pins={pins}
+            motions={motions}
           />
         ))}
+        <AnchorTracker places={places} motions={motions} pins={pins} anchors={anchors} openId={selectedId} />
       </Canvas>
       {/* Above the canvas. Pills take pointer events but let gestures through (see useTap). */}
       <div className="spot-markers">
@@ -365,11 +472,14 @@ export default function CampusCanvas({ campus, summaries, hoveredId, selectedId,
             id={id}
             label={label}
             active={hoveredId === id || selectedId === id}
+            covered={selectedId === id}
             handlers={router.handlers}
             pins={pins}
           />
         ))}
       </div>
+      {/* Chips pointing to study buildings that are out of view; also part of the gesture surface. */}
+      <EdgePointers anchors={anchors} labels={labels} onGo={onGoTo} onOver={router.chipOver} />
     </div>
   );
 }

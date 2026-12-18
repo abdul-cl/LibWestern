@@ -3,10 +3,10 @@ import { statusColor } from '@/lib/map/theme';
 import Section from './Section';
 
 /** One row per floor, top floor first, with a bar in the floor's seat-chance colour. */
-export default function FloorsSection({ summary }: { summary: BuildingSummary }) {
+export default function FloorsSection({ summary, defaultOpen = false }: { summary: BuildingSummary; defaultOpen?: boolean }) {
   const floors = [...summary.floors].reverse();
   return (
-    <Section title="Floors" hint={`${floors.length} floors`} defaultOpen>
+    <Section title="Floors" hint={`${floors.length} floors`} defaultOpen={defaultOpen}>
       {() => (
         <ul className="floors">
           {floors.map(f => (

@@ -4,20 +4,6 @@ import type { SpotView } from '@/lib/service';
 import { addDaysISO, torontoParts } from '@/lib/time';
 import type { Estimate } from '@/lib/types';
 
-export type PanelEvent = { type: 'hover' | 'select' | 'close' | 'empty'; id?: string | null };
-
-/** Which building's panel is open. Hover is sticky: leaving a building (hover null) keeps the panel open. */
-export function panelOpenState(prev: string | null, event: PanelEvent): string | null {
-  switch (event.type) {
-    case 'hover':
-      return event.id ? event.id : prev;
-    case 'select':
-      return event.id ?? null;
-    default:
-      return null;
-  }
-}
-
 /** The spot that stands for a building: its first library floor on the lowest level, else its first view. */
 export function mainSpot(summary: BuildingSummary): SpotView {
   const libs = summary.views.filter(v => v.spot.kind === 'library-floor');

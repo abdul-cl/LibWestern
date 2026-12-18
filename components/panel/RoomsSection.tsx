@@ -86,7 +86,7 @@ function RoomList({ res, at, statusKnown }: { res: Lazy<RoomsBody>; at: Date; st
 export default function RoomsSection({ summary, at }: { summary: BuildingSummary; at: string | null }) {
   const rooms = summary.rooms;
   const lid = summary.views.find(v => v.spot.kind === 'bookable-room' && v.spot.libcal)?.spot.libcal?.lid;
-  // The section starts open, so the list is requested as soon as the panel shows; the hint then counts from that list.
+  // The list is requested as soon as the popup shows, even with the section closed, so the hint counts from that list.
   const res = useLazy(rooms && lid !== undefined ? `/api/rooms?lid=${lid}&date=${roomsDate(at)}` : null, parseRooms);
   if (!rooms || lid === undefined) return null;
   const now = new Date();
@@ -100,7 +100,7 @@ export default function RoomsSection({ summary, at }: { summary: BuildingSummary
         ? `${rooms.free} of ${rooms.total} free`
         : `${rooms.total} rooms`;
   return (
-    <Section title="Study rooms" hint={hint} defaultOpen>
+    <Section title="Study rooms" hint={hint}>
       {open => (open ? <RoomList res={res} at={when} statusKnown={statusKnown} /> : null)}
     </Section>
   );
