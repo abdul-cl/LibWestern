@@ -2,23 +2,29 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
+import { atBounds } from '@/lib/map/time';
 
 interface Props {
   at: string | null;
   onAt: (at: string | null) => void;
-  /** True while the last refresh failed (data may be stale). */
-  stale?: boolean;
+  /** Why live data is missing or out of date, shown next to the controls. */
+  error?: string | null;
 }
 
-export default function TopBar({ at, onAt, stale }: Props) {
+export default function TopBar({ at, onAt, error }: Props) {
   const [draft, setDraft] = useState(at ?? '');
+  const bounds = atBounds(new Date());
   return (
     <header className="topbar">
       <Link href="/" className="brand">
         Lib<span>Western</span>
       </Link>
       <div className="topbar-right">
-        {stale && <span className="stale">Live data unavailable</span>}
+        {error ? (
+          <span className="stale" role="status">
+            {error}
+          </span>
+        ) : null}
         <button
           type="button"
           className={`btn${at === null ? ' active' : ''}`}
@@ -34,13 +40,18 @@ export default function TopBar({ at, onAt, stale }: Props) {
           aria-label="Show a time (Toronto)"
           className="time-input"
           value={draft}
+          min={bounds.min}
+          max={bounds.max}
           onChange={e => {
             setDraft(e.target.value);
             onAt(e.target.value || null);
           }}
         />
         <Link href="/check" className="link">
-          Data table
+          <span className="link__long">Data table</span>
+          <span className="link__short" aria-hidden="true">
+            Data
+          </span>
         </Link>
       </div>
     </header>

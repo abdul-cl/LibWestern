@@ -3,8 +3,9 @@
 import { type PointerEvent, useRef, useState } from 'react';
 import { BUILDINGS } from '@/data/buildings';
 import type { BuildingSummary } from '@/lib/map/buildings';
-import { hoursLine, mainSpot } from '@/lib/map/panel';
+import { hoursLine, liveDataNote, mainSpot } from '@/lib/map/panel';
 import { statusColor } from '@/lib/map/theme';
+import { viewedAt } from '@/lib/map/time';
 import BestTimeSection from './BestTimeSection';
 import FloorsSection from './FloorsSection';
 import RoomsSection from './RoomsSection';
@@ -16,6 +17,10 @@ interface Props {
   buildingId: string;
   summary: BuildingSummary | undefined;
   at: string | null;
+  /** /api/spots is still answering the first time for this `at`. */
+  loading: boolean;
+  /** Why /api/spots has no data, if it failed. */
+  error: string | null;
   onClose(): void;
 }
 
@@ -48,7 +53,7 @@ function useDragClose(onClose: () => void) {
   };
 }
 
-export default function BuildingPanel({ buildingId, summary, at, onClose }: Props) {
+export default function BuildingPanel({ buildingId, summary, at, loading, error, onClose }: Props) {
   const drag = useDragClose(onClose);
   const fallback = BUILDINGS.find(b => b.id === buildingId)?.name ?? buildingId;
   const best = summary?.best;
@@ -69,7 +74,7 @@ export default function BuildingPanel({ buildingId, summary, at, onClose }: Prop
         </div>
         {summary && best && main ? (
           <>
-            <p className="panel__hours">{hoursLine(main.estimate)}</p>
+            <p className="panel__hours">{hoursLine(main.estimate, viewedAt(at, new Date()))}</p>
             <div className="panel__status">
               <span className="badge" style={{ color: statusColor(best.label), borderColor: statusColor(best.label) }}>
                 <span className="badge__dot" style={{ background: statusColor(best.label) }} />
@@ -79,9 +84,7 @@ export default function BuildingPanel({ buildingId, summary, at, onClose }: Prop
               <span className="panel__conf">Estimate · confidence {best.confidence}</span>
             </div>
           </>
-        ) : (
-          <p className="panel__hours">Live data unavailable</p>
-        )}
+        ) : null}
       </header>
       {summary ? (
         <div className="panel__body">
@@ -94,7 +97,9 @@ export default function BuildingPanel({ buildingId, summary, at, onClose }: Prop
         </div>
       ) : (
         <div className="panel__body">
-          <p className="pnote panel__pad">We couldn&apos;t reach the live seat data. The map will update when it&apos;s back.</p>
+          <p className={`pnote panel__pad${error ? ' pnote--error' : ''}`} role="status">
+            {liveDataNote(loading, error)}
+          </p>
         </div>
       )}
     </aside>

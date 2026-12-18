@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useReducer } from 'react';
 import { groupByBuilding, type BuildingSummary } from '@/lib/map/buildings';
+import { GENERIC_ERROR, httpErrorMessage, initialSpotsState, presentSpots, spotsReducer } from '@/lib/map/spotsState';
 import { parseSpotsBody } from '@/lib/map/validate';
 import type { SpotView } from '@/lib/service';
 
@@ -20,13 +21,12 @@ export interface UseSpots {
   error: string | null;
 }
 
-/** Polls /api/spots. Keeps the last good data when a refresh fails. */
+/** Polls /api/spots. Keeps the last good data when a refresh of the same time fails; never shows another time's data. */
 export function useSpots(at: string | null): UseSpots {
-  const [views, setViews] = useState<SpotView[]>([]);
-  const [settled, setSettled] = useState<{ at: string | null } | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [state, dispatch] = useReducer(spotsReducer, initialSpotsState);
 
   useEffect(() => {
+    dispatch({ type: 'request', at });
     let current: { ctrl: AbortController; cancelled: boolean } | null = null;
     const load = async () => {
       if (current) {
@@ -42,18 +42,20 @@ export function useSpots(at: string | null): UseSpots {
       }, REQUEST_TIMEOUT_MS);
       try {
         const res = await fetch(spotsUrl(at), { signal: req.ctrl.signal, cache: 'no-store' });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const spots = parseSpotsBody(await res.json());
+        if (!res.ok) {
+          const body: unknown = await res.json().catch(() => null);
+          throw new Error(httpErrorMessage(res.status, body));
+        }
+        const views = parseSpotsBody(await res.json());
         if (req.cancelled || timedOut) throw new Error('aborted');
-        if (!spots) throw new Error('Unexpected response');
-        setViews(spots);
-        setError(null);
+        if (!views) throw new Error(GENERIC_ERROR);
+        dispatch({ type: 'success', at, views });
       } catch (e) {
         if (req.cancelled) return;
-        setError(timedOut ? 'Live data timed out' : e instanceof Error ? e.message : 'Request failed');
+        const message = timedOut ? 'Live data timed out' : e instanceof Error && e.message !== '' && !(e instanceof TypeError) ? e.message : GENERIC_ERROR;
+        dispatch({ type: 'failure', at, message });
       } finally {
         clearTimeout(timer);
-        if (!req.cancelled) setSettled({ at });
       }
     };
     void load();
@@ -67,7 +69,7 @@ export function useSpots(at: string | null): UseSpots {
     };
   }, [at]);
 
+  const { views, loading, error } = presentSpots(state, at);
   const summaries = useMemo(() => groupByBuilding(views), [views]);
-  const loading = settled === null || settled.at !== at;
   return { views, summaries, at, loading, error };
 }
