@@ -2,7 +2,7 @@
 
 import { type RefObject, useCallback, useEffect, useRef } from 'react';
 import type { Anchor, AnchorStore } from '@/lib/map/anchors';
-import { type EdgeInput, chipName, edgePointers } from '@/lib/map/edges';
+import { COMPACT_WIDTH, type EdgeInput, type EdgeOptions, chipName, createEdgeScratch, edgePointersInto, isAnchorSeen, maxEdgeChips } from '@/lib/map/edges';
 import type { MarkerLabel } from '@/lib/map/markers';
 import { useTap } from './useTap';
 
@@ -20,12 +20,7 @@ interface Box {
   stageHeight: number;
 }
 
-/**
- * A building whose anchor is on the stage, or within this far (px) of it, shows its pill (at least partly), so it needs
- * no pointer. This includes ones in the bottom strip, which the pointers' view leaves out for the key and reset button.
- */
-const SEEN_SLACK_X = 60;
-const SEEN_SLACK_Y = 24;
+
 
 /** What was last written to a chip (Infinity/null: nothing yet). */
 interface ChipWrite {
@@ -45,6 +40,8 @@ interface ChipEls {
   button: HTMLElement;
 }
 
+const EMPTY: never[] = [];
+
 const unwritten = (): ChipWrite => ({ shown: false, x: Infinity, y: Infinity, angle: Infinity, count: 0, label: null });
 
 /** The label a chip speaks: the building, its seat chance, that it is off screen, and how many more it stands for. */
@@ -57,12 +54,14 @@ interface Props {
   anchors: AnchorStore;
   /** Every study building's pill label (name, percent, status colour). */
   labels: ReadonlyMap<string, MarkerLabel>;
+  /** The mouse is over a chip (true) or left it: the building behind a chip must not be hovered meanwhile. */
+  onOver(over: boolean): void;
   /** A chip was tapped or clicked (`touch`: by a finger or keyboard-less tap): glide to the building and open it. */
   onGo(id: string, touch: boolean): void;
 }
 
 /** Edge pointers: one chip per study building, shown only when it leads a pointer (see lib/map/edges). */
-export default function EdgePointers({ anchors, labels, onGo }: Props) {
+export default function EdgePointers({ anchors, labels, onGo, onOver }: Props) {
   const view = useRef<HTMLDivElement>(null);
   const chips = useRef(new Map<string, ChipEls>());
   const written = useRef(new Map<string, ChipWrite>());
@@ -91,10 +90,12 @@ export default function EdgePointers({ anchors, labels, onGo }: Props) {
     const pool = new Map<string, EdgeInput>();
     const led = new Set<string>();
     const rect = { top: 0, right: 0, bottom: 0, left: 0 };
+    const scratch = createEdgeScratch();
+    const opts: EdgeOptions = {};
+    let compact = false;
 
     const collect = (id: string, a: Readonly<Anchor>) => {
-      const seen = !a.behind && a.x >= -SEEN_SLACK_X && a.x <= box.stageWidth + SEEN_SLACK_X && a.y >= -SEEN_SLACK_Y && a.y <= box.stageHeight + SEEN_SLACK_Y;
-      if (seen) return;
+      if (isAnchorSeen(a.x, a.y, a.behind, box.stageWidth, box.stageHeight)) return;
       let input = pool.get(id);
       if (!input) pool.set(id, (input = { id, x: 0, y: 0, behind: false }));
       input.x = a.x - box.left;
@@ -110,14 +111,25 @@ export default function EdgePointers({ anchors, labels, onGo }: Props) {
       w.shown = false;
     };
 
+    const hideIfNotLed = (w: ChipWrite, id: string) => {
+      if (!led.has(id)) hide(id, w);
+    };
+
     const update = () => {
       inputs.length = 0;
       anchors.forEach(collect);
       rect.right = box.width;
       rect.bottom = box.height;
-      const pointers = box.width > 0 && box.height > 0 ? edgePointers(inputs, rect) : [];
+      opts.maxChips = maxEdgeChips(box.stageWidth);
+      const pointers = box.width > 0 && box.height > 0 ? edgePointersInto(inputs, rect, opts, scratch) : EMPTY;
+      const small = box.stageWidth < COMPACT_WIDTH;
+      if (small !== compact) {
+        compact = small;
+        el.classList.toggle('is-compact', small);
+      }
       led.clear();
-      for (const p of pointers) {
+      for (let i = 0; i < pointers.length; i++) {
+        const p = pointers[i];
         const id = p.ids[0];
         const c = chips.current.get(id);
         const label = latestLabels.current.get(id);
@@ -141,6 +153,7 @@ export default function EdgePointers({ anchors, labels, onGo }: Props) {
         if (label !== w.label || count !== w.count) {
           c.dot.style.background = label.color;
           c.text.textContent = count > 1 ? `+${count}` : chipName(label.name);
+          c.text.dataset.single = count > 1 ? '' : '1'; // a compact chip leaves a single building's name out (CSS)
           c.button.setAttribute('aria-label', chipAria(label, count));
           c.button.title = count > 1 ? p.ids.map(i => latestLabels.current.get(i)?.name ?? i).join(', ') : label.name;
           w.label = label;
@@ -151,9 +164,7 @@ export default function EdgePointers({ anchors, labels, onGo }: Props) {
           w.shown = true;
         }
       }
-      written.current.forEach((w, id) => {
-        if (!led.has(id)) hide(id, w);
-      });
+      written.current.forEach(hideIfNotLed);
     };
 
     refresh.current = () => {
@@ -175,7 +186,7 @@ export default function EdgePointers({ anchors, labels, onGo }: Props) {
   return (
     <div ref={view} className="edge-pointers">
       {Array.from(labels.keys(), id => (
-        <EdgeChip key={id} id={id} chips={chips} onGo={onGo} />
+        <EdgeChip key={id} id={id} chips={chips} onGo={onGo} onOver={onOver} />
       ))}
     </div>
   );
@@ -185,9 +196,10 @@ interface ChipProps {
   id: string;
   chips: RefObject<Map<string, ChipEls>>;
   onGo(id: string, touch: boolean): void;
+  onOver(over: boolean): void;
 }
 
-function EdgeChip({ id, chips, onGo }: ChipProps) {
+function EdgeChip({ id, chips, onGo, onOver }: ChipProps) {
   const register = useCallback(
     (pin: HTMLDivElement | null) => {
       if (!pin) return;
@@ -212,6 +224,12 @@ function EdgeChip({ id, chips, onGo }: ChipProps) {
       <button
         type="button"
         className="edge-chip"
+        onPointerEnter={e => {
+          if (e.pointerType !== 'touch') onOver(true);
+        }}
+        onPointerLeave={e => {
+          if (e.pointerType !== 'touch') onOver(false);
+        }}
         onPointerDown={onPointerDown}
         onClick={e => {
           e.stopPropagation();

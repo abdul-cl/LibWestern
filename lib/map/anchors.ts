@@ -43,6 +43,9 @@ export function createAnchorStore(): AnchorStore {
   // Replaced, never mutated, so a flush can run the list it started with while a subscriber unsubscribes.
   let listeners: ReadonlyArray<() => void> = [];
   let dirty = false;
+  // forEach hands Map.forEach one shared function (no closure per call).
+  let visitor: (id: string, a: Readonly<Anchor>) => void = () => {};
+  const visit = (a: Anchor, id: string) => visitor(id, a);
   return {
     setAnchor(id, a) {
       const cur = anchors.get(id);
@@ -61,7 +64,8 @@ export function createAnchorStore(): AnchorStore {
     },
     getAnchor: id => anchors.get(id),
     forEach(fn) {
-      anchors.forEach((a, id) => fn(id, a));
+      visitor = fn;
+      anchors.forEach(visit);
     },
     subscribe(fn) {
       listeners = [...listeners, fn];

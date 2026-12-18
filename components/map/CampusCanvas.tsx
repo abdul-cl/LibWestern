@@ -126,6 +126,8 @@ interface Router {
   /** A click on the background, past the ground. */
   missed(): void;
   groundClick(e: ThreeEvent<MouseEvent>): void;
+  /** The mouse is over an edge pointer (it sits above the scene): no building is hovered while it is. */
+  chipOver(over: boolean): void;
 }
 
 /**
@@ -138,12 +140,12 @@ function useRouter(onHover: (id: string | null) => void, onSelect: (id: string |
   useLayoutEffect(() => {
     latest.current = { onHover, onSelect };
   });
-  const pointer = useRef({ scene: null as string | null, marker: null as string | null, dragging: false, reported: null as string | null, });
+  const pointer = useRef({ scene: null as string | null, marker: null as string | null, chip: false, dragging: false, reported: null as string | null, });
 
   return useMemo(() => {
     const report = () => {
       const p = pointer.current;
-      const id = p.marker ?? p.scene;
+      const id = p.chip ? null : (p.marker ?? p.scene);
       if (p.dragging || id === p.reported) return;
       p.reported = id;
       latest.current.onHover(id);
@@ -177,6 +179,10 @@ function useRouter(onHover: (id: string | null) => void, onSelect: (id: string |
       },
       dragEnd: () => {
         pointer.current.dragging = false;
+        report();
+      },
+      chipOver: over => {
+        pointer.current.chip = over;
         report();
       },
       missed: () => select(null, ''),
@@ -473,7 +479,7 @@ export default function CampusCanvas({ campus, summaries, anchors, hoveredId, se
         ))}
       </div>
       {/* Chips pointing to study buildings that are out of view; also part of the gesture surface. */}
-      <EdgePointers anchors={anchors} labels={labels} onGo={onGoTo} />
+      <EdgePointers anchors={anchors} labels={labels} onGo={onGoTo} onOver={router.chipOver} />
     </div>
   );
 }

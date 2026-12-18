@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { type EdgeInput, chipName, edgePointers } from '@/lib/map/edges';
+import { type EdgeInput, chipName, createEdgeScratch, edgePointers, edgePointersInto, isAnchorSeen, maxEdgeChips } from '@/lib/map/edges';
 
 const view = { top: 0, right: 800, bottom: 600, left: 0 };
 const at = (id: string, x: number, y: number, behind = false): EdgeInput => ({ id, x, y, behind });
@@ -59,14 +59,63 @@ describe('edgePointers', () => {
     expect(Math.abs(out[0].angle)).toBeLessThan(0.05);
   });
 
-  test('pointers further apart than mergePx stay separate; mergePx is adjustable', () => {
+  test('pointers further apart than a chip stay separate; mergeX and mergeY are adjustable', () => {
     const inputs = [at('a', 5000, -4000), at('b', 5000, 4600)];
     expect(edgePointers(inputs, view)).toHaveLength(2);
-    expect(edgePointers(inputs, view, { mergePx: 1000 })).toHaveLength(1);
+    expect(edgePointers(inputs, view, { mergeX: 1000, mergeY: 1000 })).toHaveLength(1);
+  });
+
+  test('merging is by chip size: wide apart along a rim edge, tight across it', () => {
+    // Top edge: pointers 100 px apart merge (< mergeX 110), 150 px apart do not.
+    const top = (dx: number) => at(`t${dx}`, 400 + dx, -9000);
+    expect(edgePointers([top(-1672), top(1672)], view)).toHaveLength(1);
+    expect(edgePointers([top(-2500), top(2500)], view)).toHaveLength(2);
+    // Right edge: pointers 25 px apart merge (< mergeY 30), 40 px apart do not.
+    const right = (y: number) => at(`r${y}`, 900, y);
+    expect(edgePointers([right(200), right(233.1)], view)).toHaveLength(1);
+    expect(edgePointers([right(200), right(253)], view)).toHaveLength(2);
+  });
+
+  test('merging is greedy against the first of a group: a chain does not run on', () => {
+    // On the right edge at y ~224, ~249, ~274: neighbours 25 px apart, the ends 50 px.
+    const out = edgePointers([at('a', 900, 200), at('b', 900, 233), at('c', 900, 266)], view);
+    expect(out.map(p => p.ids)).toEqual([['a', 'b'], ['c']].map(ids => expect.arrayContaining(ids)));
+    expect(out).toHaveLength(2);
+  });
+
+  test('maxChips: the closest neighbours merge until the limit holds', () => {
+    const tiny = { mergeX: 1, mergeY: 1 }; // no merging by chip size
+    const inputs = [at('top', 400, -9000), at('right', 900, 100), at('rightB', 900, 160), at('bottom', 400, 9000), at('left', -9000, 300)];
+    expect(edgePointers(inputs, view, tiny)).toHaveLength(5);
+    expect(edgePointers(inputs, view, { ...tiny, maxChips: 4 }).map(p => p.ids.length).sort()).toEqual([1, 1, 1, 2]);
+    const three = edgePointers(inputs, view, { ...tiny, maxChips: 3 });
+    expect(three).toHaveLength(3);
+    expect(three.flatMap(p => p.ids).sort()).toEqual(['bottom', 'left', 'right', 'rightB', 'top']);
+    const one = edgePointers(inputs, view, { ...tiny, maxChips: 1 });
+    expect(one).toHaveLength(1);
+    expect(one[0].ids).toHaveLength(5);
+    // The merged pair is the closest one.
+    expect(edgePointers(inputs, view, { ...tiny, maxChips: 4 }).find(p => p.ids.length === 2)?.ids.sort()).toEqual(['right', 'rightB']);
+  });
+
+  test('maxChips can merge the last pointer into the first, across the top-left corner', () => {
+    const tiny = { mergeX: 1, mergeY: 1 };
+    const inputs = [at('top', -100, -100), at('left', -200, -100), at('bottom', 400, 9000)];
+    const out = edgePointers(inputs, view, { ...tiny, maxChips: 2 });
+    expect(out).toHaveLength(2);
+    expect(out.find(p => p.ids.length === 2)?.ids.sort()).toEqual(['left', 'top']);
+  });
+
+  test('the circular mean of angles either side of pi is pi, not 0', () => {
+    // Left of the centre, a little above and below: angles about +3.11 and -3.11.
+    const out = edgePointers([at('a', -600, 300 + 30), at('b', -600, 300 - 30)], view);
+    expect(out).toHaveLength(1);
+    expect(Math.abs(out[0].angle)).toBeGreaterThan(3.1);
   });
 
   test('merging works across the top-left corner, where the perimeter order wraps', () => {
-    const out = edgePointers([at('up', -3000, -2900), at('left', -2900, -3000)], view);
+    // One pointer on the top edge just right of the corner, one on the left edge just below it: the first and last in rim order.
+    const out = edgePointers([at('up', -100, -100), at('left', -200, -100)], view);
     expect(out).toHaveLength(1);
     expect(out[0].ids.sort()).toEqual(['left', 'up']);
   });
@@ -76,6 +125,21 @@ describe('edgePointers', () => {
     const ids = (xs: EdgeInput[]) => edgePointers(xs, view).map(p => p.ids[0]);
     expect(ids(inputs)).toEqual(['top', 'right', 'bottom', 'left']);
     expect(ids([...inputs].reverse())).toEqual(['top', 'right', 'bottom', 'left']);
+  });
+
+  test('non-finite inputs are skipped; a zero-size view stays finite', () => {
+    expect(edgePointers([at('a', NaN, 5), at('b', 5, Infinity)], view)).toEqual([]);
+    const [q] = edgePointers([at('a', 50, 50)], { top: 0, right: 0, bottom: 0, left: 0 });
+    expect(Number.isFinite(q.x) && Number.isFinite(q.y) && Number.isFinite(q.angle)).toBe(true);
+  });
+
+  test('a scratch can be reused between calls with the same results', () => {
+    const scratch = createEdgeScratch();
+    const inputs = [at('a', 5000, 300), at('b', -5000, 300), at('c', 400, 300)];
+    const first = JSON.parse(JSON.stringify(edgePointersInto(inputs, view, {}, scratch)));
+    edgePointersInto([at('z', 400, -9000)], view, {}, scratch);
+    expect(edgePointersInto(inputs, view, {}, scratch)).toEqual(first);
+    expect(first).toHaveLength(2);
   });
 
   test('a degenerate view or a point exactly at the centre (behind) stays finite', () => {
@@ -92,5 +156,27 @@ describe('chipName', () => {
     expect(chipName('Taylor Lib')).toBe('Taylor Lib');
     expect(chipName('D.B. Weldon Library')).toBe('D.B. Weld…');
     expect(Array.from(chipName('D.B. Weldon Library')).length).toBeLessThanOrEqual(10);
+  });
+});
+
+describe('maxEdgeChips', () => {
+  test('4 below 480 px, 6 below 800 px, otherwise 10', () => {
+    expect([320, 479, 480, 799, 800, 1400].map(maxEdgeChips)).toEqual([4, 4, 6, 6, 10, 10]);
+  });
+});
+
+describe('isAnchorSeen', () => {
+  test('a pill is on the stage when its anchor is (the pill rides 9-31 px above it, 60+ px wide)', () => {
+    expect(isAnchorSeen(400, 300, false, 800, 600)).toBe(true);
+    expect(isAnchorSeen(-30, 300, false, 800, 600)).toBe(true);
+    expect(isAnchorSeen(-31, 300, false, 800, 600)).toBe(false);
+    expect(isAnchorSeen(830, 300, false, 800, 600)).toBe(true);
+    expect(isAnchorSeen(831, 300, false, 800, 600)).toBe(false);
+    // Above the top, the pill is gone once the anchor is within 9 px of it; below the bottom it shows up to 31 px.
+    expect(isAnchorSeen(400, 8, false, 800, 600)).toBe(false);
+    expect(isAnchorSeen(400, 10, false, 800, 600)).toBe(true);
+    expect(isAnchorSeen(400, 630, false, 800, 600)).toBe(true);
+    expect(isAnchorSeen(400, 632, false, 800, 600)).toBe(false);
+    expect(isAnchorSeen(400, 300, true, 800, 600)).toBe(false);
   });
 });

@@ -405,6 +405,14 @@ html:has(.app) body {
   outline-offset: 2px;
 }
 
+.edge-pointers.is-compact .edge-chip__name[data-single] {
+  display: none;
+}
+
+.edge-pointers.is-compact .edge-chip {
+  padding-right: 7px;
+}
+
 .edge-chip__arrow {
   flex: none;
   color: var(--accent);
