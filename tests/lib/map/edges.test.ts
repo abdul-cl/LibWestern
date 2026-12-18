@@ -120,6 +120,15 @@ describe('edgePointers', () => {
     expect(out[0].ids.sort()).toEqual(['left', 'up']);
   });
 
+  test('the last pointer in rim order merges into the first across the top-left corner, with another between them', () => {
+    // up: top edge just right of the corner (first in rim order); right: far from both; left: left edge just below the corner (last).
+    const out = edgePointers([at('left', -200, -100), at('right', 9000, 300), at('up', -100, -100)], view);
+    expect(out).toHaveLength(2);
+    expect(out[0].ids).toEqual(['up', 'left']);
+    expect(out[0].angle).toBeCloseTo((Math.atan2(-400, -500) + Math.atan2(-400, -600)) / 2, 2);
+    expect(out[1].ids).toEqual(['right']);
+  });
+
   test('output goes clockwise round the perimeter from the top-left corner, whatever the input order', () => {
     const inputs = [at('left', -5000, 300), at('bottom', 400, 9000), at('top', 400, -9000), at('right', 9000, 300)];
     const ids = (xs: EdgeInput[]) => edgePointers(xs, view).map(p => p.ids[0]);
@@ -166,17 +175,38 @@ describe('maxEdgeChips', () => {
 });
 
 describe('isAnchorSeen', () => {
-  test('a pill is on the stage when its anchor is (the pill rides 9-31 px above it, 60+ px wide)', () => {
+  test('a pill is on the stage when its anchor is (the pill rides 9-31 px above it and is 60+ px wide; a roof on the stage counts even when its pill is clipped)', () => {
     expect(isAnchorSeen(400, 300, false, 800, 600)).toBe(true);
     expect(isAnchorSeen(-30, 300, false, 800, 600)).toBe(true);
     expect(isAnchorSeen(-31, 300, false, 800, 600)).toBe(false);
     expect(isAnchorSeen(830, 300, false, 800, 600)).toBe(true);
     expect(isAnchorSeen(831, 300, false, 800, 600)).toBe(false);
-    // Above the top, the pill is gone once the anchor is within 9 px of it; below the bottom it shows up to 31 px.
-    expect(isAnchorSeen(400, 8, false, 800, 600)).toBe(false);
-    expect(isAnchorSeen(400, 10, false, 800, 600)).toBe(true);
+    // Above the top the building is out of sight; below the bottom its pill shows up to 31 px.
+    expect(isAnchorSeen(400, -1, false, 800, 600)).toBe(false);
+    expect(isAnchorSeen(400, 0, false, 800, 600)).toBe(true); // the roof is on the stage even when the pill is clipped
+    expect(isAnchorSeen(400, 5, false, 800, 600)).toBe(true);
     expect(isAnchorSeen(400, 630, false, 800, 600)).toBe(true);
     expect(isAnchorSeen(400, 632, false, 800, 600)).toBe(false);
     expect(isAnchorSeen(400, 300, true, 800, 600)).toBe(false);
+  });
+});
+
+describe('no building without a pill or a pointer', () => {
+  test.each([
+    [375, 667],
+    [800, 600],
+    [1400, 900],
+  ])('on a %i x %i stage every anchor that is not seen gets exactly one pointer holding its id', (w, h) => {
+    // The view the component uses: the stage minus the strip at the bottom for the key and the reset button.
+    const stageView = { top: 0, right: w, bottom: h - 76, left: 0 };
+    for (let x = -400; x <= w + 400; x += 17) {
+      for (let y = -400; y <= h + 400; y += 13) {
+        for (const behind of [false, true]) {
+          if (isAnchorSeen(x, y, behind, w, h)) continue;
+          const out = edgePointers([at('b', x, y, behind)], stageView);
+          expect(out.filter(p => p.ids.includes('b')), `${x},${y} behind=${behind}`).toHaveLength(1);
+        }
+      }
+    }
   });
 });

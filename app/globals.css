@@ -405,7 +405,7 @@ html:has(.app) body {
   outline-offset: 2px;
 }
 
-.edge-pointers.is-compact .edge-chip__name[data-single] {
+.edge-pointers.is-compact .edge-chip__name[data-single='1'] {
   display: none;
 }
 

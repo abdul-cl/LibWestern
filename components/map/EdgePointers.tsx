@@ -153,7 +153,7 @@ export default function EdgePointers({ anchors, labels, onGo, onOver }: Props) {
         if (label !== w.label || count !== w.count) {
           c.dot.style.background = label.color;
           c.text.textContent = count > 1 ? `+${count}` : chipName(label.name);
-          c.text.dataset.single = count > 1 ? '' : '1'; // a compact chip leaves a single building's name out (CSS)
+          c.text.dataset.single = count > 1 ? '0' : '1'; // a compact chip leaves out a single building's name (data-single="1", CSS), never a merged chip's "+N"
           c.button.setAttribute('aria-label', chipAria(label, count));
           c.button.title = count > 1 ? p.ids.map(i => latestLabels.current.get(i)?.name ?? i).join(', ') : label.name;
           w.label = label;

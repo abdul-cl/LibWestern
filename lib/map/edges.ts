@@ -239,11 +239,11 @@ export function maxEdgeChips(width: number): number {
 export const COMPACT_WIDTH = 480;
 
 /**
- * Whether a building's pill is (at least partly) on a `width` x `height` stage, so it needs no pointer. The pill rides
- * 9-31 px above the anchor and is at least about 60 px wide, centred on it.
+ * Whether a building is on a `width` x `height` stage, so it needs no pointer: its roof (the anchor) is on it, or its
+ * pill is at least partly (the pill rides 9-31 px above the anchor and is at least about 60 px wide, centred on it).
  */
 export function isAnchorSeen(x: number, y: number, behind: boolean, width: number, height: number): boolean {
-  return !behind && x >= -30 && x <= width + 30 && y >= 9 && y <= height + 31;
+  return !behind && x >= -30 && x <= width + 30 && y >= 0 && y <= height + 31;
 }
 
 /** The most characters a pointer shows of a building's name. */
