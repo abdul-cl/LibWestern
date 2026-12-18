@@ -26,6 +26,7 @@ import { markerLabel } from '@/lib/map/markers';
 import { THEME } from '@/lib/map/theme';
 import type { CampusData } from '@/lib/map/types';
 import { useCoarsePointer } from '@/lib/map/useCoarsePointer';
+import EdgePointers from './EdgePointers';
 import Ground from './Ground';
 import SceneryBuildings from './SceneryBuildings';
 import { pointerTypeOf } from './pointerType';
@@ -44,6 +45,8 @@ export interface CampusCanvasProps {
   onHover(id: string | null): void;
   /** A click or tap on a building or its pill (`touch`: by a finger), or on empty map (null). */
   onSelect(id: string | null, touch: boolean): void;
+  /** A pointer at the map's edge was tapped or clicked (`touch`: by a finger): go to that building and open it. */
+  onGoTo(id: string, touch: boolean): void;
   /** Filled with the camera handle once the scene is up. */
   ref?: Ref<CampusHandle>;
 }
@@ -384,7 +387,7 @@ function AnchorTracker({ places, motions, pins, anchors, openId }: TrackerProps)
 }
 
 /** The 3D campus: ground, scenery, spot buildings with floor stacks and markers, lights and the map camera. */
-export default function CampusCanvas({ campus, summaries, anchors, hoveredId, selectedId, onHover, onSelect, ref }: CampusCanvasProps) {
+export default function CampusCanvas({ campus, summaries, anchors, hoveredId, selectedId, onHover, onSelect, onGoTo, ref }: CampusCanvasProps) {
   const start = useMemo(() => cameraStart(campus.bounds), [campus.bounds]);
   const camera = useMemo(() => ({ position: start.position, fov: 40, near: 3, far: 9000 }), [start]);
   const spots = useMemo(
@@ -399,6 +402,7 @@ export default function CampusCanvas({ campus, summaries, anchors, hoveredId, se
       .map(({ id, building }) => ({ key: building.osmId, id, label: markerLabel(id, summaries.get(id)), seats: seats(summaries.get(id)) }))
       .sort((a, b) => a.seats - b.seats);
   }, [spots, summaries]);
+  const labels = useMemo(() => new Map(markers.map(m => [m.id, m.label])), [markers]);
   const places = useMemo(
     () =>
       spots.map(({ id, building }): Place => {
@@ -468,6 +472,8 @@ export default function CampusCanvas({ campus, summaries, anchors, hoveredId, se
           />
         ))}
       </div>
+      {/* Chips pointing to study buildings that are out of view; also part of the gesture surface. */}
+      <EdgePointers anchors={anchors} labels={labels} onGo={onGoTo} />
     </div>
   );
 }

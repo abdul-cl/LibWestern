@@ -26,6 +26,8 @@ export interface AnchorStore {
   setAnchor(id: string, a: Readonly<Anchor>): boolean;
   /** The anchor as last recorded; read-only. */
   getAnchor(id: string): Readonly<Anchor> | undefined;
+  /** Calls `fn` for every recorded anchor, in the order first seen. Allocates nothing; `a` is live and read-only (copy it to keep it). */
+  forEach(fn: (id: string, a: Readonly<Anchor>) => void): void;
   /** Runs `fn` after each frame in which an anchor changed (see flush). Returns the unsubscribe. */
   subscribe(fn: () => void): () => void;
   /** Ends a frame: tells subscribers, once, if any anchor changed since the last flush. */
@@ -58,6 +60,9 @@ export function createAnchorStore(): AnchorStore {
       return true;
     },
     getAnchor: id => anchors.get(id),
+    forEach(fn) {
+      anchors.forEach((a, id) => fn(id, a));
+    },
     subscribe(fn) {
       listeners = [...listeners, fn];
       return () => {

@@ -67,6 +67,15 @@ export default function MapApp() {
     },
     [send],
   );
+  // A pointer at the map's edge: glide to the building (as a tap does on a phone), then open its popup pinned.
+  const onGoTo = useCallback(
+    (id: string, touch: boolean) => {
+      map.current?.focusBuilding(id, touch ? { screenY: TAP_FOCUS_Y } : undefined);
+      setGlide(touch ? { id, screenY: TAP_FOCUS_Y } : null);
+      send({ type: 'pin', id });
+    },
+    [send],
+  );
   const close = useCallback(() => send({ type: 'close' }), [send]);
   const enterPopup = useCallback(() => send({ type: 'enterPopup' }), [send]);
   const leavePopup = useCallback(() => send({ type: 'leavePopup' }), [send]);
@@ -116,6 +125,7 @@ export default function MapApp() {
                 selectedId={openId}
                 onHover={onHover}
                 onSelect={onSelect}
+                onGoTo={onGoTo}
               />
             </ErrorBoundary>
           ) : (

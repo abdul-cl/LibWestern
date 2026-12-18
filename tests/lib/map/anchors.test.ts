@@ -26,6 +26,18 @@ describe('anchor store', () => {
     expect(store.getAnchor('weldon')).toEqual(a(10, 20)); // a wobble below the threshold is not recorded
   });
 
+  test('forEach visits every recorded anchor with its id', () => {
+    const store = createAnchorStore();
+    store.setAnchor('weldon', a(1, 2));
+    store.setAnchor('taylor', a(3, 4, false, true));
+    const seen: Array<[string, Anchor]> = [];
+    store.forEach((id, anchor) => seen.push([id, { ...anchor }]));
+    expect(seen).toEqual([
+      ['weldon', a(1, 2)],
+      ['taylor', a(3, 4, false, true)],
+    ]);
+  });
+
   test('subscribers hear once per flush, and only when something changed since the last one', () => {
     const store = createAnchorStore();
     const fn = vi.fn();
