@@ -5,8 +5,9 @@ import { type RefObject, useCallback, useRef } from 'react';
 import * as THREE from 'three';
 import type { MarkerLabel } from '@/lib/map/markers';
 import type { SpotHandlers, SpotMotion } from './SpotBuilding';
+import { useTap } from './useTap';
 
-// Markers are plain DOM in one overlay above the canvas (not drei <Html>, which makes a React root per marker and
+// Markers are plain DOM in one overlay inside the map stage, above the canvas (not drei <Html>, which makes a React root per marker and
 // unmounts it synchronously inside React's commit: an error per marker under StrictMode). The 3D side positions them.
 
 /** Marker elements by building id, filled in by SpotMarker and read by useMarkerPin. */
@@ -70,6 +71,9 @@ export default function SpotMarker({ id, label, active, handlers, pins }: Props)
     [pins, id],
   );
 
+  // The map controls capture the pointer on the stage, so the pill's own click may never fire: taps are detected here.
+  const onPointerDown = useTap(() => handlers.markerTap(id));
+
   const { name, percent, color } = label;
   return (
     <div ref={register} className={active ? 'spot-pin is-active' : 'spot-pin'}>
@@ -84,7 +88,11 @@ export default function SpotMarker({ id, label, active, handlers, pins }: Props)
         onPointerLeave={e => {
           if (e.pointerType !== 'touch') handlers.markerOut(id);
         }}
-        onClick={() => handlers.select(id)}
+        onPointerDown={onPointerDown}
+        onClick={e => {
+          e.stopPropagation(); // so the stage's click handling does not also pick the building behind the pill
+          if (e.detail === 0) handlers.markerTap(id); // keyboard activation; pointer taps are handled by onPointerDown
+        }}
       >
         <span className="spot-marker__dot" style={{ background: color }} />
         <span className="spot-marker__name">{name}</span>

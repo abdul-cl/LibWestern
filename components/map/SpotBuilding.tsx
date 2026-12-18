@@ -21,6 +21,8 @@ export interface SpotHandlers {
   /** The pointer entered or left the building's marker. */
   markerOver(id: string): void;
   markerOut(id: string): void;
+  /** A tap on the building's marker. */
+  markerTap(id: string): void;
   /** Click or tap. */
   select(id: string | null): void;
 }

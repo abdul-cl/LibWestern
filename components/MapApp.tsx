@@ -1,13 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import BuildingPanel from '@/components/panel/BuildingPanel';
 import Legend from '@/components/Legend';
-import CampusCanvas from '@/components/map/CampusCanvas';
+import CampusCanvas, { type CampusHandle } from '@/components/map/CampusCanvas';
+import ResetViewButton from '@/components/map/ResetViewButton';
 import TopBar from '@/components/TopBar';
 import { type PanelEvent, panelOpenState } from '@/lib/map/panel';
+import { usePreventPageZoom } from '@/lib/map/usePreventPageZoom';
 import { isCampusData } from '@/lib/map/validate';
 import { useSpots } from '@/lib/map/useSpots';
 import type { CampusData } from '@/lib/map/types';
@@ -19,6 +21,8 @@ export default function MapApp() {
   const [campus, setCampus] = useState<CampusData | null>(null);
   const [campusError, setCampusError] = useState<string | null>(null);
   const spots = useSpots(at);
+  const map = useRef<CampusHandle>(null);
+  usePreventPageZoom();
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -82,6 +86,7 @@ export default function MapApp() {
               }
             >
               <CampusCanvas
+                ref={map}
                 campus={campus}
                 summaries={spots.summaries}
                 hoveredId={hoveredId}
@@ -121,6 +126,7 @@ export default function MapApp() {
           ) : null}
         </div>
         <Legend />
+        {campus ? <ResetViewButton onClick={() => map.current?.resetView()} /> : null}
         <p className="attribution">
           <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
             © OpenStreetMap contributors

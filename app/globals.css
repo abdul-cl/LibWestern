@@ -50,9 +50,20 @@ a {
 }
 
 /* Map shell */
+/* The map page is one fixed full-height screen: no page scroll, bounce or pull-to-refresh. (/check has no .app, so it
+   scrolls normally.) */
+html:has(.app),
+html:has(.app) body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
 .app {
+  position: fixed;
+  inset: 0;
   display: flex;
   flex-direction: column;
+  height: 100vh;
   height: 100dvh;
 }
 
@@ -62,7 +73,7 @@ a {
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  padding: 10px 16px;
+  padding: calc(10px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 10px calc(16px + env(safe-area-inset-left));
   background: var(--panel);
   border-bottom: 1px solid var(--border);
 }
@@ -135,6 +146,17 @@ a {
   background: var(--ground);
 }
 
+/* The one gesture surface: the 3D canvas and the marker overlay. The map handles every pan, pinch and wheel itself. */
+.map-stage {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  overscroll-behavior: none;
+}
+
 .placeholder {
   color: var(--muted);
 }
@@ -165,19 +187,26 @@ a {
 
 .legend {
   position: absolute;
-  left: 12px;
-  bottom: 28px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  max-width: calc(100% - 24px);
-  padding: 8px 12px;
-  list-style: none;
+  left: calc(12px + env(safe-area-inset-left));
+  bottom: calc(28px + env(safe-area-inset-bottom));
+  max-width: calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
   font-size: 12px;
   color: var(--muted);
   background: color-mix(in srgb, var(--panel) 90%, transparent);
   border: 1px solid var(--border);
   border-radius: 8px;
+}
+
+.legend__toggle {
+  display: none;
+}
+
+.legend__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding: 8px 12px;
+  list-style: none;
 }
 
 .legend li {
@@ -194,14 +223,39 @@ a {
 
 .attribution {
   position: absolute;
-  left: 12px;
-  bottom: 6px;
+  left: calc(12px + env(safe-area-inset-left));
+  bottom: calc(6px + env(safe-area-inset-bottom));
   font-size: 11px;
   color: var(--muted);
 }
 
 .attribution a:hover {
   color: var(--accent);
+}
+
+.reset-view {
+  position: absolute;
+  right: calc(12px + env(safe-area-inset-right));
+  bottom: calc(28px + env(safe-area-inset-bottom));
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  color: var(--text);
+  cursor: pointer;
+  background: color-mix(in srgb, var(--panel) 90%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.4);
+  transition: color 150ms, border-color 150ms;
+}
+
+.reset-view:hover,
+.reset-view:focus-visible {
+  color: var(--accent);
+  border-color: var(--accent);
+  outline: none;
 }
 
 /* Spot markers: pills over the 3D map, one per spot building, their stem pointing at its roof. The scene moves each
@@ -794,7 +848,7 @@ a {
   /* The panel covers the bottom; keep the attribution visible at the top of the map */
   .attribution {
     left: auto;
-    right: 8px;
+    right: calc(8px + env(safe-area-inset-right));
     bottom: auto;
     top: 6px;
   }
@@ -806,8 +860,46 @@ a {
     position: relative;
     flex-wrap: nowrap;
     gap: 8px;
-    height: 52px;
-    padding: 0 10px;
+    height: calc(52px + env(safe-area-inset-top));
+    padding: env(safe-area-inset-top) calc(10px + env(safe-area-inset-right)) 0 calc(10px + env(safe-area-inset-left));
+  }
+
+  /* The colour key collapses into a small chip; tapping it lists the colours above it. */
+  .legend {
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    background: transparent;
+    border: 0;
+  }
+
+  .legend__toggle {
+    display: block;
+    padding: 5px 12px;
+    font: 600 12px/1 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    color: var(--text);
+    cursor: pointer;
+    background: color-mix(in srgb, var(--panel) 90%, transparent);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+  }
+
+  .legend__toggle[aria-expanded='true'] {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .legend__list {
+    display: none;
+    flex-direction: column;
+    margin-bottom: 6px;
+    background: color-mix(in srgb, var(--panel) 94%, transparent);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+
+  .legend.is-open .legend__list {
+    display: flex;
   }
 
   .brand {
