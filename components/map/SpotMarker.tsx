@@ -1,65 +1,67 @@
 'use client';
 
-import { useFrame } from '@react-three/fiber';
-import { type RefObject, useCallback, useRef } from 'react';
-import * as THREE from 'three';
+import { type RefObject, useCallback } from 'react';
+import type { Anchor } from '@/lib/map/anchors';
 import type { MarkerLabel } from '@/lib/map/markers';
-import type { SpotHandlers, SpotMotion } from './SpotBuilding';
+import type { SpotHandlers } from './SpotBuilding';
 import { useTap } from './useTap';
 
 // Markers are plain DOM in one overlay inside the map stage, above the canvas (not drei <Html>, which makes a React root per marker and
-// unmounts it synchronously inside React's commit: an error per marker under StrictMode). The 3D side positions them.
+// unmounts it synchronously inside React's commit: an error per marker under StrictMode). The scene's anchor loop positions them.
 
-/** Marker elements by building id, filled in by SpotMarker and read by useMarkerPin. */
+/** Marker elements by building id, filled in by SpotMarker and positioned by placePill. */
 export type MarkerPins = RefObject<Map<string, HTMLElement>>;
 
-/** Metres between the top of the building and the tip of the marker's stem. */
-const GAP = 3;
-/** Markers whose tip is further out than this (in normalized screen units, the edges are at 1) are hidden. */
-const OFFSCREEN = 1.3;
-const point = new THREE.Vector3();
+/** What placePill last wrote to a pin (Infinity: nothing yet, so the first frame always writes). */
+export interface PillWrite {
+  el: HTMLElement | null;
+  x: number;
+  y: number;
+  shown: boolean;
+}
+
+export const unwrittenPill = (): PillWrite => ({ el: null, x: Infinity, y: Infinity, shown: false });
+
+/** Pins further than this share of the stage beyond its edges are hidden (they also leave the tab order). */
+const REACH = 0.15;
 
 /**
- * Inside the canvas: keeps building `id`'s marker over its roof (x, z at the given height), riding the floor stack up
- * as it opens. Writes to the DOM only when the marker moves or crosses behind the camera.
+ * Keeps a pin (a zero-size point at the tip of the pill's stem) on its building's anchor. Writes to the DOM only when the
+ * pin moves or is shown or hidden.
  */
-export function useMarkerPin(pins: MarkerPins, id: string, x: number, z: number, base: number, lift: number, motion: RefObject<SpotMotion>) {
-  // Last values written to the element (Infinity: nothing written yet, so the first frame always writes).
-  const last = useRef<{ el: HTMLElement | null; x: number; y: number; shown: boolean }>({ el: null, x: Infinity, y: Infinity, shown: false });
-  useFrame(({ camera, size }) => {
-    const el = pins.current.get(id);
-    if (!el) return;
-    const l = last.current;
-    if (el !== l.el) Object.assign(l, { el, x: Infinity, y: Infinity, shown: false });
-    camera.updateMatrixWorld(); // the controls moved it this frame; its matrices otherwise update only at render
-    point.set(x, base + GAP + lift * motion.current.explode, z).project(camera);
-    // In front of the camera (z <= 1) and on screen, give or take a pill's width; hidden pills also leave the tab order.
-    const shown = point.z <= 1 && Math.abs(point.x) <= OFFSCREEN && Math.abs(point.y) <= OFFSCREEN;
-    if (shown !== l.shown) {
-      el.style.visibility = shown ? 'visible' : 'hidden';
-      l.shown = shown;
-    }
-    const px = ((point.x + 1) / 2) * size.width;
-    const py = ((1 - point.y) / 2) * size.height;
-    if (Math.abs(px - l.x) > 0.1 || Math.abs(py - l.y) > 0.1) {
-      el.style.transform = `translate3d(${px}px, ${py}px, 0)`;
-      l.x = px;
-      l.y = py;
-    }
-  }, -1);
+export function placePill(el: HTMLElement, a: Readonly<Anchor>, width: number, height: number, last: PillWrite): void {
+  if (el !== last.el) {
+    // A new element (remounted pill) starts hidden and unplaced, per the CSS.
+    last.el = el;
+    last.x = Infinity;
+    last.y = Infinity;
+    last.shown = false;
+  }
+  const shown = !a.behind && a.x >= -REACH * width && a.x <= (1 + REACH) * width && a.y >= -REACH * height && a.y <= (1 + REACH) * height;
+  if (shown !== last.shown) {
+    el.style.visibility = shown ? 'visible' : 'hidden';
+    last.shown = shown;
+  }
+  if (Math.abs(a.x - last.x) > 0.1 || Math.abs(a.y - last.y) > 0.1) {
+    el.style.transform = `translate3d(${a.x}px, ${a.y}px, 0)`;
+    last.x = a.x;
+    last.y = a.y;
+  }
 }
 
 interface Props {
   id: string;
   label: MarkerLabel;
-  /** Hovered or selected. */
+  /** Hovered or open. */
   active: boolean;
+  /** Its building's popup is showing (the popup carries the same facts): the pill steps aside, invisible but still taking the pointer. */
+  covered: boolean;
   handlers: SpotHandlers;
   pins: MarkerPins;
 }
 
 /** Always-on pill above a spot building: its name and best seat chance (a dash until live data arrives). Hover or click it like the building itself. */
-export default function SpotMarker({ id, label, active, handlers, pins }: Props) {
+export default function SpotMarker({ id, label, active, covered, handlers, pins }: Props) {
   const register = useCallback(
     (el: HTMLDivElement | null) => {
       if (!el) return;
@@ -72,11 +74,11 @@ export default function SpotMarker({ id, label, active, handlers, pins }: Props)
   );
 
   // The map controls capture the pointer on the stage, so the pill's own click may never fire: taps are detected here.
-  const onPointerDown = useTap(() => handlers.markerTap(id));
+  const onPointerDown = useTap(pointerType => handlers.markerTap(id, pointerType));
 
   const { name, percent, color } = label;
   return (
-    <div ref={register} className={active ? 'spot-pin is-active' : 'spot-pin'}>
+    <div ref={register} className={`spot-pin${active ? ' is-active' : ''}${covered ? ' is-covered' : ''}`}>
       <button
         type="button"
         className="spot-marker"
@@ -91,7 +93,7 @@ export default function SpotMarker({ id, label, active, handlers, pins }: Props)
         onPointerDown={onPointerDown}
         onClick={e => {
           e.stopPropagation(); // so the stage's click handling does not also pick the building behind the pill
-          if (e.detail === 0) handlers.markerTap(id); // keyboard activation; pointer taps are handled by onPointerDown
+          if (e.detail === 0) handlers.markerTap(id, 'keyboard'); // keyboard activation; pointer taps are handled by onPointerDown
         }}
       >
         <span className="spot-marker__dot" style={{ background: color }} />

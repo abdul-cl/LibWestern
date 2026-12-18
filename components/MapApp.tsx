@@ -3,26 +3,36 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import ErrorBoundary from '@/components/ErrorBoundary';
-import BuildingPanel from '@/components/panel/BuildingPanel';
 import Legend from '@/components/Legend';
 import CampusCanvas, { type CampusHandle } from '@/components/map/CampusCanvas';
 import ResetViewButton from '@/components/map/ResetViewButton';
+import BuildingPopup, { PopupFallback } from '@/components/popup/BuildingPopup';
+import { usePopupState } from '@/components/popup/usePopupState';
 import TopBar from '@/components/TopBar';
-import { type PanelEvent, panelOpenState } from '@/lib/map/panel';
+import { createAnchorStore } from '@/lib/map/anchors';
+import { useCoarsePointer } from '@/lib/map/useCoarsePointer';
 import { usePreventPageZoom } from '@/lib/map/usePreventPageZoom';
 import { isCampusData } from '@/lib/map/validate';
 import { useSpots } from '@/lib/map/useSpots';
 import type { CampusData } from '@/lib/map/types';
 
+/** A tapped building glides to this far down the map (a fraction of its height), leaving room for the popup above it. */
+const TAP_FOCUS_Y = 0.68;
+
 export default function MapApp() {
   const [at, setAt] = useState<string | null>(null);
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const [openId, setOpenId] = useState<string | null>(null);
   const [campus, setCampus] = useState<CampusData | null>(null);
   const [campusError, setCampusError] = useState<string | null>(null);
   const spots = useSpots(at);
   const map = useRef<CampusHandle>(null);
+  const [anchors] = useState(createAnchorStore);
+  const [popup, send] = usePopupState();
+  // The building a camera glide is bringing into place, and where to: its popup is sized for that spot and appears as
+  // the glide settles.
+  const [glide, setGlide] = useState<{ id: string; screenY: number } | null>(null);
+  const coarse = useCoarsePointer();
   usePreventPageZoom();
+  const openId = popup.mode === 'closed' ? null : popup.id;
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -42,17 +52,27 @@ export default function MapApp() {
     return () => ctrl.abort();
   }, []);
 
-  // Which building's panel is open (sticky: see panelOpenState). The scene reports pointer events through these.
-  const dispatch = useCallback((event: PanelEvent) => setOpenId(prev => panelOpenState(prev, event)), []);
-  const onHover = useCallback(
-    (id: string | null) => {
-      setHoveredId(id);
-      dispatch({ type: 'hover', id });
+  // The scene reports pointer input here; the popup state machine (lib/map/popup) decides what opens, switches and closes.
+  const onHover = useCallback((id: string | null) => send(id === null ? { type: 'leaveBuilding' } : { type: 'enterBuilding', id }), [send]);
+  const onSelect = useCallback(
+    (id: string | null, touch: boolean) => {
+      if (id === null) {
+        send({ type: 'close' });
+        return;
+      }
+      // A tap brings the building low on the screen first, so its popup has room above it.
+      if (touch) map.current?.focusBuilding(id, { screenY: TAP_FOCUS_Y });
+      setGlide(touch ? { id, screenY: TAP_FOCUS_Y } : null);
+      send({ type: 'pin', id });
     },
-    [dispatch],
+    [send],
   );
-  const onSelect = useCallback((id: string | null) => dispatch({ type: 'select', id }), [dispatch]);
-  const close = useCallback(() => dispatch({ type: 'close' }), [dispatch]);
+  const close = useCallback(() => send({ type: 'close' }), [send]);
+  const enterPopup = useCallback(() => send({ type: 'enterPopup' }), [send]);
+  const leavePopup = useCallback(() => send({ type: 'leavePopup' }), [send]);
+  const pressPopup = useCallback(() => {
+    if (openId) send({ type: 'pin', id: openId });
+  }, [send, openId]);
 
   useEffect(() => {
     if (openId === null) return;
@@ -70,7 +90,9 @@ export default function MapApp() {
         <div
           data-testid="map-area"
           className="map-area"
-          data-hovered={hoveredId ?? ''}
+          data-hovered={popup.hoverId ?? ''}
+          data-popup={popup.mode}
+          data-open={openId ?? ''}
           data-buildings={spots.summaries.size}
           data-campus={campus ? 'ready' : campusError ? 'error' : 'loading'}
         >
@@ -89,7 +111,8 @@ export default function MapApp() {
                 ref={map}
                 campus={campus}
                 summaries={spots.summaries}
-                hoveredId={hoveredId}
+                anchors={anchors}
+                hoveredId={popup.hoverId}
                 selectedId={openId}
                 onHover={onHover}
                 onSelect={onSelect}
@@ -99,32 +122,26 @@ export default function MapApp() {
             <p className="placeholder">{campusError ? 'Campus map unavailable' : 'Loading campus map…'}</p>
           )}
         </div>
-        <div data-testid="panel-slot" className="panel-slot" data-selected={openId ?? ''}>
-          {openId ? (
-            <ErrorBoundary
-              key={openId}
-              fallback={
-                <aside className="panel panel--error" role="alert">
-                  <div className="panel__body">
-                    <p className="pnote panel__pad pnote--error">Something went wrong showing this building.</p>
-                    <button type="button" className="btn panel__fallback-close" onClick={close}>
-                      Close
-                    </button>
-                  </div>
-                </aside>
-              }
-            >
-              <BuildingPanel
-                buildingId={openId}
-                summary={spots.summaries.get(openId)}
-                at={at}
-                loading={spots.loading}
-                error={spots.error}
-                onClose={close}
-              />
-            </ErrorBoundary>
-          ) : null}
-        </div>
+        {/* Outside the map stage, so scrolling and pressing in the popup never move the map. */}
+        {openId ? (
+          <ErrorBoundary key={openId} fallback={<PopupFallback onClose={close} />}>
+            <BuildingPopup
+              buildingId={openId}
+              summary={spots.summaries.get(openId)}
+              at={at}
+              loading={spots.loading}
+              error={spots.error}
+              pinned={popup.mode === 'pinned'}
+              coarse={coarse}
+              glideTo={popup.mode === 'pinned' && glide?.id === openId ? glide.screenY : null}
+              anchors={anchors}
+              onClose={close}
+              onPointerEnter={enterPopup}
+              onPointerLeave={leavePopup}
+              onPress={pressPopup}
+            />
+          </ErrorBoundary>
+        ) : null}
         <Legend />
         {campus ? <ResetViewButton onClick={() => map.current?.resetView()} /> : null}
         <p className="attribution">

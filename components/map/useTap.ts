@@ -38,9 +38,9 @@ function swallowNextClick(): void {
  * pointer on the stage at pointerdown, so these elements never get their own `click` or `pointerup`; the tap is
  * detected here instead: pointerdown on the element, then a pointerup (listened for on the window) within the tap slop
  * and time limit (lib/map/tap). The pointerdown still bubbles, so a drag that starts on the element pans the map as usual.
- * Returns the `onPointerDown` to put on the element.
+ * `onTap` gets the tap's pointer type ('touch', 'mouse' or 'pen'). Returns the `onPointerDown` to put on the element.
  */
-export function useTap(onTap: () => void): (e: ReactPointerEvent<HTMLElement>) => void {
+export function useTap(onTap: (pointerType: string) => void): (e: ReactPointerEvent<HTMLElement>) => void {
   const latest = useRef(onTap);
   useEffect(() => {
     latest.current = onTap;
@@ -67,7 +67,7 @@ export function useTap(onTap: () => void): (e: ReactPointerEvent<HTMLElement>) =
       stop();
       if (!tapped) return;
       swallowNextClick();
-      latest.current();
+      latest.current(p.type);
     };
     const cancel = (ev: PointerEvent) => {
       if (ev.pointerId === press.current?.pointerId) stop();
