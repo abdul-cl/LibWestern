@@ -3,7 +3,7 @@
 import type { RoomStatus } from '@/lib/libcal/grid';
 import type { BuildingSummary } from '@/lib/map/buildings';
 import { formatTime, roomsDate } from '@/lib/map/panel';
-import { roomsHint, roomStatusAt } from '@/lib/map/rooms';
+import { roomsHint, roomStatusAt, roomTimesAvailable } from '@/lib/map/rooms';
 import { viewedAt } from '@/lib/map/time';
 import { type Lazy, useLazy } from '@/lib/map/useLazy';
 import Section from './Section';
@@ -27,7 +27,7 @@ function roomLine(r: RoomStatus, at: Date): string {
   return s.next ? `Next free ${formatTime(s.next)}` : 'Booked';
 }
 
-function RoomList({ res, at }: { res: Lazy<RoomsBody>; at: Date }) {
+function RoomList({ res, at, statusKnown }: { res: Lazy<RoomsBody>; at: Date; statusKnown: boolean }) {
   if (res.status === 'loading' || res.status === 'idle') return <p className="pnote">Loading rooms…</p>;
   if (res.status === 'error') {
     if (res.httpStatus === 400) return <p className="pnote">Room times aren&apos;t available for that date</p>;
@@ -52,24 +52,33 @@ function RoomList({ res, at }: { res: Lazy<RoomsBody>; at: Date }) {
   }
   if (res.data.rooms.length === 0) return <p className="pnote">No rooms listed</p>;
   return (
-    <ul className="rooms">
-      {res.data.rooms.map(r => {
-        const free = roomStatusAt(r, at).free;
-        return (
-          <li key={r.eid} className="room">
-            <div className="room__main">
-              <span className="room__name">{r.name}</span>
-              <span className="room__meta">
-                {r.capacity} seats · <span className={free ? 'room__free' : undefined}>{roomLine(r, at)}</span>
-              </span>
-            </div>
-            <a className="room__book" href={r.bookUrl} target="_blank" rel="noreferrer">
-              Book
-            </a>
-          </li>
-        );
-      })}
-    </ul>
+    <>
+      {!statusKnown && <p className="pnote">Room times for earlier today aren&apos;t available.</p>}
+      <ul className="rooms">
+        {res.data.rooms.map(r => {
+          const free = statusKnown && roomStatusAt(r, at).free;
+          return (
+            <li key={r.eid} className="room">
+              <div className="room__main">
+                <span className="room__name">{r.name}</span>
+                <span className="room__meta">
+                  {r.capacity} seats
+                  {statusKnown && (
+                    <>
+                      {' · '}
+                      <span className={free ? 'room__free' : undefined}>{roomLine(r, at)}</span>
+                    </>
+                  )}
+                </span>
+              </div>
+              <a className="room__book" href={r.bookUrl} target="_blank" rel="noreferrer">
+                Book
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </>
   );
 }
 
@@ -80,16 +89,19 @@ export default function RoomsSection({ summary, at }: { summary: BuildingSummary
   // The section starts open, so the list is requested as soon as the panel shows; the hint then counts from that list.
   const res = useLazy(rooms && lid !== undefined ? `/api/rooms?lid=${lid}&date=${roomsDate(at)}` : null, parseRooms);
   if (!rooms || lid === undefined) return null;
-  const when = viewedAt(at, new Date());
-  const hint =
-    res.status === 'ready' && res.data.liveAvailable
+  const now = new Date();
+  const when = viewedAt(at, now);
+  const statusKnown = roomTimesAvailable(when, now);
+  const hint = !statusKnown
+    ? `${rooms.total} rooms`
+    : res.status === 'ready' && res.data.liveAvailable
       ? roomsHint(res.data.rooms, when, at !== null)
       : rooms.liveAvailable
         ? `${rooms.free} of ${rooms.total} free`
         : `${rooms.total} rooms`;
   return (
     <Section title="Study rooms" hint={hint} defaultOpen>
-      {open => (open ? <RoomList res={res} at={when} /> : null)}
+      {open => (open ? <RoomList res={res} at={when} statusKnown={statusKnown} /> : null)}
     </Section>
   );
 }

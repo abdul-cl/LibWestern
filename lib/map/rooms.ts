@@ -32,3 +32,14 @@ export function roomsHint(rooms: readonly RoomStatus[], at: Date, picked: boolea
   const base = `${free} of ${rooms.length} free`;
   return picked ? `${base} at ${formatTime(at.toISOString())}` : base;
 }
+
+const torontoDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit' });
+
+/**
+ * The booking site stops listing slots once they pass, so a time earlier today has no real status.
+ * False when `at` is more than 5 minutes before `now` on the same Toronto date; yesterday is rejected by the API instead.
+ */
+export function roomTimesAvailable(at: Date, now: Date): boolean {
+  if (at.getTime() >= now.getTime() - 5 * 60_000) return true;
+  return torontoDay.format(at) !== torontoDay.format(now);
+}

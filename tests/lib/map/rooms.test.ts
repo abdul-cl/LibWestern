@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { RoomStatus } from '@/lib/libcal/grid';
-import { roomsHint, roomStatusAt } from '@/lib/map/rooms';
+import { roomsHint, roomStatusAt, roomTimesAvailable } from '@/lib/map/rooms';
 
 const room = (blocks: [string, string][]): RoomStatus =>
   ({ eid: 1, lid: 1, name: 'R', capacity: 4, freeNow: false, freeUntil: null, nextFreeAt: null, bookUrl: '', freeBlocks: blocks.map(([start, end]) => ({ start, end })) }) as RoomStatus;
@@ -27,4 +27,16 @@ describe('roomsHint', () => {
   const rooms = [r, room([['2026-12-17T10:00:00.000Z', '2026-12-17T12:00:00.000Z']])];
   test('now', () => expect(roomsHint(rooms, new Date('2026-12-17T16:00:00Z'), false)).toBe('1 of 2 free'));
   test('at a picked time', () => expect(roomsHint(rooms, new Date('2026-12-17T16:00:00Z'), true)).toBe('1 of 2 free at 11:00 AM'));
+});
+
+describe('roomTimesAvailable', () => {
+  const now = new Date('2026-12-18T20:30:00Z'); // 3:30 PM Toronto
+  test('30 min earlier today: not available', () => expect(roomTimesAvailable(new Date('2026-12-18T20:00:00Z'), now)).toBe(false));
+  test('within 5 min: available', () => expect(roomTimesAvailable(new Date('2026-12-18T20:27:00Z'), now)).toBe(true));
+  test('later today: available', () => expect(roomTimesAvailable(new Date('2026-12-18T23:00:00Z'), now)).toBe(true));
+  test('tomorrow: available', () => expect(roomTimesAvailable(new Date('2026-12-19T15:00:00Z'), now)).toBe(true));
+  test('same Toronto date across UTC midnight: not available', () =>
+    expect(roomTimesAvailable(new Date('2026-12-18T04:00:00Z'), new Date('2026-12-18T04:30:00Z'))).toBe(false));
+  test('different Toronto dates: available (API rejects yesterday)', () =>
+    expect(roomTimesAvailable(new Date('2026-12-18T04:50:00Z'), new Date('2026-12-18T05:10:00Z'))).toBe(true));
 });
