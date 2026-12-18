@@ -1,23 +1,43 @@
 'use client';
 
 import { type PointerEvent as ReactPointerEvent, useCallback, useEffect, useRef } from 'react';
-import { TAP_SLOP } from './SpotBuilding';
+import { isTap } from '@/lib/map/tap';
 
-/** A press that lasts longer than this is a hold or a drag, not a tap. */
-export const TAP_MS = 500;
+/** The click that follows a tap is looked for this long (ms) before giving up. */
+const ECHO_WINDOW_MS = 500;
 
 interface Press {
   pointerId: number;
   x: number;
   y: number;
   at: number;
+  type: string;
+}
+
+/**
+ * The click that follows a tap is retargeted to the stage (pointer capture), where the 3D scene would read it as a click
+ * on whatever is behind the pill. Stop that one click before it reaches the scene; give up after ECHO_WINDOW_MS if none
+ * comes (a long press, a cancelled gesture).
+ */
+function swallowNextClick(): void {
+  const stop = (e: Event) => {
+    e.stopPropagation();
+    e.stopImmediatePropagation();
+    done();
+  };
+  const timer = window.setTimeout(() => done(), ECHO_WINDOW_MS);
+  function done() {
+    window.clearTimeout(timer);
+    window.removeEventListener('click', stop, true);
+  }
+  window.addEventListener('click', stop, true);
 }
 
 /**
  * Tap detection for DOM controls that sit inside the map stage (pills, edge pointers). The map controls capture the
  * pointer on the stage at pointerdown, so these elements never get their own `click` or `pointerup`; the tap is
- * detected here instead: pointerdown on the element, then a pointerup (listened for on the window) within TAP_SLOP
- * pixels and TAP_MS. The pointerdown still bubbles, so a drag that starts on the element pans the map as usual.
+ * detected here instead: pointerdown on the element, then a pointerup (listened for on the window) within the tap slop
+ * and time limit (lib/map/tap). The pointerdown still bubbles, so a drag that starts on the element pans the map as usual.
  * Returns the `onPointerDown` to put on the element.
  */
 export function useTap(onTap: () => void): (e: ReactPointerEvent<HTMLElement>) => void {
@@ -32,7 +52,7 @@ export function useTap(onTap: () => void): (e: ReactPointerEvent<HTMLElement>) =
   return useCallback((e: ReactPointerEvent<HTMLElement>) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     cleanup.current?.();
-    press.current = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp };
+    press.current = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp, type: e.pointerType };
     const stop = () => {
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', cancel);
@@ -43,10 +63,11 @@ export function useTap(onTap: () => void): (e: ReactPointerEvent<HTMLElement>) =
     const up = (ev: PointerEvent) => {
       const p = press.current;
       if (!p || ev.pointerId !== p.pointerId) return;
-      const near = Math.hypot(ev.clientX - p.x, ev.clientY - p.y) <= TAP_SLOP;
-      const quick = ev.timeStamp - p.at <= TAP_MS;
+      const tapped = isTap({ x: p.x, y: p.y, t: p.at }, { x: ev.clientX, y: ev.clientY, t: ev.timeStamp }, p.type);
       stop();
-      if (near && quick) latest.current();
+      if (!tapped) return;
+      swallowNextClick();
+      latest.current();
     };
     const cancel = (ev: PointerEvent) => {
       if (ev.pointerId === press.current?.pointerId) stop();

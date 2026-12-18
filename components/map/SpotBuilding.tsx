@@ -1,5 +1,7 @@
 'use client';
 
+import { tapSlop } from '@/lib/map/tap';
+import { pointerTypeOf } from './pointerType';
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
@@ -35,8 +37,6 @@ export interface SpotMotion {
   glow: number;
 }
 
-/** Pixels a click may travel and still count as a tap; further is a camera drag. */
-export const TAP_SLOP = 4;
 /** Easing rate (per second): about 300 ms to settle. */
 const RATE = 10;
 /** Longest frame step we animate (s). With on-demand rendering the first frame after a pause reports the whole pause. */
@@ -191,7 +191,7 @@ function LiveBuilding({ id, building, summary, hovered, selected, handlers, pins
         onPointerOut={() => handlers.out(id)}
         onClick={(e: ThreeEvent<MouseEvent>) => {
           e.stopPropagation();
-          if (e.delta <= TAP_SLOP) handlers.select(id);
+          if (e.delta <= tapSlop(pointerTypeOf(e.nativeEvent))) handlers.select(id);
         }}
       />
     </group>
