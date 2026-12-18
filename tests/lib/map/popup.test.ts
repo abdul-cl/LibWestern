@@ -1,15 +1,18 @@
 import { describe, expect, test } from 'vitest';
 import {
+  needsRefit,
   type Placement,
   placePopup,
   POPUP_CLOSED,
   POPUP_MIN_ABOVE,
   POPUP_TIMING,
   type PopupEvent,
+  type PopupFit,
   popupMaxHeight,
   type PopupState,
   type PopupStep,
   popupStep,
+  REFIT_MOVE_PX,
 } from '@/lib/map/popup';
 
 const preview = (id: string, over: Partial<PopupState> = {}): PopupState => ({ mode: 'preview', id, hoverId: id, inPopup: false, ...over });
@@ -360,5 +363,49 @@ describe('popupMaxHeight', () => {
       // Above whenever the room above is comfortable.
       if (y - 14 - view.top >= POPUP_MIN_ABOVE) expect(p.side).toBe('above');
     }
+  });
+
+  test('a slack leaves that much room to spare on the chosen side', () => {
+    expect(popupMaxHeight(379, view, 14, 24)).toBe(333);
+    expect(popupMaxHeight(150, view, 14, 24)).toBe(583);
+  });
+
+  test('fitted with a slack of REFIT_MOVE_PX, it still fits beside its building after it moves that far either way', () => {
+    for (let y = view.top + REFIT_MOVE_PX; y <= view.bottom - REFIT_MOVE_PX; y += 9) {
+      const h = popupMaxHeight(y, view, 14, REFIT_MOVE_PX);
+      for (const d of [-REFIT_MOVE_PX, -10, 0, 10, REFIT_MOVE_PX]) {
+        const p = placePopup({ x: 500, y: y + d, onScreen: true }, { w: 340, h }, { ...view, left: 8, right: 992 });
+        expect(p.tailX).not.toBeNull();
+      }
+    }
+  });
+});
+
+describe('needsRefit', () => {
+  const last: PopupFit = { anchorY: 400, side: 'above' };
+
+  test('when the popup has changed sides since its last fit', () => {
+    expect(needsRefit(last, { side: 'below' }, 400)).toBe(true);
+    expect(needsRefit(last, { side: 'above' }, 400)).toBe(false);
+  });
+
+  test('when its building has moved more than REFIT_MOVE_PX up or down since its last fit', () => {
+    expect(REFIT_MOVE_PX).toBe(24);
+    expect(needsRefit(last, { side: 'above' }, 424)).toBe(false);
+    expect(needsRefit(last, { side: 'above' }, 376)).toBe(false);
+    expect(needsRefit(last, { side: 'above' }, 424.5)).toBe(true);
+    expect(needsRefit(last, { side: 'above' }, 375)).toBe(true);
+  });
+
+  test('a popup fitted low on the map and then panned near the top: the stale fit covers the building, a refit puts it below with its tail', () => {
+    const fullView = { top: 8, right: 992, bottom: 771, left: 8 };
+    // Fitted for an anchor 68% down an 847 px map (as after a tap), then the map is panned until the anchor is at 300.
+    const fitted: PopupFit = { anchorY: 576, side: 'above' };
+    const stale = placePopup({ x: 500, y: 300, onScreen: true }, { w: 340, h: popupMaxHeight(576, fullView, 14, REFIT_MOVE_PX) }, fullView);
+    expect(stale.tailX).toBeNull();
+    expect(needsRefit(fitted, stale, 300)).toBe(true);
+    const refitted = placePopup({ x: 500, y: 300, onScreen: true }, { w: 340, h: popupMaxHeight(300, fullView, 14, REFIT_MOVE_PX) }, fullView);
+    expect(refitted.side).toBe('below');
+    expect(refitted.tailX).not.toBeNull();
   });
 });

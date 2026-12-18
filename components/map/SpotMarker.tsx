@@ -54,7 +54,7 @@ interface Props {
   label: MarkerLabel;
   /** Hovered or open. */
   active: boolean;
-  /** Its building's popup is showing (the popup carries the same facts): the pill steps aside, invisible but still taking the pointer. */
+  /** Its building's popup is showing (the popup carries the same facts): the pill fades out where it is, still taking the pointer. */
   covered: boolean;
   handlers: SpotHandlers;
   pins: MarkerPins;

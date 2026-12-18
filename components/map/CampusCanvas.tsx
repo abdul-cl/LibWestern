@@ -356,7 +356,9 @@ interface TrackerProps {
  * building's anchor (its top-centre) onto the stage, records it in the anchor store, keeps the building's pill on it,
  * then flushes the store so the popup (and edge pointers) follow. Allocates nothing once every pill has been seen.
  * The open building's anchor is the top of its opened stack, where its floors are heading: its popup waits there for
- * them instead of chasing them up (and flipping sides on the way). Its pill is hidden meanwhile.
+ * them instead of chasing them up (and flipping sides on the way). Its pill, hidden meanwhile, is left where it was
+ * when the popup opened (no writes), so a pointer resting on it keeps hovering the building: R3F only hit-tests again
+ * when the pointer moves, so a pill that slid out from under a still pointer would end the hover, and the preview with it.
  */
 function AnchorTracker({ places, motions, pins, anchors, openId }: TrackerProps) {
   const written = useRef(new Map<string, PillWrite>());
@@ -371,7 +373,7 @@ function AnchorTracker({ places, motions, pins, anchors, openId }: TrackerProps)
       anchors.setAnchor(p.id, anchorFromNdc(projected.x, projected.y, behind, size.width, size.height, scratch));
       const el = pins.current.get(p.id);
       const anchor = anchors.getAnchor(p.id);
-      if (!el || !anchor) continue;
+      if (!el || !anchor || p.id === openId) continue;
       let last = written.current.get(p.id);
       if (!last) written.current.set(p.id, (last = unwrittenPill()));
       placePill(el, anchor, size.width, size.height, last);

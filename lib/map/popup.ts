@@ -127,15 +127,33 @@ export const POPUP_MIN_ABOVE = 280;
 
 /**
  * The tallest the popup may be (px) for a building whose anchor is at `anchorY`: all the room above it when that is at
- * least POPUP_MIN_ABOVE, else the room on the roomier side. A popup no taller than this always fits beside its building
- * with its tail (placePopup never has to clamp it over the building), and opens above it whenever there is a
- * comfortable amount of room there. An anchor outside the view counts as at its edge.
+ * least POPUP_MIN_ABOVE, else the room on the roomier side, less `slack`. A popup no taller than this fits beside its
+ * building with its tail (placePopup never has to clamp it over the building) even after the building moves up to
+ * `slack` px up or down, and opens above it whenever there is a comfortable amount of room there. An anchor outside the
+ * view counts as at its edge.
  */
-export function popupMaxHeight(anchorY: number, view: { top: number; bottom: number }, gap: number = DEFAULT_GAP): number {
+export function popupMaxHeight(anchorY: number, view: { top: number; bottom: number }, gap: number = DEFAULT_GAP, slack = 0): number {
   const y = clamp(anchorY, view.top, view.bottom);
   const above = y - gap - view.top;
   const below = view.bottom - y - gap;
-  return above >= POPUP_MIN_ABOVE ? above : Math.max(above, below);
+  return (above >= POPUP_MIN_ABOVE ? above : Math.max(above, below)) - slack;
+}
+
+/** A fitted popup is fitted again once its building has moved this far (px) up or down; fits leave this much slack. */
+export const REFIT_MOVE_PX = 24;
+
+/** What the popup's height was last fitted for: its building's anchor y (stage px), and the side the popup then took. */
+export interface PopupFit {
+  anchorY: number;
+  side: Placement['side'];
+}
+
+/**
+ * Whether to fit the popup's height again (popupMaxHeight): it has changed sides, or its building has moved more than
+ * REFIT_MOVE_PX up or down since its last fit (a pan or zoom), so the room beside the building has changed.
+ */
+export function needsRefit(last: Readonly<PopupFit>, placement: Pick<Placement, 'side'>, anchorY: number): boolean {
+  return placement.side !== last.side || Math.abs(anchorY - last.anchorY) > REFIT_MOVE_PX;
 }
 
 /**

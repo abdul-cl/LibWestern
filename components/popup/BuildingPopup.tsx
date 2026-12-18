@@ -11,7 +11,7 @@ import { BUILDINGS } from '@/data/buildings';
 import type { Anchor, AnchorStore } from '@/lib/map/anchors';
 import type { BuildingSummary } from '@/lib/map/buildings';
 import { hoursLine, liveDataNote, mainSpot } from '@/lib/map/panel';
-import { type Placement, placePopup, popupMaxHeight } from '@/lib/map/popup';
+import { needsRefit, type Placement, placePopup, type PopupFit, popupMaxHeight, REFIT_MOVE_PX } from '@/lib/map/popup';
 import { statusColor } from '@/lib/map/theme';
 import { viewedAt } from '@/lib/map/time';
 
@@ -46,10 +46,11 @@ export function PopupFallback({ onClose }: { onClose(): void }) {
  * fires once per frame that changed something) and whenever the popup or the layer changes size. Writes the position,
  * the side and the tail to the DOM only when they change.
  *
- * Its height is capped (popupMaxHeight) so it fits beside its building with its tail, above it when there is room:
- * sized from where a camera glide is taking the building (`glideTo`, a fraction of the stage height), else from the
- * building's anchor once the scene has published it at the opened height (the frame after the popup appears, while
- * its entrance is still transparent), and again whenever the map area changes size.
+ * Its height is capped (popupMaxHeight, with REFIT_MOVE_PX of slack) so it fits beside its building with its tail, above
+ * it when there is room: sized from where a camera glide is taking the building (`glideTo`, a fraction of the stage
+ * height), else from the building's anchor once the scene has published it at the opened height (the frame after the
+ * popup appears, while its entrance is still transparent); then again whenever the map area changes size, and whenever
+ * the building has moved more than REFIT_MOVE_PX or the popup has changed sides (needsRefit), at most once a frame.
  */
 function useAnchoredPlacement(
   layerRef: RefObject<HTMLDivElement | null>,
@@ -71,6 +72,10 @@ function useAnchoredPlacement(
     const mirrored = { x: 0, y: 0, onScreen: false };
     const placed: Placement = { left: 0, top: 0, side: 'above', tailX: null };
     const written = { x: NaN, y: NaN, side: '', tail: NaN, maxHeight: NaN };
+    // What the height was last fitted for. Its side is that of the first placement after the fit (`sideFitted`).
+    const lastFit: PopupFit = { anchorY: NaN, side: 'above' };
+    let sideFitted = false;
+    let refitFrame = 0;
 
     const measureView = () => {
       view.left = layer.offsetLeft;
@@ -84,9 +89,14 @@ function useAnchoredPlacement(
       size.w = el.offsetWidth;
       size.h = el.offsetHeight;
     };
-    /** Caps the popup's height for a building whose anchor is `anchorY` px down the stage. */
+    /**
+     * Caps the popup's height for a building whose anchor is `anchorY` px down the stage, leaving REFIT_MOVE_PX of
+     * slack: it keeps fitting beside the building until the building has moved far enough to fit it again.
+     */
     const fit = (anchorY: number) => {
-      const maxHeight = Math.max(0, Math.floor(popupMaxHeight(anchorY, view)));
+      lastFit.anchorY = anchorY;
+      sideFitted = false;
+      const maxHeight = Math.max(0, Math.floor(popupMaxHeight(anchorY, view, undefined, REFIT_MOVE_PX)));
       if (maxHeight === written.maxHeight) return;
       el.style.maxHeight = `${maxHeight}px`;
       written.maxHeight = maxHeight;
@@ -104,7 +114,16 @@ function useAnchoredPlacement(
       return mirrored;
     };
     const place = () => {
-      placePopup(anchorOf(anchors.getAnchor(id)), size, view, undefined, placed);
+      const anchor = anchorOf(anchors.getAnchor(id));
+      placePopup(anchor, size, view, undefined, placed);
+      if (!sideFitted) {
+        lastFit.side = placed.side;
+        sideFitted = true;
+      } else if (refitFrame === 0 && needsRefit(lastFit, placed, anchor.y)) {
+        // A pan or zoom moved the building, or the popup changed sides: fit again in the next frame (at most once a
+        // frame), from wherever the building is then.
+        refitFrame = requestAnimationFrame(refit);
+      }
       const x = Math.round(placed.left - view.left);
       const y = Math.round(placed.top - view.top);
       if (x !== written.x || y !== written.y) {
@@ -123,6 +142,12 @@ function useAnchoredPlacement(
         written.tail = tail;
       }
     };
+    const refit = () => {
+      refitFrame = 0;
+      fit(anchorOf(anchors.getAnchor(id)).y);
+      measureSize();
+      place();
+    };
 
     measureView();
     fit(glideTo !== null ? glideTo * stage.clientHeight : anchorOf(anchors.getAnchor(id)).y);
@@ -130,10 +155,10 @@ function useAnchoredPlacement(
     place();
     // Unless a glide sized it, size it again from the first anchor the scene publishes now the building is open (at
     // the opened height; the popup's entrance is still transparent then).
-    let refit = glideTo === null;
+    let refitOnOpen = glideTo === null;
     const unsubscribe = anchors.subscribe(() => {
-      if (refit) {
-        refit = false;
+      if (refitOnOpen) {
+        refitOnOpen = false;
         fit(anchorOf(anchors.getAnchor(id)).y);
         measureSize();
       }
@@ -153,6 +178,7 @@ function useAnchoredPlacement(
     return () => {
       unsubscribe();
       resized.disconnect();
+      if (refitFrame !== 0) cancelAnimationFrame(refitFrame);
     };
   }, [layerRef, popupRef, anchors, id, glideTo]);
 }

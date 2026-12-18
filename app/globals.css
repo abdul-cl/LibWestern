@@ -298,12 +298,11 @@ html:has(.app) body {
   transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease, opacity 160ms ease;
 }
 
-/* The open building's popup carries the same facts: its pill steps aside at once (its anchor jumps to the opened stack
-   then) and fades back in when the popup closes. It still takes the pointer, so hovering where it was keeps the popup
-   open. A pill with keyboard focus stays visible. */
+/* The open building's popup carries the same facts: its pill fades out where it is (the scene leaves it there while
+   the popup shows) and still takes the pointer, so a pointer resting on it keeps the popup open. A pill with keyboard
+   focus stays visible. */
 .spot-pin.is-covered > .spot-marker:not(:focus-visible) {
   opacity: 0;
-  transition: none;
 }
 
 .spot-marker::after {
