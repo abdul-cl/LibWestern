@@ -1643,11 +1643,8 @@ html:has(.app) body {
   transform: translate(-50%, -50%);
 }
 
-/* The pointers' view ends where the sheet begins, and goes away with the map at full. */
-.app.is-phone .edge-pointers {
-  bottom: var(--sheet-visible, 136px);
-}
-
+/* The pointers' view ends a strip above the sheet, clear of Reset view and the attribution (EdgePointers sets its bottom
+   from CONTROLS_STRIP_PX), and goes away with the map at full. */
 .app.is-phone.sheet-full .edge-pointers {
   display: none;
 }

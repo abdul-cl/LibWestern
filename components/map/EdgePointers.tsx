@@ -1,9 +1,10 @@
 'use client';
 
-import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
+import { type CSSProperties, type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
 import type { Anchor, AnchorStore } from '@/lib/map/anchors';
 import { COMPACT_WIDTH, type EdgeInput, type EdgeOptions, chipName, createEdgeScratch, edgePointersInto, isAnchorSeen, maxEdgeChips } from '@/lib/map/edges';
 import type { MarkerLabel } from '@/lib/map/markers';
+import { CONTROLS_STRIP_PX, PEEK_PX } from '@/lib/mobile/layout';
 import { useTap } from './useTap';
 
 // Pointers to study buildings that are out of view: small chips round the rim of the map. Plain DOM inside the map stage
@@ -39,6 +40,9 @@ interface ChipEls {
 }
 
 const EMPTY: never[] = [];
+
+/** On phones the view ends a strip above the sheet, so chips float clear of Reset view and the attribution. */
+const PHONE_VIEW: CSSProperties = { bottom: `calc(var(--sheet-visible, ${PEEK_PX}px) + ${CONTROLS_STRIP_PX}px)` };
 
 const unwritten = (): ChipWrite => ({ shown: false, x: Infinity, y: Infinity, angle: Infinity, count: 0, label: null });
 
@@ -101,8 +105,9 @@ export default function EdgePointers({ phone, anchors, labels, onGo, onOver }: P
     let compact = false;
 
     const collect = (id: string, a: Readonly<Anchor>) => {
-      // On phones the sheet covers the bottom of the stage, and the layer ends at its top: only the map above it is seen.
-      const seenHeight = latestPhone.current ? box.top + box.height : box.stageHeight;
+      // On phones the sheet covers the bottom of the stage, and the layer ends a strip above its top: the map down to the
+      // sheet is seen, the strip included (a building there needs no chip; chips just never sit in the strip).
+      const seenHeight = latestPhone.current ? box.top + box.height + CONTROLS_STRIP_PX : box.stageHeight;
       if (isAnchorSeen(a.x, a.y, a.behind, box.stageWidth, seenHeight)) return;
       let input = pool.get(id);
       if (!input) pool.set(id, (input = { id, x: 0, y: 0, behind: false }));
@@ -192,7 +197,7 @@ export default function EdgePointers({ phone, anchors, labels, onGo, onOver }: P
   }, [anchors]);
 
   return (
-    <div ref={view} className="edge-pointers">
+    <div ref={view} className="edge-pointers" style={phone ? PHONE_VIEW : undefined}>
       {Array.from(labels.keys(), id => (
         <EdgeChip key={id} id={id} chips={chips} onGo={onGo} onOver={onOver} />
       ))}
