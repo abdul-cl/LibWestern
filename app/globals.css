@@ -1560,6 +1560,11 @@ html:has(.app) body {
   display: none;
 }
 
+/* No estimate: the dot alone (no dash), also on the open pill, which then shows dot and name. */
+.app.is-phone .spot-marker__pct[data-empty='1'] {
+  display: none;
+}
+
 .app.is-phone .spot-marker::before,
 .app.is-phone .edge-chip::before {
   content: '';

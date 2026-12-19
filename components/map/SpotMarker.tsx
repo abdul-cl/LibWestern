@@ -107,7 +107,9 @@ export default function SpotMarker({ id, label, active, open, covered, handlers,
       >
         <span className="spot-marker__dot" style={{ background: color }} />
         <span className="spot-marker__name">{name}</span>
-        <span className="spot-marker__pct">{percent}</span>
+        <span className="spot-marker__pct" data-empty={percent === '—' ? '1' : undefined}>
+          {percent}
+        </span>
       </button>
     </div>
   );
