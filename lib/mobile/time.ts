@@ -1,0 +1,46 @@
+import { atBounds } from '@/lib/map/time';
+import { addDaysISO, fromTorontoLocal, torontoParts } from '@/lib/time';
+
+const MINUTE_MS = 60_000;
+const ROUND_MS = 5 * MINUTE_MS;
+const pad = (n: number): string => String(n).padStart(2, '0');
+
+export interface TimePreset {
+  label: string;
+  /** Toronto wall time, `YYYY-MM-DDTHH:mm`. */
+  at: string;
+}
+
+/** Toronto wall text of an instant rounded to the nearest 5 minutes (offsets are whole 5-minute multiples). */
+function roundedWall(d: Date): string {
+  const p = torontoParts(new Date(Math.round(d.getTime() / ROUND_MS) * ROUND_MS));
+  return `${p.dateISO}T${pad(Math.floor(p.minutes / 60))}:${pad(p.minutes % 60)}`;
+}
+
+/** Quick picks for the time panel; any outside `bounds` (the range the API accepts) is dropped. */
+export function timePresets(now: Date, bounds: { min: string; max: string } = atBounds(now)): TimePreset[] {
+  const all: TimePreset[] = [
+    { label: 'In 1 hour', at: roundedWall(new Date(now.getTime() + 60 * MINUTE_MS)) },
+    { label: 'In 3 hours', at: roundedWall(new Date(now.getTime() + 180 * MINUTE_MS)) },
+    { label: 'Tomorrow 10 AM', at: `${addDaysISO(torontoParts(now).dateISO, 1)}T10:00` },
+  ];
+  // Wall strings share one fixed-width format, so they compare as text.
+  return all.filter(p => p.at >= bounds.min && p.at <= bounds.max);
+}
+
+const chipFormat = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Toronto',
+  weekday: 'short',
+  hour: 'numeric',
+  minute: '2-digit',
+});
+
+/** "Now", or the picked time as "Fri 3:00 PM". */
+export function timeChipLabel(at: string | null): string {
+  if (at === null) return 'Now';
+  try {
+    return chipFormat.format(fromTorontoLocal(at)).replace(/[\u202f\u00a0]/g, ' ').replace(',', '');
+  } catch {
+    return 'Now';
+  }
+}

@@ -1181,6 +1181,106 @@ html:has(.app) body {
   border-bottom: 1px solid var(--border);
 }
 
+/* Phone top bar: the wordmark and a time chip; the chip opens a small panel of quick picks under the bar, above the sheet. */
+.app.is-phone .topbar--phone {
+  justify-content: space-between;
+}
+
+.app.is-phone .time-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  cursor: pointer;
+}
+
+.app.is-phone .time-chip--set {
+  border-color: var(--accent);
+}
+
+.app.is-phone .time-chip[aria-expanded='true'] .time-chip__chevron {
+  transform: rotate(180deg);
+}
+
+.app.is-phone .time-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 39;
+}
+
+.app.is-phone .time-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: calc(10px + env(safe-area-inset-right));
+  left: calc(10px + env(safe-area-inset-left));
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 360px;
+  margin-left: auto;
+  padding: 14px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.app.is-phone .time-panel[hidden] {
+  display: none;
+}
+
+.app.is-phone .time-panel__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.app.is-phone .time-panel__picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.app.is-phone .time-pick {
+  min-height: 44px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.app.is-phone .time-pick[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.app.is-phone .time-panel__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.app.is-phone .time-panel__field .time-input {
+  min-height: 44px;
+  font-size: 16px;
+  padding: 0 10px;
+}
+
 /* The swipe-up sheet. The scroller covers the map but lets touches through (pointer-events: none); only the card takes
    them. It scrolls natively and snaps to peek, half and full: the spacer is what moves, and the card is as tall as the
    scroller, so its visible part is the stop. */

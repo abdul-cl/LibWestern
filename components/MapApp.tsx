@@ -11,7 +11,7 @@ import PlaceDetail, { PlaceDetailHeader } from '@/components/mobile/PlaceDetail'
 import { PlaceList, PlaceListHeader } from '@/components/mobile/PlaceList';
 import BuildingPopup, { PopupFallback } from '@/components/popup/BuildingPopup';
 import { usePopupState } from '@/components/popup/usePopupState';
-import TopBar from '@/components/TopBar';
+import TopBar, { PhoneTopBar } from '@/components/TopBar';
 import { createAnchorStore } from '@/lib/map/anchors';
 import { useCoarsePointer } from '@/lib/map/useCoarsePointer';
 import { usePreventPageZoom } from '@/lib/map/usePreventPageZoom';
@@ -260,7 +260,7 @@ export default function MapApp() {
 
   return (
     <div className={`app${phone ? ` is-phone${sheetState === 'full' ? ' sheet-full' : ''}` : ''}`}>
-      <TopBar at={at} onAt={setAt} error={spots.error} />
+      {phone ? <PhoneTopBar at={at} onAt={setAt} /> : <TopBar at={at} onAt={setAt} error={spots.error} />}
       <main className="map-wrap">
         <div
           ref={mapArea}
