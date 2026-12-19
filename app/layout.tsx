@@ -7,12 +7,11 @@ export const metadata: Metadata = {
   description: "Estimates of where to find a study seat at Western University right now.",
 };
 
-// No page zoom: the map zooms itself. Keyboard browser zoom still works, and the layout copes with it.
+// Every page can be pinch-zoomed (the /check data table is the map's accessible alternative); the map page alone turns
+// page zoom off in its own viewport export (app/page.tsx).
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
   viewportFit: "cover",
   themeColor: THEME.bg,
 };
