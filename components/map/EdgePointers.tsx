@@ -49,6 +49,8 @@ function chipAria(label: MarkerLabel, count: number): string {
 }
 
 interface Props {
+  /** The phone layout: the view ends where the sheet begins, and that is where the seen test ends too. */
+  phone: boolean;
   anchors: AnchorStore;
   /** Every study building's pill label (name, percent, status colour). */
   labels: ReadonlyMap<string, MarkerLabel>;
@@ -59,12 +61,18 @@ interface Props {
 }
 
 /** Edge pointers: one chip per study building, shown only when it leads a pointer (see lib/map/edges). */
-export default function EdgePointers({ anchors, labels, onGo, onOver }: Props) {
+export default function EdgePointers({ phone, anchors, labels, onGo, onOver }: Props) {
   const view = useRef<HTMLDivElement>(null);
   const chips = useRef(new Map<string, ChipEls>());
   const written = useRef(new Map<string, ChipWrite>());
   const latestLabels = useRef(labels);
   const refresh = useRef<() => void>(() => {});
+  const latestPhone = useRef(phone);
+
+  useEffect(() => {
+    latestPhone.current = phone;
+    refresh.current(); // crossing the breakpoint changes what counts as seen
+  }, [phone]);
 
   useEffect(() => {
     latestLabels.current = labels;
@@ -93,7 +101,9 @@ export default function EdgePointers({ anchors, labels, onGo, onOver }: Props) {
     let compact = false;
 
     const collect = (id: string, a: Readonly<Anchor>) => {
-      if (isAnchorSeen(a.x, a.y, a.behind, box.stageWidth, box.stageHeight)) return;
+      // On phones the sheet covers the bottom of the stage, and the layer ends at its top: only the map above it is seen.
+      const seenHeight = latestPhone.current ? box.top + box.height : box.stageHeight;
+      if (isAnchorSeen(a.x, a.y, a.behind, box.stageWidth, seenHeight)) return;
       let input = pool.get(id);
       if (!input) pool.set(id, (input = { id, x: 0, y: 0, behind: false }));
       input.x = a.x - box.left;

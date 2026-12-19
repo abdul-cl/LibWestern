@@ -54,6 +54,8 @@ interface Props {
   label: MarkerLabel;
   /** Hovered or open. */
   active: boolean;
+  /** Its building is the chosen one. On phones its pill shows the name too (CSS). */
+  open: boolean;
   /**
    * Its building's popup is showing (the popup carries the same facts), so the pill fades out. A hover preview's pill
    * stays where it was and still takes the pointer, so a pointer resting on it keeps the preview open; a pinned popup's
@@ -65,7 +67,7 @@ interface Props {
 }
 
 /** Always-on pill above a spot building: its name and best seat chance (a dash until live data arrives). Hover or click it like the building itself. */
-export default function SpotMarker({ id, label, active, covered, handlers, pins }: Props) {
+export default function SpotMarker({ id, label, active, open, covered, handlers, pins }: Props) {
   const register = useCallback(
     (el: HTMLDivElement | null) => {
       if (!el) return;
@@ -83,7 +85,7 @@ export default function SpotMarker({ id, label, active, covered, handlers, pins 
 
   const { name, percent, color } = label;
   return (
-    <div ref={register} className={`spot-pin${active ? ' is-active' : ''}${covered ? ' is-covered' : ''}${covered === 'pinned' ? ' is-pinned' : ''}`}>
+    <div ref={register} className={`spot-pin${active ? ' is-active' : ''}${open ? ' is-open' : ''}${covered ? ' is-covered' : ''}${covered === 'pinned' ? ' is-pinned' : ''}`}>
       <button
         type="button"
         className="spot-marker"

@@ -1539,6 +1539,49 @@ html:has(.app) body {
   bottom: calc(var(--sheet-visible, 136px) + 10px);
 }
 
+/* The link stays 11 px; its hit area grows to 44 px tall. */
+.app.is-phone .attribution a {
+  position: relative;
+}
+
+.app.is-phone .attribution a::before {
+  content: '';
+  position: absolute;
+  left: -8px;
+  right: -8px;
+  top: 50%;
+  height: 44px;
+  transform: translateY(-50%);
+}
+
+/* A calmer map: pills show their dot and percent; the chosen building's pill adds its name. Every pill and chip keeps
+   a 44 x 44 hit area (a transparent ::before centred on it) without growing. */
+.app.is-phone .spot-pin:not(.is-open) .spot-marker__name {
+  display: none;
+}
+
+.app.is-phone .spot-marker::before,
+.app.is-phone .edge-chip::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  min-width: 100%;
+  min-height: 100%;
+  transform: translate(-50%, -50%);
+}
+
+/* The pointers' view ends where the sheet begins, and goes away with the map at full. */
+.app.is-phone .edge-pointers {
+  bottom: var(--sheet-visible, 136px);
+}
+
+.app.is-phone.sheet-full .edge-pointers {
+  display: none;
+}
+
 .app.is-phone.sheet-full .reset-view,
 .app.is-phone.sheet-full .attribution {
   display: none;

@@ -292,6 +292,7 @@ export default function MapApp() {
                 hoveredId={phone ? null : popup.hoverId}
                 selectedId={openId}
                 pinned={popup.mode === 'pinned'}
+                phone={phone}
                 onHover={onHover}
                 onSelect={onSelect}
                 onGoTo={onGoTo}
