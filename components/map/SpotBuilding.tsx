@@ -1,7 +1,5 @@
 'use client';
 
-import { tapSlop } from '@/lib/map/tap';
-import { pointerTypeOf } from './pointerType';
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
@@ -24,8 +22,8 @@ export interface SpotHandlers {
   markerOut(id: string): void;
   /** A tap (or keyboard activation, pointerType 'keyboard') on the building's marker. */
   markerTap(id: string, pointerType: string): void;
-  /** Click or tap on the building. */
-  select(id: string, pointerType: string): void;
+  /** A click on the building: it selects the building if it was a tap (the press barely moved). */
+  click(id: string, e: ThreeEvent<MouseEvent>): void;
 }
 
 /** Each spot building's live motion by id, for the scene's anchor loop (a pill rides its floor stack up and down). */
@@ -199,8 +197,7 @@ function LiveBuilding({ id, building, summary, hovered, selected, handlers, moti
         onPointerOut={() => handlers.out(id)}
         onClick={(e: ThreeEvent<MouseEvent>) => {
           e.stopPropagation();
-          const pointerType = pointerTypeOf(e.nativeEvent);
-          if (e.delta <= tapSlop(pointerType)) handlers.select(id, pointerType);
+          handlers.click(id, e);
         }}
       />
     </group>

@@ -18,7 +18,7 @@ import type { BuildingSummary } from '@/lib/map/buildings';
 import { controlSettings } from '@/lib/map/controls';
 import { focusShift } from '@/lib/map/focus';
 import { centroid } from '@/lib/map/geo';
-import { pointerNdc } from '@/lib/map/pointer';
+import { clickPointerType, pointerNdc } from '@/lib/map/pointer';
 import { tapSlop } from '@/lib/map/tap';
 import { type CameraStart, cameraStart } from '@/lib/map/geometry';
 import { markerLabel } from '@/lib/map/markers';
@@ -29,7 +29,6 @@ import EdgePointers from './EdgePointers';
 import Ground from './Ground';
 import MapControls, { type MapControlsImpl } from './MapControls';
 import SceneryBuildings from './SceneryBuildings';
-import { pointerTypeOf } from './pointerType';
 import SpotBuilding, { type SpotHandlers, type SpotMotion, type SpotMotions } from './SpotBuilding';
 import SpotMarker, { type MarkerPins, type PillWrite, placePill, unwrittenPill } from './SpotMarker';
 
@@ -126,6 +125,8 @@ const stageEvents: Parameters<typeof Canvas>[0]['events'] = store => ({
 
 interface Router {
   handlers: SpotHandlers;
+  /** A press began on the stage (anywhere: scene, pill or edge pointer). */
+  pressed(e: { pointerType: string }): void;
   dragStart(): void;
   dragEnd(): void;
   /** A click on the background, past the ground. */
@@ -145,7 +146,15 @@ function useRouter(onHover: (id: string | null) => void, onSelect: (id: string |
   useLayoutEffect(() => {
     latest.current = { onHover, onSelect };
   });
-  const pointer = useRef({ scene: null as string | null, marker: null as string | null, chip: false, dragging: false, reported: null as string | null, });
+  const pointer = useRef({
+    scene: null as string | null,
+    marker: null as string | null,
+    chip: false,
+    dragging: false,
+    reported: null as string | null,
+    /** The pointer type of the last press on the stage, for a click that carries none. */
+    press: null as string | null,
+  });
 
   return useMemo(() => {
     const report = () => {
@@ -156,6 +165,11 @@ function useRouter(onHover: (id: string | null) => void, onSelect: (id: string |
       latest.current.onHover(id);
     };
     const select = (id: string | null, pointerType: string) => latest.current.onSelect(id, pointerType === 'touch');
+    /** The pointer type of a click on the scene if it was a tap (the press barely moved), else null. */
+    const tapType = (e: ThreeEvent<MouseEvent>): string | null => {
+      const pointerType = clickPointerType(e.nativeEvent, pointer.current.press);
+      return e.delta <= tapSlop(pointerType) ? pointerType : null;
+    };
     return {
       handlers: {
         over: id => {
@@ -177,7 +191,13 @@ function useRouter(onHover: (id: string | null) => void, onSelect: (id: string |
           report();
         },
         markerTap: select,
-        select,
+        click: (id, e) => {
+          const pointerType = tapType(e);
+          if (pointerType !== null) select(id, pointerType);
+        },
+      },
+      pressed: e => {
+        pointer.current.press = e.pointerType;
       },
       dragStart: () => {
         pointer.current.dragging = true;
@@ -192,8 +212,8 @@ function useRouter(onHover: (id: string | null) => void, onSelect: (id: string |
       },
       missed: () => select(null, ''),
       groundClick: e => {
-        const pointerType = pointerTypeOf(e.nativeEvent);
-        if (e.delta <= tapSlop(pointerType)) select(null, pointerType);
+        const pointerType = tapType(e);
+        if (pointerType !== null) select(null, pointerType);
       },
     };
   }, []);
@@ -427,7 +447,7 @@ export default function CampusCanvas({ campus, summaries, anchors, hoveredId, se
   return (
     // The stage is the one gesture surface: it is the Canvas's event source, so the 3D scene and the camera controls
     // listen here, and the marker overlay inside it is part of it (a pan or pinch can start on a pill).
-    <div ref={stage} className="map-stage">
+    <div ref={stage} className="map-stage" onPointerDownCapture={router.pressed}>
       <Canvas
         style={CANVAS_STYLE}
         eventSource={stage as RefObject<HTMLElement>}
