@@ -4,7 +4,8 @@ import { type ReactNode, type Ref, useCallback, useEffect, useImperativeHandle, 
 import { type SheetState, type SheetStops, handleTarget, scrollTopFor, sheetStateAt, sheetStops } from '@/lib/mobile/layout';
 
 export interface PhoneSheetHandle {
-  snapTo(state: SheetState): void;
+  /** Scrolls the sheet to a stop: smoothly, unless `instant` or the user prefers reduced motion. */
+  snapTo(state: SheetState, options?: { instant?: boolean }): void;
   state(): SheetState;
   stops(): SheetStops;
 }
@@ -105,11 +106,11 @@ export default function PhoneSheet({ header, children, onStateChange, ref }: Pro
     };
   }, [publish]);
 
-  const snapTo = useCallback((state: SheetState) => {
+  const snapTo = useCallback((state: SheetState, options?: { instant?: boolean }) => {
     const el = scroller.current;
     if (!el) return;
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    el.scrollTo({ top: scrollTopFor(state, stopsRef.current), behavior: reduced ? 'auto' : 'smooth' });
+    const instant = options?.instant === true || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollTo({ top: scrollTopFor(state, stopsRef.current), behavior: instant ? 'auto' : 'smooth' });
   }, []);
 
   useImperativeHandle(

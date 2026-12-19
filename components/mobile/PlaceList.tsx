@@ -14,14 +14,18 @@ interface HeaderProps {
   error: string | null;
   query: string;
   onQuery(q: string): void;
-  onSearchFocus(): void;
+  /** Search was focused or tapped (a tap on an already focused field brings the keyboard back without a focus event). */
+  onSearchStart(): void;
 }
 
 /** The sheet's header: title, when the chances are for, a warning if live data is missing, and search. */
-export function PlaceListHeader({ at, error, query, onQuery, onSearchFocus }: HeaderProps) {
+export function PlaceListHeader({ at, error, query, onQuery, onSearchStart }: HeaderProps) {
   return (
     <div className="plist-head">
-      <h2 className="psheet__title">Study spots</h2>
+      {/* Focus lands here when a closed place's row is filtered out of the list. */}
+      <h2 className="psheet__title" tabIndex={-1} data-list-title="">
+        Study spots
+      </h2>
       <p className="plist-head__sub">{listSubtitle(at)}</p>
       {error ? (
         <p className="plist-head__warn" role="status">
@@ -39,7 +43,8 @@ export function PlaceListHeader({ at, error, query, onQuery, onSearchFocus }: He
         aria-label="Search libraries and spots"
         value={query}
         onChange={e => onQuery(e.target.value)}
-        onFocus={onSearchFocus}
+        onFocus={onSearchStart}
+        onClick={onSearchStart}
         onKeyDown={e => {
           if (e.key === 'Enter') e.currentTarget.blur();
         }}

@@ -58,8 +58,6 @@ export default function MapApp() {
   const pinnedId = popup.mode === 'pinned' ? openId : null;
   const openIdRef = useRef<string | null>(null);
   const listScroll = useRef(0);
-  // Focusing search raises the sheet, except when focus is only being handed back to it.
-  const quietSearchFocus = useRef(false);
   useEffect(() => {
     openIdRef.current = openId;
   });
@@ -157,7 +155,8 @@ export default function MapApp() {
     else if (action === 'replace') window.history.replaceState(state, '');
     else if (action === 'back') window.history.back();
   }, [pinnedId, phone]);
-  // Focus follows the place: its name when it opens, its row (or the search field) when the list comes back.
+  // Focus follows the place: its name when it opens, its row (or, if search has filtered that out, the list's title) when
+  // the list comes back. Never the search field: that could open the keyboard unasked.
   const prevFocus = useRef<string | null>(null);
   useEffect(() => {
     const prev = prevFocus.current;
@@ -171,12 +170,7 @@ export default function MapApp() {
     }
     if (body) body.scrollTop = listScroll.current;
     const row = prev === null ? null : document.querySelector<HTMLElement>(`.prow[data-place="${CSS.escape(prev)}"]`);
-    if (row) row.focus({ preventScroll: true });
-    else {
-      quietSearchFocus.current = true;
-      document.querySelector<HTMLElement>('.plist-search')?.focus({ preventScroll: true });
-      quietSearchFocus.current = false;
-    }
+    (row ?? document.querySelector<HTMLElement>('[data-list-title]'))?.focus({ preventScroll: true });
   }, [openId]);
   // Crossing into the phone layout: a hover preview closes (nothing on a phone can end it), and a pinned place stays open,
   // brought to half and framed in the visible map once the sheet has measured itself.
@@ -241,6 +235,12 @@ export default function MapApp() {
     [send, phone, choosePlace],
   );
   const detailId = phone && popup.mode === 'pinned' ? openId : null;
+  // Search raises the sheet to full, so results stay above the keyboard: at once, not smoothly, so it never races the
+  // browser's own scroll that reveals the field.
+  const raiseForSearch = useCallback(() => {
+    const handle = sheet.current;
+    if (handle && handle.state() !== 'full') handle.snapTo('full', { instant: true });
+  }, []);
   const canPick = useCallback((buildingId: string) => spots.summaries.has(buildingId), [spots.summaries]);
   const sceneError = useCallback(() => setSceneFailed(true), []);
   const enterPopup = useCallback(() => send({ type: 'enterPopup' }), [send]);
@@ -342,9 +342,7 @@ export default function MapApp() {
                   error={spots.error}
                   query={query}
                   onQuery={setQuery}
-                  onSearchFocus={() => {
-                    if (!quietSearchFocus.current) sheet.current?.snapTo('full');
-                  }}
+                  onSearchStart={raiseForSearch}
                 />
               )
             }
