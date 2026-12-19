@@ -1,9 +1,8 @@
 'use client';
 
-import { MapControls, useCursor } from '@react-three/drei';
+import { useCursor } from '@react-three/drei';
 import { Canvas, events as createPointerEvents, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import {
-  type ComponentRef,
   type CSSProperties,
   type Ref,
   type RefObject,
@@ -28,6 +27,7 @@ import type { CampusData } from '@/lib/map/types';
 import { useCoarsePointer } from '@/lib/map/useCoarsePointer';
 import EdgePointers from './EdgePointers';
 import Ground from './Ground';
+import MapControls, { type MapControlsImpl } from './MapControls';
 import SceneryBuildings from './SceneryBuildings';
 import { pointerTypeOf } from './pointerType';
 import SpotBuilding, { type SpotHandlers, type SpotMotion, type SpotMotions } from './SpotBuilding';
@@ -71,7 +71,6 @@ interface Place {
   floors: number;
 }
 
-type Controls = ComponentRef<typeof MapControls>;
 type Bounds = CampusData['bounds'];
 
 // Light: a warm sky over a dark brown bounce, plus a low afternoon sun from the west-south-west, so the south and east
@@ -221,7 +220,7 @@ function Sun() {
 function FogFollowsCamera() {
   useFrame(({ camera, scene, controls }) => {
     const fog = scene.fog;
-    const target = (controls as Controls | null)?.target;
+    const target = (controls as MapControlsImpl | null)?.target;
     if (!(fog instanceof THREE.Fog) || !target) return;
     const d = camera.position.distanceTo(target);
     fog.near = d * FOG_NEAR;
@@ -240,37 +239,26 @@ interface ControlsProps {
 
 /**
  * Map-style camera, its target kept on the map. Mouse: drag pans, right-drag rotates, wheel zooms toward the cursor.
- * Touch: one finger pans, two fingers pinch-zoom (toward the fingers) and pan, no rotation.
+ * Touch: one finger pans, two fingers pinch-zoom toward the fingers and pan, no rotation. A change of input kind
+ * (a tablet docked to a mouse, devtools device mode) swaps the settings in place: the view stays where it is.
  */
 function CameraControls({ target, bounds, coarse, onStart, onEnd }: ControlsProps) {
-  const controls = useRef<Controls>(null);
-  const keepOnMap = useCallback(() => {
-    const c = controls.current;
-    if (!c) return;
-    const t = c.target;
-    const x = THREE.MathUtils.clamp(t.x, bounds.minX - EDGE_MARGIN, bounds.maxX + EDGE_MARGIN);
-    const z = THREE.MathUtils.clamp(t.z, bounds.minZ - EDGE_MARGIN, bounds.maxZ + EDGE_MARGIN);
-    if (x === t.x && z === t.z) return;
-    // Move the camera with the target so the view slides along the edge instead of turning.
-    c.object.position.x += x - t.x;
-    c.object.position.z += z - t.z;
-    t.x = x;
-    t.z = z;
-  }, [bounds]);
-  // Remounted when the input kind changes, so no setting from the other kind lingers.
-  return (
-    <MapControls
-      key={coarse ? 'touch' : 'mouse'}
-      ref={controls}
-      makeDefault
-      target={target}
-      enableDamping
-      {...controlSettings(coarse)}
-      onChange={keepOnMap}
-      onStart={onStart}
-      onEnd={onEnd}
-    />
+  const settings = useMemo(() => controlSettings(coarse), [coarse]);
+  const keepOnMap = useCallback(
+    (c: MapControlsImpl) => {
+      const t = c.target;
+      const x = THREE.MathUtils.clamp(t.x, bounds.minX - EDGE_MARGIN, bounds.maxX + EDGE_MARGIN);
+      const z = THREE.MathUtils.clamp(t.z, bounds.minZ - EDGE_MARGIN, bounds.maxZ + EDGE_MARGIN);
+      if (x === t.x && z === t.z) return;
+      // Move the camera with the target so the view slides along the edge instead of turning.
+      c.object.position.x += x - t.x;
+      c.object.position.z += z - t.z;
+      t.x = x;
+      t.z = z;
+    },
+    [bounds],
   );
+  return <MapControls target={target} settings={settings} onChange={keepOnMap} onStart={onStart} onEnd={onEnd} />;
 }
 
 interface RigProps {
@@ -285,7 +273,7 @@ const focusMove = new THREE.Vector3();
 
 /** Exposes the camera handle and runs its glides (the scene renders on demand, so each frame asks for the next). */
 function CameraRig({ handle, start, bounds, places }: RigProps) {
-  const controls = useThree(s => s.controls) as Controls | null;
+  const controls = useThree(s => s.controls) as MapControlsImpl | null;
   const camera = useThree(s => s.camera);
   const invalidate = useThree(s => s.invalidate);
   // Where the current glide is heading, and how fast it closes in (0: not gliding).
