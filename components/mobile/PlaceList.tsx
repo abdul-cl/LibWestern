@@ -87,6 +87,7 @@ export function PlaceList({ summaries, at, loading, query, onPick }: ListProps) 
                 <button
                   type="button"
                   className="prow"
+                  data-place={s.buildingId}
                   aria-label={`${s.name}, ${label}, ${percent === null ? '' : `${percent}%, `}${hours}`}
                   onClick={() => onPick(s.buildingId)}
                 >

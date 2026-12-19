@@ -7,6 +7,7 @@ import Legend from '@/components/Legend';
 import CampusCanvas, { type CampusHandle } from '@/components/map/CampusCanvas';
 import ResetViewButton from '@/components/map/ResetViewButton';
 import PhoneSheet, { type PhoneSheetHandle } from '@/components/mobile/PhoneSheet';
+import PlaceDetail, { PlaceDetailHeader } from '@/components/mobile/PlaceDetail';
 import { PlaceList, PlaceListHeader } from '@/components/mobile/PlaceList';
 import BuildingPopup, { PopupFallback } from '@/components/popup/BuildingPopup';
 import { usePopupState } from '@/components/popup/usePopupState';
@@ -14,11 +15,19 @@ import TopBar from '@/components/TopBar';
 import { createAnchorStore } from '@/lib/map/anchors';
 import { useCoarsePointer } from '@/lib/map/useCoarsePointer';
 import { usePreventPageZoom } from '@/lib/map/usePreventPageZoom';
+import { historyAction, PLACE_STATE_KEY } from '@/lib/mobile/history';
 import { type SheetState, visibleFocusY } from '@/lib/mobile/layout';
 import { usePhoneLayout } from '@/lib/mobile/usePhoneLayout';
 import { isCampusData } from '@/lib/map/validate';
 import { useSpots } from '@/lib/map/useSpots';
 import type { CampusData } from '@/lib/map/types';
+
+/** The building id of the history entry we pushed for an open place, if the current entry is one. */
+function ourEntry(): string | null {
+  const state = window.history.state as Record<string, unknown> | null;
+  const id = state?.[PLACE_STATE_KEY];
+  return typeof id === 'string' ? id : null;
+}
 
 /** A tapped building glides to this far down the map (a fraction of its height), leaving room for the popup above it. */
 const TAP_FOCUS_Y = 0.68;
@@ -46,6 +55,14 @@ export default function MapApp() {
   const [query, setQuery] = useState('');
   usePreventPageZoom();
   const openId = popup.mode === 'closed' ? null : popup.id;
+  const pinnedId = popup.mode === 'pinned' ? openId : null;
+  const openIdRef = useRef<string | null>(null);
+  const listScroll = useRef(0);
+  // Focusing search raises the sheet, except when focus is only being handed back to it.
+  const quietSearchFocus = useRef(false);
+  useEffect(() => {
+    openIdRef.current = openId;
+  });
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -77,6 +94,8 @@ export default function MapApp() {
   // the map left above it.
   const choosePlace = useCallback(
     (id: string) => {
+      // Remember where the list was, to come back to it.
+      if (openIdRef.current === null) listScroll.current = document.querySelector<HTMLElement>('.psheet__body')?.scrollTop ?? 0;
       send({ type: 'pin', id });
       setGlide(null);
       const handle = sheet.current;
@@ -88,6 +107,77 @@ export default function MapApp() {
     },
     [send],
   );
+  // The one way a place closes (Back, an empty-map tap, Esc, the popup's close button). With our history entry on top, Back
+  // does it and popstate sends the close; otherwise it closes directly.
+  const closePlace = useCallback(() => {
+    if (openIdRef.current !== null && ourEntry() !== null) window.history.back();
+    else send({ type: 'close' });
+  }, [send]);
+  const choosePlaceRef = useRef(choosePlace);
+  useEffect(() => {
+    choosePlaceRef.current = choosePlace;
+  });
+  const phoneRef = useRef(phone);
+  useEffect(() => {
+    phoneRef.current = phone;
+  });
+  // A stale entry from before a reload must not reopen an old place (browsers keep history.state across reloads).
+  useEffect(() => {
+    if (ourEntry() === null) return;
+    const rest = { ...(window.history.state as Record<string, unknown>) };
+    delete rest[PLACE_STATE_KEY];
+    window.history.replaceState(rest, '');
+  }, []);
+  // Back and Forward: an entry without a place closes any open one; with one (Forward) it opens that place.
+  useEffect(() => {
+    const onPop = () => {
+      const id = ourEntry();
+      if (id === null) send({ type: 'close' });
+      else if (phoneRef.current) choosePlaceRef.current(id);
+      else send({ type: 'pin', id });
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [send]);
+  // On phones an open place has a history entry, so Back closes it. Only phones push and replace; the entry is
+  // already in place when popstate brought the place here, and when a window crossing into the phone layout finds one.
+  const prevOpen = useRef<string | null>(null);
+  const lastPhone = useRef(phone);
+  useEffect(() => {
+    const crossed = lastPhone.current !== phone;
+    lastPhone.current = phone;
+    const prev = prevOpen.current;
+    prevOpen.current = pinnedId;
+    if (!phone) return;
+    const top = ourEntry();
+    if (top === pinnedId) return;
+    const action = historyAction(crossed ? top : prev, pinnedId, top !== null);
+    const state = { ...(window.history.state as Record<string, unknown> | null), [PLACE_STATE_KEY]: pinnedId };
+    if (action === 'push') window.history.pushState(state, '');
+    else if (action === 'replace') window.history.replaceState(state, '');
+    else if (action === 'back') window.history.back();
+  }, [pinnedId, phone]);
+  // Focus follows the place: its name when it opens, its row (or the search field) when the list comes back.
+  const prevFocus = useRef<string | null>(null);
+  useEffect(() => {
+    const prev = prevFocus.current;
+    prevFocus.current = openId;
+    if (!phoneRef.current || prev === openId) return;
+    const body = document.querySelector<HTMLElement>('.psheet__body');
+    if (openId !== null) {
+      if (body) body.scrollTop = 0;
+      document.querySelector<HTMLElement>('[data-place-title]')?.focus({ preventScroll: true });
+      return;
+    }
+    if (body) body.scrollTop = listScroll.current;
+    const row = prev === null ? null : document.querySelector<HTMLElement>(`.prow[data-place="${CSS.escape(prev)}"]`);
+    if (row) row.focus({ preventScroll: true });
+    else {
+      quietSearchFocus.current = true;
+      document.querySelector<HTMLElement>('.plist-search')?.focus({ preventScroll: true });
+      quietSearchFocus.current = false;
+    }
+  }, [openId]);
   // Crossing into the phone layout: a hover preview closes (nothing on a phone can end it), and a pinned place stays open,
   // brought to half and framed in the visible map once the sheet has measured itself.
   const popupRef = useRef(popup);
@@ -121,7 +211,7 @@ export default function MapApp() {
   const onSelect = useCallback(
     (id: string | null, touch: boolean) => {
       if (id === null) {
-        send({ type: 'close' });
+        closePlace();
         return;
       }
       if (phone) {
@@ -133,7 +223,7 @@ export default function MapApp() {
       setGlide(touch ? { id, screenY: TAP_FOCUS_Y } : null);
       send({ type: 'pin', id });
     },
-    [send, phone, choosePlace],
+    [send, phone, choosePlace, closePlace],
   );
   // A pointer at the map's edge: glide to the building, then open its popup pinned, sized for where the building lands
   // and appearing as the glide settles (with a mouse too, so it never rides in from the edge of the map).
@@ -150,8 +240,9 @@ export default function MapApp() {
     },
     [send, phone, choosePlace],
   );
+  const detailId = phone && popup.mode === 'pinned' ? openId : null;
+  const canPick = useCallback((buildingId: string) => spots.summaries.has(buildingId), [spots.summaries]);
   const sceneError = useCallback(() => setSceneFailed(true), []);
-  const close = useCallback(() => send({ type: 'close' }), [send]);
   const enterPopup = useCallback(() => send({ type: 'enterPopup' }), [send]);
   const leavePopup = useCallback(() => send({ type: 'leavePopup' }), [send]);
   const pressPopup = useCallback(() => {
@@ -161,11 +252,11 @@ export default function MapApp() {
   useEffect(() => {
     if (openId === null) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close();
+      if (e.key === 'Escape') closePlace();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [openId, close]);
+  }, [openId, closePlace]);
 
   return (
     <div className={`app${phone ? ` is-phone${sheetState === 'full' ? ' sheet-full' : ''}` : ''}`}>
@@ -212,7 +303,7 @@ export default function MapApp() {
         </div>
         {/* Outside the map stage, so scrolling and pressing in the popup never move the map. */}
         {openId && !phone ? (
-          <ErrorBoundary key={openId} fallback={<PopupFallback onClose={close} />}>
+          <ErrorBoundary key={openId} fallback={<PopupFallback onClose={closePlace} />}>
             <BuildingPopup
               buildingId={openId}
               summary={spots.summaries.get(openId)}
@@ -223,7 +314,7 @@ export default function MapApp() {
               coarse={coarse}
               glideTo={popup.mode === 'pinned' && glide?.id === openId ? glide.screenY : null}
               anchors={anchors}
-              onClose={close}
+              onClose={closePlace}
               onPointerEnter={enterPopup}
               onPointerLeave={leavePopup}
               onPress={pressPopup}
@@ -242,16 +333,36 @@ export default function MapApp() {
             ref={sheet}
             onStateChange={setSheetState}
             header={
-              <PlaceListHeader
-                at={at}
-                error={spots.error}
-                query={query}
-                onQuery={setQuery}
-                onSearchFocus={() => sheet.current?.snapTo('full')}
-              />
+              detailId ? (
+                <PlaceDetailHeader buildingId={detailId} summary={spots.summaries.get(detailId)} at={at} onBack={closePlace} />
+              ) : (
+                <PlaceListHeader
+                  at={at}
+                  error={spots.error}
+                  query={query}
+                  onQuery={setQuery}
+                  onSearchFocus={() => {
+                    if (!quietSearchFocus.current) sheet.current?.snapTo('full');
+                  }}
+                />
+              )
             }
           >
-            <PlaceList summaries={spots.summaries} at={at} loading={spots.loading} query={query} onPick={choosePlace} />
+            {detailId ? (
+              <PlaceDetail
+                key={detailId}
+                buildingId={detailId}
+                summary={spots.summaries.get(detailId)}
+                at={at}
+                loading={spots.loading}
+                error={spots.error}
+                onBack={closePlace}
+                onPick={choosePlace}
+                canPick={canPick}
+              />
+            ) : (
+              <PlaceList summaries={spots.summaries} at={at} loading={spots.loading} query={query} onPick={choosePlace} />
+            )}
           </PhoneSheet>
         ) : null}
       </main>
