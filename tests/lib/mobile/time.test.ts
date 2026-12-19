@@ -29,6 +29,34 @@ describe('timePresets', () => {
     ]);
   });
 
+  it('offers this morning 10 AM before 6 AM, like the overnight rule in the hours line', () => {
+    // 01:30 in Toronto on Saturday 19 December 2026
+    expect(timePresets(new Date('2026-12-19T06:30:00Z'))).toEqual([
+      { label: 'In 1 hour', at: '2026-12-19T02:30' },
+      { label: 'In 3 hours', at: '2026-12-19T04:30' },
+      { label: 'This morning 10 AM', at: '2026-12-19T10:00' },
+    ]);
+    // 05:59 is still before 6 AM
+    expect(timePresets(new Date('2026-12-19T10:59:00Z'))[2]).toEqual({ label: 'This morning 10 AM', at: '2026-12-19T10:00' });
+  });
+
+  it('offers tomorrow 10 AM from 6 AM on', () => {
+    // 06:00 in Toronto
+    expect(timePresets(new Date('2026-12-19T11:00:00Z'))[2]).toEqual({ label: 'Tomorrow 10 AM', at: '2026-12-20T10:00' });
+  });
+
+  it('keeps to Toronto wall time on the day the clocks go forward', () => {
+    // Sunday 14 March 2027: 2:00 AM EST becomes 3:00 AM EDT. 01:30 EST is 06:30Z.
+    expect(timePresets(new Date('2027-03-14T06:30:00Z'))).toEqual([
+      { label: 'In 1 hour', at: '2027-03-14T03:30' },
+      { label: 'In 3 hours', at: '2027-03-14T05:30' },
+      { label: 'This morning 10 AM', at: '2027-03-14T10:00' },
+    ]);
+    // 05:30 EDT is 09:30Z (still morning); 06:00 EDT is 10:00Z (tomorrow)
+    expect(timePresets(new Date('2027-03-14T09:30:00Z'))[2]).toEqual({ label: 'This morning 10 AM', at: '2027-03-14T10:00' });
+    expect(timePresets(new Date('2027-03-14T10:00:00Z'))[2]).toEqual({ label: 'Tomorrow 10 AM', at: '2027-03-15T10:00' });
+  });
+
   it('drops presets outside the bounds', () => {
     const bounds = { min: '2026-12-17T00:00', max: '2026-12-18T17:00' };
     expect(timePresets(now, bounds)).toEqual([{ label: 'In 1 hour', at: '2026-12-18T16:05' }]);

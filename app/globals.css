@@ -1131,56 +1131,6 @@ html:has(.app) body {
   font-size: 17px;
 }
 
-.app.is-phone .topbar-right {
-  flex: 1;
-  min-width: 0;
-  flex-wrap: nowrap;
-  justify-content: flex-end;
-  gap: 8px;
-  font-size: 13px;
-}
-
-.app.is-phone .topbar .btn,
-.app.is-phone .topbar .time-input {
-  padding: 4px 7px;
-  font-size: 13px;
-}
-
-.app.is-phone .topbar .btn {
-  flex: none;
-}
-
-.app.is-phone .topbar .time-input {
-  flex: 0 1 auto;
-  min-width: 0;
-  width: 11.5em;
-}
-
-.app.is-phone .link {
-  flex: none;
-}
-
-.app.is-phone .link__long {
-  display: none;
-}
-
-.app.is-phone .link__short {
-  display: inline;
-}
-
-.app.is-phone .stale {
-  display: none; /* the sheet shows the warning */
-  position: absolute;
-  top: 100%;
-  left: 0;
-  right: 0;
-  z-index: 30;
-  padding: 4px 10px;
-  font-size: 12px;
-  background: var(--panel);
-  border-bottom: 1px solid var(--border);
-}
-
 /* Phone top bar: the wordmark and a time chip; the chip opens a small panel of quick picks under the bar, above the sheet. */
 .app.is-phone .topbar--phone {
   justify-content: space-between;
@@ -1275,7 +1225,9 @@ html:has(.app) body {
   color: var(--muted);
 }
 
+/* Full width: the 640 px top-bar rules for the desktop bar's field (11.5em wide) match this one too. */
 .app.is-phone .time-panel__field .time-input {
+  width: 100%;
   min-height: 44px;
   font-size: 16px;
   padding: 0 10px;
@@ -1304,6 +1256,18 @@ html:has(.app) body {
   flex: none;
 }
 
+/* Measures the bottom safe area (env() is only readable through layout): the peek adds it, so the home indicator never
+   covers the peeking header. */
+.psheet__inset {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: env(safe-area-inset-bottom, 0px);
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .psheet__snap {
   position: absolute;
   left: 0;
@@ -1325,11 +1289,11 @@ html:has(.app) body {
   pointer-events: auto;
 }
 
-/* The header's top padding is where the handle's bar is drawn. */
+/* The header's top padding is where the handle's bar is drawn. Both sides keep clear of a landscape notch. */
 .psheet__header {
   position: relative;
   flex: none;
-  padding: 22px 16px 8px;
+  padding: 22px calc(16px + env(safe-area-inset-right)) 8px calc(16px + env(safe-area-inset-left));
 }
 
 /* The handle: a 72 x 44 button over the top of the header, drawn as the usual small bar. Tapping it steps the sheet. */
@@ -1388,7 +1352,7 @@ html:has(.app) body {
 .psheet__content {
   display: flow-root;
   min-height: 100%;
-  padding: 0 16px calc(12px + env(safe-area-inset-bottom));
+  padding: 0 calc(16px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
 }
 
 /* iOS never scrolls a pointer-events: none scroller (the sheet) from a touch on its pointer-events: auto child (the card):
@@ -1437,7 +1401,8 @@ html:has(.app) body {
   color: var(--muted);
 }
 
-.plist-head__warn {
+/* Live data is missing or out of date: one line in either header. */
+.psheet__warn {
   margin: 6px 0 0;
   font-size: 13px;
   color: var(--accent);
@@ -1739,4 +1704,33 @@ html:has(.app) body {
 .pdetail .psec__inner,
 .pdetail .is-open > .psec__body > .psec__inner {
   padding-inline: 0;
+}
+
+/* The small links (Book, Retry, the booking page) keep their look; a transparent box centred on each makes it 44 px to
+   tap. A text link stays on one line (moving down whole if need be), so the box has one line to centre on. */
+.pdetail .room__book,
+.pdetail .plink {
+  position: relative;
+}
+
+.pdetail a.plink {
+  white-space: nowrap;
+}
+
+.pdetail .room__book::before,
+.pdetail .plink::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  min-width: 100%;
+  min-height: 100%;
+  transform: translate(-50%, -50%);
+}
+
+/* A note with a link can be one 40 px line, too short for that box: its open section must not clip it. */
+.pdetail .is-open > .psec__body > .psec__inner:has(.plink) {
+  overflow: visible;
 }

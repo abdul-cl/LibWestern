@@ -59,13 +59,17 @@ export default function TopBar({ at, onAt, error }: Props) {
   );
 }
 
-/** The phone top bar: the wordmark and a time chip. The stale warning and the Data link live in the sheet. */
+/**
+ * The phone top bar: the wordmark and a time chip. The stale warning and the Data link live in the sheet. It only shows on
+ * the map page (`/`), so the wordmark is plain text: a link to the same page would drop an open place's history entry and
+ * leave a Back press that does nothing.
+ */
 export function PhoneTopBar({ at, onAt }: Pick<Props, 'at' | 'onAt'>) {
   return (
     <header className="topbar topbar--phone">
-      <Link href="/" className="brand">
+      <span className="brand">
         Lib<span>Western</span>
-      </Link>
+      </span>
       <TimeChip at={at} onAt={onAt} />
     </header>
   );

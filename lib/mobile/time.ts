@@ -1,3 +1,4 @@
+import { OVERNIGHT_UNTIL_MIN } from '@/lib/map/panel';
 import { atBounds } from '@/lib/map/time';
 import { addDaysISO, fromTorontoLocal, torontoParts } from '@/lib/time';
 
@@ -17,12 +18,19 @@ function roundedWall(d: Date): string {
   return `${p.dateISO}T${pad(Math.floor(p.minutes / 60))}:${pad(p.minutes % 60)}`;
 }
 
-/** Quick picks for the time panel; any outside `bounds` (the range the API accepts) is dropped. */
+/**
+ * Quick picks for the time panel; any outside `bounds` (the range the API accepts) is dropped. Before 6 AM (Toronto) the
+ * night still counts as the evening before, as in the hours line, so the morning pick is this morning, not tomorrow's.
+ */
 export function timePresets(now: Date, bounds: { min: string; max: string } = atBounds(now)): TimePreset[] {
+  const today = torontoParts(now);
+  const night = today.minutes < OVERNIGHT_UNTIL_MIN;
   const all: TimePreset[] = [
     { label: 'In 1 hour', at: roundedWall(new Date(now.getTime() + 60 * MINUTE_MS)) },
     { label: 'In 3 hours', at: roundedWall(new Date(now.getTime() + 180 * MINUTE_MS)) },
-    { label: 'Tomorrow 10 AM', at: `${addDaysISO(torontoParts(now).dateISO, 1)}T10:00` },
+    night
+      ? { label: 'This morning 10 AM', at: `${today.dateISO}T10:00` }
+      : { label: 'Tomorrow 10 AM', at: `${addDaysISO(today.dateISO, 1)}T10:00` },
   ];
   // Wall strings share one fixed-width format, so they compare as text.
   return all.filter(p => p.at >= bounds.min && p.at <= bounds.max);

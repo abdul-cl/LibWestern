@@ -28,7 +28,7 @@ export function PlaceListHeader({ at, error, query, onQuery, onSearchStart }: He
       </h2>
       <p className="plist-head__sub">{listSubtitle(at)}</p>
       {error ? (
-        <p className="plist-head__warn" role="status">
+        <p className="psheet__warn" role="status">
           {error}
         </p>
       ) : null}
@@ -46,7 +46,8 @@ export function PlaceListHeader({ at, error, query, onQuery, onSearchStart }: He
         onFocus={onSearchStart}
         onClick={onSearchStart}
         onKeyDown={e => {
-          if (e.key === 'Enter') e.currentTarget.blur();
+          // Enter shows the results (the keyboard goes away); not the Enter that confirms an IME composition.
+          if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.currentTarget.blur();
         }}
       />
     </div>

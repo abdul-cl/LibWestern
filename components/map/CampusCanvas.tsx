@@ -221,7 +221,10 @@ function useRouter(onHover: (id: string | null) => void, onSelect: (id: string |
   }, []);
 }
 
-/** Gives a light's shadow a new size: frees the old map so three allocates one of the new size at the next render. */
+/**
+ * Gives a light's shadow a new size. three (0.187) resizes the shadow map itself when mapSize changes (WebGLShadowMap calls
+ * setSize); freeing the old map as well is harmless: three allocates one of the new size at the next render.
+ */
 function resizeShadow(shadow: THREE.LightShadow, size: number) {
   shadow.mapSize.set(size, size);
   shadow.map?.dispose();
@@ -237,7 +240,7 @@ function Sun({ shadowMapSize }: { shadowMapSize: number }) {
     Object.assign(shadow.camera, { left: -SHADOW_REACH, right: SHADOW_REACH, top: SHADOW_REACH, bottom: -SHADOW_REACH, near: 10, far: SUN_DISTANCE * 2.2 });
     shadow.camera.updateProjectionMatrix();
   }, []);
-  // A new size only takes effect once the old shadow map is freed: three re-allocates it at the next render.
+  // A new size (the window crossed the phone breakpoint) is handed to the shadow; see resizeShadow.
   useLayoutEffect(() => {
     const shadow = light.current?.shadow;
     if (!shadow) return;

@@ -27,62 +27,104 @@ const STATES: readonly SheetState[] = ['peek', 'half', 'full'];
  */
 export default function PhoneSheet({ header, children, onStateChange, ref }: Props) {
   const scroller = useRef<HTMLDivElement>(null);
-  const [height, setHeight] = useState(0);
-  const stops = useMemo(() => sheetStops(height), [height]);
+  const insetProbe = useRef<HTMLDivElement>(null);
+  // The scroller's height and the bottom safe area (the home indicator), as last measured.
+  const [size, setSize] = useState({ height: 0, inset: 0 });
+  const { height } = size;
+  const stops = useMemo(() => sheetStops(size.height, size.inset), [size]);
   const stopsRef = useRef(stops);
   // Declared before the effects that read it, so they always see the current stops.
   useLayoutEffect(() => {
     stopsRef.current = stops;
   }, [stops]);
-  // The stop the sheet last settled on; a resize re-applies it.
+  // The stop the sheet belongs at: the one it last came to rest on, or the one snapTo is taking it to. A resize, or
+  // coming back to the page, re-applies it.
   const stateRef = useRef<SheetState>('half');
-  // The same stop for the handle button's label; it changes only when the sheet reaches another stop.
+  // The stop nearest the sheet right now, as published (data-sheet, onStateChange, the handle button's label).
   const [shown, setShown] = useState<SheetState>('half');
+  const shownRef = useRef<SheetState>('half');
   const visibleRef = useRef(-1);
   const onChange = useRef(onStateChange);
   useEffect(() => {
     onChange.current = onStateChange;
   });
 
+  const measure = useCallback(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const next = { height: el.clientHeight, inset: insetProbe.current?.getBoundingClientRect().height ?? 0 };
+    setSize(prev => (prev.height === next.height && prev.inset === next.inset ? prev : next));
+  }, []);
+
   useLayoutEffect(() => {
     const el = scroller.current;
     if (!el) return;
-    const measure = () => setHeight(el.clientHeight);
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [measure]);
 
   // Publishes the visible height on the app root and the stop on the scroller, writing only on change.
   const publish = useCallback(() => {
     const el = scroller.current;
     const st = stopsRef.current;
     if (!el || st.full <= 0) return;
-    const visible = Math.round(Math.min(st.full, Math.max(st.peek, st.peek + el.scrollTop)));
+    const top = el.scrollTop;
+    const visible = Math.round(Math.min(st.full, Math.max(st.peek, st.peek + top)));
     if (visible !== visibleRef.current) {
       visibleRef.current = visible;
       el.closest<HTMLElement>('.app')?.style.setProperty('--sheet-visible', `${visible}px`);
     }
-    const next = sheetStateAt(el.scrollTop, st);
-    if (next !== stateRef.current) {
-      stateRef.current = next;
+    const next = sheetStateAt(top, st);
+    // Resting on a stop: that is where the sheet belongs now. On the way (a swipe, or a snapTo glide) it keeps the last.
+    if (Math.abs(top - scrollTopFor(next, st)) < 1) stateRef.current = next;
+    if (next !== shownRef.current) {
+      shownRef.current = next;
       setShown(next);
       onChange.current?.(next);
     }
     if (el.dataset.sheet !== next) el.dataset.sheet = next;
   }, []);
 
-  // Start at half and, after a resize, return to the stop the sheet was on.
-  useLayoutEffect(() => {
+  // Puts the sheet back on the stop it belongs at, at once.
+  const reapply = useCallback(() => {
     const el = scroller.current;
-    if (!el || height <= 0) return;
+    if (!el || stopsRef.current.full <= 0) return;
     const wanted = stateRef.current;
     el.scrollTo({ top: scrollTopFor(wanted, stopsRef.current), behavior: 'auto' });
     publish();
     stateRef.current = wanted;
-    if (el.dataset.sheet !== wanted) el.dataset.sheet = wanted;
-  }, [height, publish]);
+  }, [publish]);
+
+  // Start at half and, when the stops change (a resize, a rotation), return to the stop the sheet was on.
+  useLayoutEffect(() => {
+    reapply();
+  }, [stops, reapply]);
+
+  // Coming back to the page (from the back-forward cache, or another tab or app): measure again and return to the stop
+  // the sheet was on, in case it moved or the window changed while the page was hidden. A new size re-applies it above.
+  useEffect(() => {
+    const back = () => {
+      const el = scroller.current;
+      if (!el) return;
+      const same = el.clientHeight === stopsRef.current.full;
+      measure();
+      if (same) reapply();
+    };
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) back();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') back();
+    };
+    window.addEventListener('pageshow', onPageShow);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pageshow', onPageShow);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [measure, reapply]);
 
   useEffect(() => {
     const el = scroller.current;
@@ -109,6 +151,8 @@ export default function PhoneSheet({ header, children, onStateChange, ref }: Pro
   const snapTo = useCallback((state: SheetState, options?: { instant?: boolean }) => {
     const el = scroller.current;
     if (!el) return;
+    // Where it belongs from now on, so a resize before it arrives takes it there, not back.
+    stateRef.current = state;
     const instant = options?.instant === true || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     el.scrollTo({ top: scrollTopFor(state, stopsRef.current), behavior: instant ? 'auto' : 'smooth' });
   }, []);
@@ -125,6 +169,7 @@ export default function PhoneSheet({ header, children, onStateChange, ref }: Pro
 
   return (
     <div className="psheet" ref={scroller} data-sheet="half">
+      <div className="psheet__inset" ref={insetProbe} aria-hidden="true" />
       <div className="psheet__spacer" style={{ height: Math.max(0, stops.full - stops.peek) }} aria-hidden="true" />
       {height > 0 &&
         STATES.map(s => <div key={s} className="psheet__snap" style={{ top: scrollTopFor(s, stops) }} aria-hidden="true" />)}

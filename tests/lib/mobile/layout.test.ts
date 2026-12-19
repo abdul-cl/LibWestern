@@ -8,6 +8,15 @@ describe('sheetStops', () => {
   it('caps the peek at 40% of a short stage', () => {
     expect(sheetStops(300)).toEqual({ peek: 120, half: 165, full: 300 });
   });
+  it('raises the peek by the bottom inset (the home indicator), so the same header shows above it', () => {
+    expect(sheetStops(800, 34)).toEqual({ peek: 170, half: 440, full: 800 });
+    expect(sheetStops(300, 21)).toEqual({ peek: 141, half: 165, full: 300 });
+  });
+  it('rounds a fractional inset and never peeks past the full height', () => {
+    expect(sheetStops(800, 20.4).peek).toBe(156);
+    expect(sheetStops(40, 34)).toEqual({ peek: 40, half: 40, full: 40 });
+    expect(sheetStops(0, 34)).toEqual({ peek: 0, half: 0, full: 0 });
+  });
 });
 
 describe('scrollTopFor', () => {

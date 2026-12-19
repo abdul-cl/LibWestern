@@ -21,8 +21,11 @@ interface Props {
   canPick?: (buildingId: string) => boolean;
 }
 
-/** The sheet's header for an open place: back to the list, the name (focused on opening), the chance and the hours. */
-export function PlaceDetailHeader({ buildingId, summary, at, onBack }: Pick<Props, 'buildingId' | 'summary' | 'at' | 'onBack'>) {
+/**
+ * The sheet's header for an open place: back to the list, the name (focused on opening), the chance and the hours, and a
+ * warning when that chance is from data a failed refresh left behind (with no data at all, the body says why instead).
+ */
+export function PlaceDetailHeader({ buildingId, summary, at, error, onBack }: Pick<Props, 'buildingId' | 'summary' | 'at' | 'error' | 'onBack'>) {
   const name = summary?.name ?? BUILDINGS.find(b => b.id === buildingId)?.name ?? buildingId;
   const best = summary?.best;
   const main = summary ? mainSpot(summary) : null;
@@ -48,6 +51,11 @@ export function PlaceDetailHeader({ buildingId, summary, at, onBack }: Pick<Prop
             </span>
             <span className="popup__conf">Estimate, confidence {best.confidence}</span>
           </div>
+          {error ? (
+            <p className="psheet__warn" role="status">
+              {error}
+            </p>
+          ) : null}
         </>
       ) : null}
     </div>

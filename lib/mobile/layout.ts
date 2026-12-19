@@ -20,9 +20,12 @@ export interface SheetStops {
 
 const ORDER: readonly SheetState[] = ['peek', 'half', 'full'];
 
-/** The stops for a sheet scroller `height` px tall. */
-export function sheetStops(height: number): SheetStops {
-  const peek = Math.min(PEEK_PX, Math.round(height * PEEK_MAX_RATIO));
+/**
+ * The stops for a sheet scroller `height` px tall. `bottomInset` (the safe area under the home indicator, in px) is added to
+ * the peek, so the same header still shows above the indicator; the peek never exceeds the full height.
+ */
+export function sheetStops(height: number, bottomInset = 0): SheetStops {
+  const peek = Math.min(height, Math.round(Math.min(PEEK_PX, height * PEEK_MAX_RATIO) + bottomInset));
   const half = Math.max(peek, Math.round(height * HALF_RATIO));
   return { peek, half, full: height };
 }

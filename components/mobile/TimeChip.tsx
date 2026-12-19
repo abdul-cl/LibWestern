@@ -51,6 +51,7 @@ export default function TimeChip({ at, onAt }: Props) {
         ref={chip}
         type="button"
         className={`time-chip${at !== null ? ' time-chip--set' : ''}`}
+        aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => (open ? close() : setOpen(true))}

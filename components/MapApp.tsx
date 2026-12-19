@@ -57,7 +57,6 @@ export default function MapApp() {
   const openId = popup.mode === 'closed' ? null : popup.id;
   const pinnedId = popup.mode === 'pinned' ? openId : null;
   const openIdRef = useRef<string | null>(null);
-  const listScroll = useRef(0);
   // A close by Back waits for its popstate (see closeAction). Meanwhile a chosen place waits too, as the popstate would
   // close it, and opens once the close is done.
   const closing = useRef(false);
@@ -101,8 +100,6 @@ export default function MapApp() {
         queued.current = id;
         return;
       }
-      // Remember where the list was, to come back to it.
-      if (openIdRef.current === null) listScroll.current = document.querySelector<HTMLElement>('.psheet__body')?.scrollTop ?? 0;
       send({ type: 'pin', id });
       setGlide(null);
       const handle = sheet.current;
@@ -196,13 +193,12 @@ export default function MapApp() {
     const prev = prevFocus.current;
     prevFocus.current = openId;
     if (!phoneRef.current || prev === openId) return;
-    const body = document.querySelector<HTMLElement>('.psheet__body');
     if (openId !== null) {
+      const body = document.querySelector<HTMLElement>('.psheet__body');
       if (body) body.scrollTop = 0;
       document.querySelector<HTMLElement>('[data-place-title]')?.focus({ preventScroll: true });
       return;
     }
-    if (body) body.scrollTop = listScroll.current;
     const row = prev === null ? null : document.querySelector<HTMLElement>(`.prow[data-place="${CSS.escape(prev)}"]`);
     (row ?? document.querySelector<HTMLElement>('[data-list-title]'))?.focus({ preventScroll: true });
   }, [openId]);
@@ -369,7 +365,13 @@ export default function MapApp() {
             onStateChange={setSheetState}
             header={
               detailId ? (
-                <PlaceDetailHeader buildingId={detailId} summary={spots.summaries.get(detailId)} at={at} onBack={closePlace} />
+                <PlaceDetailHeader
+                  buildingId={detailId}
+                  summary={spots.summaries.get(detailId)}
+                  at={at}
+                  error={spots.error}
+                  onBack={closePlace}
+                />
               ) : (
                 <PlaceListHeader
                   at={at}

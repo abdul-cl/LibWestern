@@ -56,8 +56,8 @@ export function bestPoint(points: Point[]): { index: number; percent: number } |
 }
 
 const dayFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Toronto', weekday: 'short', month: 'short', day: 'numeric' });
-/** An overnight close up to this hour (Toronto, next day) reads without the day. */
-const OVERNIGHT_UNTIL_MIN = 6 * 60;
+/** An overnight close up to this hour (Toronto, next day) reads without the day; before it, the night still counts as the evening. */
+export const OVERNIGHT_UNTIL_MIN = 6 * 60;
 
 /** "" for the viewed Toronto day, "tomorrow " for the next one, else "Mon, Jan 4, ". */
 function dayPrefix(iso: string, viewedAt: Date): string {
