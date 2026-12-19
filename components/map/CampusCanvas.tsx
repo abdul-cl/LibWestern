@@ -42,6 +42,12 @@ export interface CampusCanvasProps {
   hoveredId: string | null;
   /** The building whose popup is open: its floors come apart and its pill steps aside for the popup. */
   selectedId: string | null;
+  /**
+   * That popup is pinned (a click or tap), not a hover preview. A preview's pill stays where it was, still taking the
+   * pointer, so a pointer resting on it keeps the preview open; a pinned popup's pill follows its building out of sight
+   * and lets the pointer through to the map.
+   */
+  pinned: boolean;
   onHover(id: string | null): void;
   /** A click or tap on a building or its pill (`touch`: by a finger), or on empty map (null). */
   onSelect(id: string | null, touch: boolean): void;
@@ -346,6 +352,8 @@ interface TrackerProps {
   anchors: AnchorStore;
   /** The building whose popup is open. */
   openId: string | null;
+  /** The building whose pill stays put: the one with a hover preview open (never a pinned popup's). */
+  heldId: string | null;
 }
 
 /**
@@ -353,11 +361,13 @@ interface TrackerProps {
  * building's anchor (its top-centre) onto the stage, records it in the anchor store, keeps the building's pill on it,
  * then flushes the store so the popup (and edge pointers) follow. Allocates nothing once every pill has been seen.
  * The open building's anchor is the top of its opened stack, where its floors are heading: its popup waits there for
- * them instead of chasing them up (and flipping sides on the way). Its pill, hidden meanwhile, is left where it was
- * when the popup opened (no writes), so a pointer resting on it keeps hovering the building: R3F only hit-tests again
- * when the pointer moves, so a pill that slid out from under a still pointer would end the hover, and the preview with it.
+ * them instead of chasing them up (and flipping sides on the way). Its pill is hidden meanwhile. During a hover
+ * preview that pill is left where it was when the preview opened (no writes, `heldId`), so a pointer resting on it
+ * keeps hovering the building: R3F only hit-tests again when the pointer moves, so a pill that slid out from under a
+ * still pointer would end the hover, and the preview with it. A pinned popup's pill keeps following its building, and
+ * lets the pointer through (CSS), so no invisible pill is left behind where the building was before a glide or pan.
  */
-function AnchorTracker({ places, motions, pins, anchors, openId }: TrackerProps) {
+function AnchorTracker({ places, motions, pins, anchors, openId, heldId }: TrackerProps) {
   const written = useRef(new Map<string, PillWrite>());
   useFrame(({ camera, size }) => {
     camera.updateMatrixWorld(); // the controls moved it this frame; its matrices otherwise update only at render
@@ -370,7 +380,7 @@ function AnchorTracker({ places, motions, pins, anchors, openId }: TrackerProps)
       anchors.setAnchor(p.id, anchorFromNdc(projected.x, projected.y, behind, size.width, size.height, scratch));
       const el = pins.current.get(p.id);
       const anchor = anchors.getAnchor(p.id);
-      if (!el || !anchor || p.id === openId) continue;
+      if (!el || !anchor || p.id === heldId) continue;
       let last = written.current.get(p.id);
       if (!last) written.current.set(p.id, (last = unwrittenPill()));
       placePill(el, anchor, size.width, size.height, last);
@@ -381,7 +391,7 @@ function AnchorTracker({ places, motions, pins, anchors, openId }: TrackerProps)
 }
 
 /** The 3D campus: ground, scenery, spot buildings with floor stacks and markers, lights and the map camera. */
-export default function CampusCanvas({ campus, summaries, anchors, hoveredId, selectedId, onHover, onSelect, onGoTo, ref }: CampusCanvasProps) {
+export default function CampusCanvas({ campus, summaries, anchors, hoveredId, selectedId, pinned, onHover, onSelect, onGoTo, ref }: CampusCanvasProps) {
   const start = useMemo(() => cameraStart(campus.bounds), [campus.bounds]);
   const camera = useMemo(() => ({ position: start.position, fov: 40, near: 3, far: 9000 }), [start]);
   const spots = useMemo(
@@ -450,9 +460,9 @@ export default function CampusCanvas({ campus, summaries, anchors, hoveredId, se
             motions={motions}
           />
         ))}
-        <AnchorTracker places={places} motions={motions} pins={pins} anchors={anchors} openId={selectedId} />
+        <AnchorTracker places={places} motions={motions} pins={pins} anchors={anchors} openId={selectedId} heldId={pinned ? null : selectedId} />
       </Canvas>
-      {/* Above the canvas. Pills take pointer events but let gestures through (see useTap). */}
+      {/* Above the canvas and the edge pointers. Pills take pointer events but let gestures through (see useTap). */}
       <div className="spot-markers">
         {markers.map(({ key, id, label }) => (
           <SpotMarker
@@ -460,13 +470,13 @@ export default function CampusCanvas({ campus, summaries, anchors, hoveredId, se
             id={id}
             label={label}
             active={hoveredId === id || selectedId === id}
-            covered={selectedId === id}
+            covered={selectedId === id ? (pinned ? 'pinned' : 'preview') : null}
             handlers={router.handlers}
             pins={pins}
           />
         ))}
       </div>
-      {/* Chips pointing to study buildings that are out of view; also part of the gesture surface. */}
+      {/* Chips pointing to study buildings that are out of view, under the pills; also part of the gesture surface. */}
       <EdgePointers anchors={anchors} labels={labels} onGo={onGoTo} onOver={router.chipOver} />
     </div>
   );

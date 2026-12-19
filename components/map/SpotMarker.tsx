@@ -54,8 +54,12 @@ interface Props {
   label: MarkerLabel;
   /** Hovered or open. */
   active: boolean;
-  /** Its building's popup is showing (the popup carries the same facts): the pill fades out where it is, still taking the pointer. */
-  covered: boolean;
+  /**
+   * Its building's popup is showing (the popup carries the same facts), so the pill fades out. A hover preview's pill
+   * stays where it was and still takes the pointer, so a pointer resting on it keeps the preview open; a pinned popup's
+   * pill follows its building out of sight and lets the pointer through to the map. Null: no popup for it.
+   */
+  covered: 'preview' | 'pinned' | null;
   handlers: SpotHandlers;
   pins: MarkerPins;
 }
@@ -78,7 +82,7 @@ export default function SpotMarker({ id, label, active, covered, handlers, pins 
 
   const { name, percent, color } = label;
   return (
-    <div ref={register} className={`spot-pin${active ? ' is-active' : ''}${covered ? ' is-covered' : ''}`}>
+    <div ref={register} className={`spot-pin${active ? ' is-active' : ''}${covered ? ' is-covered' : ''}${covered === 'pinned' ? ' is-pinned' : ''}`}>
       <button
         type="button"
         className="spot-marker"

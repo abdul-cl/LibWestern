@@ -298,11 +298,16 @@ html:has(.app) body {
   transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease, opacity 160ms ease;
 }
 
-/* The open building's popup carries the same facts: its pill fades out where it is (the scene leaves it there while
-   the popup shows) and still takes the pointer, so a pointer resting on it keeps the popup open. A pill with keyboard
-   focus stays visible. */
+/* The open building's popup carries the same facts: its pill fades out. A hover preview's pill stays where it was (the
+   scene leaves it there) and still takes the pointer, so a pointer resting on it keeps the preview open. A pinned
+   popup's pill follows its building out of sight and lets the pointer through, so a tap where it was reaches the map.
+   A pill with keyboard focus stays visible, and clickable. */
 .spot-pin.is-covered > .spot-marker:not(:focus-visible) {
   opacity: 0;
+}
+
+.spot-pin.is-pinned > .spot-marker:not(:focus-visible) {
+  pointer-events: none;
 }
 
 .spot-marker::after {
@@ -360,7 +365,7 @@ html:has(.app) body {
   right: env(safe-area-inset-right);
   bottom: calc(76px + env(safe-area-inset-bottom));
   left: env(safe-area-inset-left);
-  z-index: 2;
+  z-index: 1;
   pointer-events: none;
 }
 
@@ -425,11 +430,12 @@ html:has(.app) body {
   border-radius: 50%;
 }
 
-/* Layers: markers (own stacking context) < popup < key, reset button, attribution. The popup's layer keeps it out of
-   the strip they sit in; above it, the key's open list and the attribution still show over a popup. */
+/* Layers: edge pointers < markers (own stacking context) < popup < key, reset button, attribution. A pill a chip
+   overlaps stays on top, so a tap there opens the building under the finger. The popup's layer keeps it out of the
+   strip the key and the reset button sit in; above it, the key's open list and the attribution still show over a popup. */
 .spot-markers {
   isolation: isolate;
-  z-index: 1;
+  z-index: 2;
 }
 
 .legend,

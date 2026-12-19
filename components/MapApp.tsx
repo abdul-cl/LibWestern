@@ -123,6 +123,7 @@ export default function MapApp() {
                 anchors={anchors}
                 hoveredId={popup.hoverId}
                 selectedId={openId}
+                pinned={popup.mode === 'pinned'}
                 onHover={onHover}
                 onSelect={onSelect}
                 onGoTo={onGoTo}
