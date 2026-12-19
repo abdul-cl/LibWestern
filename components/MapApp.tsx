@@ -15,7 +15,7 @@ import TopBar, { PhoneTopBar } from '@/components/TopBar';
 import { createAnchorStore } from '@/lib/map/anchors';
 import { useCoarsePointer } from '@/lib/map/useCoarsePointer';
 import { usePreventPageZoom } from '@/lib/map/usePreventPageZoom';
-import { historyAction, PLACE_STATE_KEY } from '@/lib/mobile/history';
+import { CLOSE_WAIT_MS, closeAction, PLACE_STATE_KEY, syncHistory } from '@/lib/mobile/history';
 import { type SheetState, visibleFocusY } from '@/lib/mobile/layout';
 import { usePhoneLayout } from '@/lib/mobile/usePhoneLayout';
 import { isCampusData } from '@/lib/map/validate';
@@ -58,6 +58,11 @@ export default function MapApp() {
   const pinnedId = popup.mode === 'pinned' ? openId : null;
   const openIdRef = useRef<string | null>(null);
   const listScroll = useRef(0);
+  // A close by Back waits for its popstate (see closeAction). Meanwhile a chosen place waits too, as the popstate would
+  // close it, and opens once the close is done.
+  const closing = useRef(false);
+  const queued = useRef<string | null>(null);
+  const closingTimer = useRef(0);
   useEffect(() => {
     openIdRef.current = openId;
   });
@@ -92,6 +97,10 @@ export default function MapApp() {
   // the map left above it.
   const choosePlace = useCallback(
     (id: string) => {
+      if (closing.current) {
+        queued.current = id;
+        return;
+      }
       // Remember where the list was, to come back to it.
       if (openIdRef.current === null) listScroll.current = document.querySelector<HTMLElement>('.psheet__body')?.scrollTop ?? 0;
       send({ type: 'pin', id });
@@ -108,8 +117,21 @@ export default function MapApp() {
   // The one way a place closes (Back, an empty-map tap, Esc, the popup's close button). With our history entry on top, Back
   // does it and popstate sends the close; otherwise it closes directly.
   const closePlace = useCallback(() => {
-    if (openIdRef.current !== null && ourEntry() !== null) window.history.back();
-    else send({ type: 'close' });
+    const action = closeAction(closing.current, openIdRef.current !== null, ourEntry() !== null);
+    if (action === 'wait') {
+      queued.current = null; // closing again is the latest wish: a place chosen meanwhile stays shut
+      return;
+    }
+    if (action === 'close') {
+      send({ type: 'close' });
+      return;
+    }
+    closing.current = true;
+    closingTimer.current = window.setTimeout(() => {
+      closing.current = false;
+      queued.current = null;
+    }, CLOSE_WAIT_MS);
+    window.history.back();
   }, [send]);
   const choosePlaceRef = useRef(choosePlace);
   useEffect(() => {
@@ -126,19 +148,30 @@ export default function MapApp() {
     delete rest[PLACE_STATE_KEY];
     window.history.replaceState(rest, '');
   }, []);
-  // Back and Forward: an entry without a place closes any open one; with one (Forward) it opens that place.
+  // Back and Forward: an entry without a place closes any open one; with one (Forward) it opens that place. A close by
+  // Back is done here, so closing works again, and a place chosen while it was on its way opens now with a fresh entry.
   useEffect(() => {
-    const onPop = () => {
-      const id = ourEntry();
-      if (id === null) send({ type: 'close' });
-      else if (phoneRef.current) choosePlaceRef.current(id);
+    const open = (id: string) => {
+      if (phoneRef.current) choosePlaceRef.current(id);
       else send({ type: 'pin', id });
     };
+    const onPop = () => {
+      window.clearTimeout(closingTimer.current);
+      closing.current = false;
+      const next = queued.current;
+      queued.current = null;
+      const id = ourEntry();
+      if (id === null) send({ type: 'close' });
+      else open(id);
+      if (next !== null) open(next);
+    };
     window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      window.clearTimeout(closingTimer.current);
+    };
   }, [send]);
-  // On phones an open place has a history entry, so Back closes it. Only phones push and replace; the entry is
-  // already in place when popstate brought the place here, and when a window crossing into the phone layout finds one.
+  // On phones an open place has a history entry, so Back closes it (see syncHistory).
   const prevOpen = useRef<string | null>(null);
   const lastPhone = useRef(phone);
   useEffect(() => {
@@ -146,14 +179,15 @@ export default function MapApp() {
     lastPhone.current = phone;
     const prev = prevOpen.current;
     prevOpen.current = pinnedId;
-    if (!phone) return;
-    const top = ourEntry();
-    if (top === pinnedId) return;
-    const action = historyAction(crossed ? top : prev, pinnedId, top !== null);
+    const action = syncHistory({ phone, crossed, prevOpen: prev, open: pinnedId, top: ourEntry() });
+    if (action === 'none') return;
+    if (action === 'back') {
+      window.history.back();
+      return;
+    }
     const state = { ...(window.history.state as Record<string, unknown> | null), [PLACE_STATE_KEY]: pinnedId };
     if (action === 'push') window.history.pushState(state, '');
-    else if (action === 'replace') window.history.replaceState(state, '');
-    else if (action === 'back') window.history.back();
+    else window.history.replaceState(state, '');
   }, [pinnedId, phone]);
   // Focus follows the place: its name when it opens, its row (or, if search has filtered that out, the list's title) when
   // the list comes back. Never the search field: that could open the keyboard unasked.
