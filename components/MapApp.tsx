@@ -7,6 +7,7 @@ import Legend from '@/components/Legend';
 import CampusCanvas, { type CampusHandle } from '@/components/map/CampusCanvas';
 import ResetViewButton from '@/components/map/ResetViewButton';
 import PhoneSheet, { type PhoneSheetHandle } from '@/components/mobile/PhoneSheet';
+import { PlaceList, PlaceListHeader } from '@/components/mobile/PlaceList';
 import BuildingPopup, { PopupFallback } from '@/components/popup/BuildingPopup';
 import { usePopupState } from '@/components/popup/usePopupState';
 import TopBar from '@/components/TopBar';
@@ -42,6 +43,7 @@ export default function MapApp() {
   const sheet = useRef<PhoneSheetHandle>(null);
   const mapArea = useRef<HTMLDivElement>(null);
   const [sheetState, setSheetState] = useState<SheetState>('half');
+  const [query, setQuery] = useState('');
   usePreventPageZoom();
   const openId = popup.mode === 'closed' ? null : popup.id;
 
@@ -236,8 +238,20 @@ export default function MapApp() {
           </a>
         </p>
         {phone ? (
-          <PhoneSheet ref={sheet} header={<h2 className="psheet__title">Study spots</h2>} onStateChange={setSheetState}>
-            <p className="psheet__empty">Places load here</p>
+          <PhoneSheet
+            ref={sheet}
+            onStateChange={setSheetState}
+            header={
+              <PlaceListHeader
+                at={at}
+                error={spots.error}
+                query={query}
+                onQuery={setQuery}
+                onSearchFocus={() => sheet.current?.snapTo('full')}
+              />
+            }
+          >
+            <PlaceList summaries={spots.summaries} at={at} loading={spots.loading} query={query} onPick={choosePlace} />
           </PhoneSheet>
         ) : null}
       </main>

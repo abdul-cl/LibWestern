@@ -1169,6 +1169,7 @@ html:has(.app) body {
 }
 
 .app.is-phone .stale {
+  display: none; /* the sheet shows the warning */
   position: absolute;
   top: 100%;
   left: 0;
@@ -1262,6 +1263,169 @@ html:has(.app) body {
   margin: 0;
   font-size: 14px;
   color: var(--muted);
+}
+
+/* The place list: the header's search, then quiet rows. The big percentage is the one bold thing here. */
+.plist-head__sub {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.plist-head__warn {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--accent);
+}
+
+.plist-search {
+  box-sizing: border-box;
+  width: 100%;
+  height: 44px;
+  margin-top: 10px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 16px; /* 16px stops iOS zooming the page on focus */
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  appearance: none;
+}
+
+.plist-search::placeholder {
+  color: var(--muted);
+}
+
+.plist-search:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.plist .dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.plist__rows,
+.plist__key {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.prow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 8px 0;
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.prow:active {
+  background: rgb(255 255 255 / 0.04);
+}
+
+.prow:focus-visible,
+.plist__key-btn:focus-visible,
+.plist__link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.prow__text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.prow__name {
+  font-size: 15px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.prow__hours {
+  font-size: 13px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.prow__score {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.15;
+}
+
+.prow__pct {
+  font-size: 23px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.prow__label {
+  font-size: 12px;
+}
+
+.plist__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 4px;
+}
+
+.plist__key-btn,
+.plist__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 4px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.plist__link {
+  text-decoration: underline;
+}
+
+.plist__key {
+  flex-basis: 100%;
+  order: 3;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 12px;
+  padding: 4px 4px 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.plist__key li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 /* Reset view and the attribution ride just above the sheet, and hide when it is full. */
