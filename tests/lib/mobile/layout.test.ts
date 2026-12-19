@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { scrollTopFor, sheetStateAt, sheetStops, visibleFocusY } from '@/lib/mobile/layout';
+import { handleTarget, scrollTopFor, sheetStateAt, sheetStops, visibleFocusY } from '@/lib/mobile/layout';
 
 describe('sheetStops', () => {
   it('uses the fixed peek and the half ratio on a tall stage', () => {
@@ -29,6 +29,14 @@ describe('sheetStateAt', () => {
   it('sends a tie to the lower stop', () => {
     expect(sheetStateAt(152, stops)).toBe('peek');
     expect(sheetStateAt(153, stops)).toBe('half');
+  });
+});
+
+describe('handleTarget', () => {
+  it('steps peek to half, half to full, and full back to half', () => {
+    expect(handleTarget('peek')).toBe('half');
+    expect(handleTarget('half')).toBe('full');
+    expect(handleTarget('full')).toBe('half');
   });
 });
 

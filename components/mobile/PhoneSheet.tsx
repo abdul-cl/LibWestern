@@ -1,7 +1,7 @@
 'use client';
 
 import { type ReactNode, type Ref, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { type SheetState, type SheetStops, scrollTopFor, sheetStateAt, sheetStops } from '@/lib/mobile/layout';
+import { type SheetState, type SheetStops, handleTarget, scrollTopFor, sheetStateAt, sheetStops } from '@/lib/mobile/layout';
 
 export interface PhoneSheetHandle {
   snapTo(state: SheetState): void;
@@ -22,6 +22,7 @@ const STATES: readonly SheetState[] = ['peek', 'half', 'full'];
  * The swipe-up sheet. It is a native scroll container with CSS scroll-snap stops, so momentum and accessibility come from the
  * browser and there is no drag code. The scroller itself lets touches through to the map above the card; the card takes them.
  * The card is as tall as the scroller and only its visible part (peek, half or full) shows: the spacer above it is what scrolls.
+ * The handle is a button too, stepping the sheet between stops, for keyboards, switches, and wherever swiping fails.
  */
 export default function PhoneSheet({ header, children, onStateChange, ref }: Props) {
   const scroller = useRef<HTMLDivElement>(null);
@@ -34,6 +35,8 @@ export default function PhoneSheet({ header, children, onStateChange, ref }: Pro
   }, [stops]);
   // The stop the sheet last settled on; a resize re-applies it.
   const stateRef = useRef<SheetState>('half');
+  // The same stop for the handle button's label; it changes only when the sheet reaches another stop.
+  const [shown, setShown] = useState<SheetState>('half');
   const visibleRef = useRef(-1);
   const onChange = useRef(onStateChange);
   useEffect(() => {
@@ -63,6 +66,7 @@ export default function PhoneSheet({ header, children, onStateChange, ref }: Pro
     const next = sheetStateAt(el.scrollTop, st);
     if (next !== stateRef.current) {
       stateRef.current = next;
+      setShown(next);
       onChange.current?.(next);
     }
     if (el.dataset.sheet !== next) el.dataset.sheet = next;
@@ -101,19 +105,21 @@ export default function PhoneSheet({ header, children, onStateChange, ref }: Pro
     };
   }, [publish]);
 
+  const snapTo = useCallback((state: SheetState) => {
+    const el = scroller.current;
+    if (!el) return;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollTo({ top: scrollTopFor(state, stopsRef.current), behavior: reduced ? 'auto' : 'smooth' });
+  }, []);
+
   useImperativeHandle(
     ref,
     () => ({
-      snapTo(state) {
-        const el = scroller.current;
-        if (!el) return;
-        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        el.scrollTo({ top: scrollTopFor(state, stopsRef.current), behavior: reduced ? 'auto' : 'smooth' });
-      },
+      snapTo,
       state: () => (scroller.current ? sheetStateAt(scroller.current.scrollTop, stopsRef.current) : stateRef.current),
       stops: () => stopsRef.current,
     }),
-    [],
+    [snapTo],
   );
 
   return (
@@ -122,9 +128,20 @@ export default function PhoneSheet({ header, children, onStateChange, ref }: Pro
       {height > 0 &&
         STATES.map(s => <div key={s} className="psheet__snap" style={{ top: scrollTopFor(s, stops) }} aria-hidden="true" />)}
       <section className="psheet__card" style={{ height: height || undefined }} aria-label="Study spots">
-        <div className="psheet__handle" aria-hidden="true" />
-        <div className="psheet__header">{header}</div>
-        <div className="psheet__body">{children}</div>
+        {/* The handle sits in the header, so on iOS a drag that starts on it moves the sheet too (see the iOS rules). */}
+        <div className="psheet__header">
+          <button
+            type="button"
+            className="psheet__handle"
+            aria-expanded={shown === 'full'}
+            aria-label={shown === 'full' ? 'Show less' : 'Show more'}
+            onClick={() => snapTo(handleTarget(stateRef.current))}
+          />
+          {header}
+        </div>
+        <div className="psheet__body">
+          <div className="psheet__content">{children}</div>
+        </div>
       </section>
     </div>
   );

@@ -40,6 +40,11 @@ export function sheetStateAt(scrollTop: number, stops: SheetStops): SheetState {
   return best;
 }
 
+/** Where the handle button takes the sheet: peek to half, half to full, and full back down to half. */
+export function handleTarget(state: SheetState): SheetState {
+  return state === 'half' ? 'full' : 'half';
+}
+
 /** Where a building should land (a fraction of the stage height) to sit in the middle of the map left above the sheet. */
 export function visibleFocusY(stageHeight: number, visibleMapHeight: number): number {
   const y = visibleMapHeight / 2 / stageHeight;

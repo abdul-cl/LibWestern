@@ -1325,18 +1325,44 @@ html:has(.app) body {
   pointer-events: auto;
 }
 
-.psheet__handle {
+/* The header's top padding is where the handle's bar is drawn. */
+.psheet__header {
+  position: relative;
   flex: none;
+  padding: 22px 16px 8px;
+}
+
+/* The handle: a 72 x 44 button over the top of the header, drawn as the usual small bar. Tapping it steps the sheet. */
+.psheet__handle {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 72px;
+  height: 44px;
+  margin-left: -36px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 12px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.psheet__handle::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  left: 50%;
   width: 36px;
   height: 4px;
-  margin: 8px auto 0;
+  margin-left: -18px;
   background: var(--border);
   border-radius: 2px;
 }
 
-.psheet__header {
-  flex: none;
-  padding: 10px 16px 8px;
+.psheet__handle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 .psheet__title {
@@ -1349,7 +1375,6 @@ html:has(.app) body {
 .psheet__body {
   flex: 1;
   min-height: 0;
-  padding: 0 16px calc(12px + env(safe-area-inset-bottom));
   /* clip, not hidden: a hidden box is a scroll container that swallows the swipe, so the sheet would never move. */
   overflow: clip;
 }
@@ -1357,6 +1382,46 @@ html:has(.app) body {
 .psheet[data-sheet='full'] .psheet__body {
   overflow-x: hidden;
   overflow-y: auto;
+}
+
+/* The body's content: it carries the padding and fills the body, so a touch anywhere on the body lands in it. */
+.psheet__content {
+  display: flow-root;
+  min-height: 100%;
+  padding: 0 16px calc(12px + env(safe-area-inset-bottom));
+}
+
+/* iOS never scrolls a pointer-events: none scroller (the sheet) from a touch on its pointer-events: auto child (the card):
+   https://bugs.webkit.org/show_bug.cgi?id=183870. The thread's workaround gives the touched sections a 1 px sideways
+   overflow; iOS then hands vertical drags on to the sheet. Only iOS WebKit passes this test.
+   Not on the body itself: next to overflow-x: scroll its clip would compute to hidden, which script and focus can still
+   scroll below full. The content wrapper takes it instead: its overflow-y computes to auto, but it grows with its content,
+   so it never scrolls vertically, and the body still scrolls only at full. Known cost: a possible 1 px sideways scroll. */
+@supports (-webkit-touch-callout: none) {
+  .psheet__header,
+  .psheet__content {
+    position: relative;
+    overflow-x: scroll;
+    overscroll-behavior-x: none;
+    scrollbar-width: none;
+  }
+
+  .psheet__header::-webkit-scrollbar,
+  .psheet__content::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* One pixel wider than the box, at no layout cost. */
+  .psheet__header::after,
+  .psheet__content::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: calc(100% + 1px);
+    height: 1px;
+    pointer-events: none;
+  }
 }
 
 .psheet__empty {
