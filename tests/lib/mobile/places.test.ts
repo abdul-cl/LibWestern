@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { BuildingSummary } from '@/lib/map/buildings';
-import { matchesQuery, normalizeText, rankPlaces } from '@/lib/mobile/places';
+import { hoursLine } from '@/lib/map/panel';
+import { listSubtitle, matchesQuery, normalizeText, rankPlaces } from '@/lib/mobile/places';
 
 function summary(name: string, label: string, percent: number | null, spotNames: string[] = []): BuildingSummary {
   return {
@@ -46,4 +47,24 @@ describe('matchesQuery', () => {
     expect(matchesQuery(weldon, '')).toBe(true);
     expect(matchesQuery(weldon, '  ')).toBe(true);
   });
+});
+
+describe('listSubtitle', () => {
+  test('now', () => expect(listSubtitle(null)).toBe('Seat chances right now'));
+  test('a picked Toronto time, with plain spaces', () => {
+    const s = listSubtitle('2026-12-18T15:00');
+    expect(s).toBe('Seat chances for Fri, Dec 18, 3:00 PM');
+    expect(s).not.toMatch(/[\u202f\u00a0]/);
+  });
+});
+
+describe('hoursLine separator', () => {
+  const now = new Date('2026-12-17T15:00:00Z');
+  const closed = { status: 'closed' as const, opensAt: '2026-12-17T22:00:00Z' };
+  test('phone rows pass a comma and get no dot', () => {
+    const s = hoursLine(closed, now, ', ');
+    expect(s).toBe('Closed, opens 5:00 PM');
+    expect(s).not.toContain('·');
+  });
+  test('the default is unchanged', () => expect(hoursLine(closed, now)).toBe('Closed · opens 5:00 PM'));
 });

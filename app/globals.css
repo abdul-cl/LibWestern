@@ -1334,7 +1334,7 @@ html:has(.app) body {
 }
 
 .prow:active {
-  background: rgb(255 255 255 / 0.04);
+  background: color-mix(in srgb, var(--text) 4%, transparent);
 }
 
 .prow:focus-visible,

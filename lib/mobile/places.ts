@@ -1,4 +1,5 @@
 import type { BuildingSummary } from '@/lib/map/buildings';
+import { viewedAt } from '@/lib/map/time';
 
 function byName(a: BuildingSummary, b: BuildingSummary): number {
   return a.name.localeCompare(b.name, 'en');
@@ -42,4 +43,19 @@ export function matchesQuery(summary: BuildingSummary, query: string): boolean {
   if (words.length === 0) return true;
   const haystack = normalizeText([summary.name, ...summary.views.map(v => v.spot.name)].join(' ')).split(' ');
   return words.every(w => haystack.some(h => h.startsWith(w)));
+}
+
+const whenFormat = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Toronto',
+  weekday: 'short',
+  month: 'short',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+});
+
+/** "Seat chances right now", or "Seat chances for Fri, Dec 18, 3:00 PM" (Toronto time) for a picked `at`. */
+export function listSubtitle(at: string | null, now: Date = new Date()): string {
+  if (at === null) return 'Seat chances right now';
+  return `Seat chances for ${whenFormat.format(viewedAt(at, now)).replace(/[\u202f\u00a0]/g, ' ')}`;
 }

@@ -7,22 +7,7 @@ import type { BuildingSummary } from '@/lib/map/buildings';
 import { hoursLine, mainSpot } from '@/lib/map/panel';
 import { STATUS_COLORS, statusColor } from '@/lib/map/theme';
 import { viewedAt } from '@/lib/map/time';
-import { matchesQuery, rankPlaces } from '@/lib/mobile/places';
-
-const whenFormat = new Intl.DateTimeFormat('en-US', {
-  timeZone: 'America/Toronto',
-  weekday: 'short',
-  month: 'short',
-  day: 'numeric',
-  hour: 'numeric',
-  minute: '2-digit',
-});
-
-/** "Seat chances right now", or "Seat chances for Fri, Dec 18, 3:00 PM". */
-function subtitle(at: string | null): string {
-  if (at === null) return 'Seat chances right now';
-  return `Seat chances for ${whenFormat.format(viewedAt(at, new Date())).replace(/[\u202f\u00a0]/g, ' ')}`;
-}
+import { listSubtitle, matchesQuery, rankPlaces } from '@/lib/mobile/places';
 
 interface HeaderProps {
   at: string | null;
@@ -37,7 +22,7 @@ export function PlaceListHeader({ at, error, query, onQuery, onSearchFocus }: He
   return (
     <div className="plist-head">
       <h2 className="psheet__title">Study spots</h2>
-      <p className="plist-head__sub">{subtitle(at)}</p>
+      <p className="plist-head__sub">{listSubtitle(at)}</p>
       {error ? (
         <p className="plist-head__warn" role="status">
           {error}
@@ -55,6 +40,9 @@ export function PlaceListHeader({ at, error, query, onQuery, onSearchFocus }: He
         value={query}
         onChange={e => onQuery(e.target.value)}
         onFocus={onSearchFocus}
+        onKeyDown={e => {
+          if (e.key === 'Enter') e.currentTarget.blur();
+        }}
       />
     </div>
   );
@@ -66,11 +54,6 @@ interface ListProps {
   loading: boolean;
   query: string;
   onPick(id: string): void;
-}
-
-/** "Closed · opens 5:00 PM" reads "Closed, opens 5:00 PM" here: phone copy has no "·" separators. */
-function plainHours(s: string): string {
-  return s.replace(' · ', ', ');
 }
 
 /** The ranked, filtered rows, plus the colour key and the data table link. */
@@ -96,8 +79,8 @@ export function PlaceList({ summaries, at, loading, query, onPick }: ListProps) 
         <ul className="plist__rows">
           {shown.map(s => {
             const label = s.best.label;
-            const percent = s.best.percent;
-            const hours = plainHours(hoursLine(mainSpot(s).estimate, when));
+            const percent = s.best.percent === null ? null : Math.round(s.best.percent);
+            const hours = hoursLine(mainSpot(s).estimate, when, ', ');
             const color = statusColor(label);
             return (
               <li key={s.buildingId}>
@@ -113,7 +96,7 @@ export function PlaceList({ summaries, at, loading, query, onPick }: ListProps) 
                     <span className="prow__hours">{hours}</span>
                   </span>
                   <span className="prow__score" style={{ color }}>
-                    {percent === null ? null : <span className="prow__pct">{`${Math.round(percent)}%`}</span>}
+                    {percent === null ? null : <span className="prow__pct">{`${percent}%`}</span>}
                     <span className="prow__label">{label}</span>
                   </span>
                 </button>
