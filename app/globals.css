@@ -1569,7 +1569,7 @@ html:has(.app) body {
   bottom: calc(var(--sheet-visible, 136px) + 10px);
 }
 
-/* The link stays 11 px; its hit area grows to 44 px tall. */
+/* The link stays 11 px; its hit area grows to 44 px tall, upward only, so it never reaches into the sheet's handle. */
 .app.is-phone .attribution a {
   position: relative;
 }
@@ -1579,9 +1579,10 @@ html:has(.app) body {
   position: absolute;
   left: -8px;
   right: -8px;
-  top: 50%;
+  top: auto;
+  bottom: 0;
   height: 44px;
-  transform: translateY(-50%);
+  transform: none;
 }
 
 /* A calmer map: pills show their dot and percent; the chosen building's pill adds its name. Every pill and chip keeps
