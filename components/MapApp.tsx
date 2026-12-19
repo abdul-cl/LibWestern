@@ -86,6 +86,36 @@ export default function MapApp() {
     },
     [send],
   );
+  // Crossing into the phone layout: a hover preview closes (nothing on a phone can end it), and a pinned place stays open,
+  // brought to half and framed in the visible map once the sheet has measured itself.
+  const popupRef = useRef(popup);
+  useEffect(() => {
+    popupRef.current = popup;
+  });
+  useEffect(() => {
+    if (!phone) return;
+    const now = popupRef.current;
+    if (now.mode === 'preview') {
+      send({ type: 'close' });
+      return;
+    }
+    if (now.mode !== 'pinned' || now.id === null) return;
+    const id = now.id;
+    let raf = 0;
+    let tries = 0;
+    const frame = () => {
+      const handle = sheet.current;
+      const stageH = mapArea.current?.clientHeight ?? 0;
+      if (!handle || stageH <= 0 || handle.stops().full <= 0) {
+        if (++tries < 60) raf = requestAnimationFrame(frame);
+        return;
+      }
+      handle.snapTo('half');
+      map.current?.focusBuilding(id, { screenY: visibleFocusY(stageH, stageH - handle.stops().half) });
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, [phone, send]);
   const onSelect = useCallback(
     (id: string | null, touch: boolean) => {
       if (id === null) {
