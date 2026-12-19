@@ -18,6 +18,8 @@ import type { CampusData } from '@/lib/map/types';
 
 /** A tapped building glides to this far down the map (a fraction of its height), leaving room for the popup above it. */
 const TAP_FOCUS_Y = 0.68;
+/** An edge pointer clicked with a mouse glides its building to the middle of the map. */
+const CLICK_FOCUS_Y = 0.5;
 
 export default function MapApp() {
   const [at, setAt] = useState<string | null>(null);
@@ -30,6 +32,8 @@ export default function MapApp() {
   // The building a camera glide is bringing into place, and where to: its popup is sized for that spot and appears as
   // the glide settles.
   const [glide, setGlide] = useState<{ id: string; screenY: number } | null>(null);
+  // The 3D scene could not start (e.g. no WebGL): the map area shows a card instead, and there is no view to reset.
+  const [sceneFailed, setSceneFailed] = useState(false);
   const coarse = useCoarsePointer();
   usePreventPageZoom();
   const openId = popup.mode === 'closed' ? null : popup.id;
@@ -67,15 +71,18 @@ export default function MapApp() {
     },
     [send],
   );
-  // A pointer at the map's edge: glide to the building (as a tap does on a phone), then open its popup pinned.
+  // A pointer at the map's edge: glide to the building, then open its popup pinned, sized for where the building lands
+  // and appearing as the glide settles (with a mouse too, so it never rides in from the edge of the map).
   const onGoTo = useCallback(
     (id: string, touch: boolean) => {
-      map.current?.focusBuilding(id, touch ? { screenY: TAP_FOCUS_Y } : undefined);
-      setGlide(touch ? { id, screenY: TAP_FOCUS_Y } : null);
+      const screenY = touch ? TAP_FOCUS_Y : CLICK_FOCUS_Y;
+      map.current?.focusBuilding(id, { screenY });
+      setGlide({ id, screenY });
       send({ type: 'pin', id });
     },
     [send],
   );
+  const sceneError = useCallback(() => setSceneFailed(true), []);
   const close = useCallback(() => send({ type: 'close' }), [send]);
   const enterPopup = useCallback(() => send({ type: 'enterPopup' }), [send]);
   const leavePopup = useCallback(() => send({ type: 'leavePopup' }), [send]);
@@ -115,6 +122,7 @@ export default function MapApp() {
                   </Link>
                 </div>
               }
+              onError={sceneError}
             >
               <CampusCanvas
                 ref={map}
@@ -154,7 +162,7 @@ export default function MapApp() {
           </ErrorBoundary>
         ) : null}
         <Legend />
-        {campus ? <ResetViewButton onClick={() => map.current?.resetView()} /> : null}
+        {campus && !sceneFailed ? <ResetViewButton onClick={() => map.current?.resetView()} /> : null}
         <p className="attribution">
           <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
             © OpenStreetMap contributors

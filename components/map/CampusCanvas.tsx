@@ -100,7 +100,6 @@ const SHADOW_REACH = 1600;
 const FOG_NEAR = 1.35;
 const FOG_FAR = 4;
 
-
 /** How far past the campus edge the camera target may go (m), so panning near the edge does not feel stuck. */
 const EDGE_MARGIN = 150;
 /** Camera glides close in on their goal at these rates (1/s): reset view about 500 ms to settle, focus about 450 ms. */

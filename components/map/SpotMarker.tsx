@@ -77,7 +77,8 @@ export default function SpotMarker({ id, label, active, covered, handlers, pins 
     [pins, id],
   );
 
-  // The map controls capture the pointer on the stage, so the pill's own click may never fire: taps are detected here.
+  // The map controls capture the pointer on the stage at pointerdown, so the pill never gets the pointerup and cannot
+  // rely on its click: useTap detects the tap (and stops the click that follows from reaching the scene).
   const onPointerDown = useTap(pointerType => handlers.markerTap(id, pointerType));
 
   const { name, percent, color } = label;
@@ -96,8 +97,10 @@ export default function SpotMarker({ id, label, active, covered, handlers, pins 
         }}
         onPointerDown={onPointerDown}
         onClick={e => {
-          e.stopPropagation(); // so the stage's click handling does not also pick the building behind the pill
-          if (e.detail === 0) handlers.markerTap(id, 'keyboard'); // keyboard activation; pointer taps are handled by onPointerDown
+          // Keyboard activation only (detail 0). A pointer tap was handled by useTap, whose capture-phase guard also
+          // swallowed the click after it: a stopPropagation here could not, as R3F's native listener on the stage
+          // has already read the click by the time React's onClick runs.
+          if (e.detail === 0) handlers.markerTap(id, 'keyboard');
         }}
       >
         <span className="spot-marker__dot" style={{ background: color }} />

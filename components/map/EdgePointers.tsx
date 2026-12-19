@@ -1,6 +1,6 @@
 'use client';
 
-import { type RefObject, useCallback, useEffect, useRef } from 'react';
+import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
 import type { Anchor, AnchorStore } from '@/lib/map/anchors';
 import { COMPACT_WIDTH, type EdgeInput, type EdgeOptions, chipName, createEdgeScratch, edgePointersInto, isAnchorSeen, maxEdgeChips } from '@/lib/map/edges';
 import type { MarkerLabel } from '@/lib/map/markers';
@@ -20,8 +20,6 @@ interface Box {
   stageHeight: number;
 }
 
-
-
 /** What was last written to a chip (Infinity/null: nothing yet). */
 interface ChipWrite {
   shown: boolean;
@@ -34,7 +32,7 @@ interface ChipWrite {
 
 interface ChipEls {
   pin: HTMLElement;
-  arrow: HTMLElement;
+  arrow: SVGSVGElement;
   dot: HTMLElement;
   text: HTMLElement;
   button: HTMLElement;
@@ -200,28 +198,27 @@ interface ChipProps {
 }
 
 function EdgeChip({ id, chips, onGo, onOver }: ChipProps) {
-  const register = useCallback(
-    (pin: HTMLDivElement | null) => {
-      if (!pin) return;
-      const els: ChipEls = {
-        pin,
-        arrow: pin.querySelector<HTMLElement>('.edge-chip__arrow')!,
-        dot: pin.querySelector<HTMLElement>('.edge-chip__dot')!,
-        text: pin.querySelector<HTMLElement>('.edge-chip__name')!,
-        button: pin.querySelector<HTMLElement>('.edge-chip')!,
-      };
-      chips.current.set(id, els);
-      return () => {
-        if (chips.current.get(id)?.pin === pin) chips.current.delete(id);
-      };
-    },
-    [chips, id],
-  );
-  // The map controls capture the pointer on the stage, so the chip's own click may never fire: taps are detected here.
+  const pin = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const arrow = useRef<SVGSVGElement>(null);
+  const dot = useRef<HTMLSpanElement>(null);
+  const text = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    if (!pin.current || !button.current || !arrow.current || !dot.current || !text.current) return;
+    const mine: ChipEls = { pin: pin.current, button: button.current, arrow: arrow.current, dot: dot.current, text: text.current };
+    const registry = chips.current;
+    registry.set(id, mine);
+    return () => {
+      if (registry.get(id) === mine) registry.delete(id);
+    };
+  }, [chips, id]);
+  // The map controls capture the pointer on the stage at pointerdown, so the chip never gets the pointerup and cannot
+  // rely on its click: useTap detects the tap (and stops the click that follows from reaching the scene).
   const onPointerDown = useTap(pointerType => onGo(id, pointerType === 'touch'));
   return (
-    <div ref={register} className="edge-pin">
+    <div ref={pin} className="edge-pin">
       <button
+        ref={button}
         type="button"
         className="edge-chip"
         onPointerEnter={e => {
@@ -232,15 +229,17 @@ function EdgeChip({ id, chips, onGo, onOver }: ChipProps) {
         }}
         onPointerDown={onPointerDown}
         onClick={e => {
-          e.stopPropagation();
-          if (e.detail === 0) onGo(id, false); // keyboard activation; pointer taps are handled by onPointerDown
+          // Keyboard activation only (detail 0). A pointer tap was handled by useTap, whose capture-phase guard also
+          // swallowed the click after it: a stopPropagation here could not, as R3F's native listener on the stage
+          // has already read the click by the time React's onClick runs.
+          if (e.detail === 0) onGo(id, false);
         }}
       >
-        <svg className="edge-chip__arrow" viewBox="0 0 10 10" width="10" height="10" aria-hidden="true">
+        <svg ref={arrow} className="edge-chip__arrow" viewBox="0 0 10 10" width="10" height="10" aria-hidden="true">
           <path d="M1.5 5h6.5M5 1.8 8.2 5 5 8.2" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
-        <span className="edge-chip__dot" />
-        <span className="edge-chip__name" />
+        <span ref={dot} className="edge-chip__dot" />
+        <span ref={text} className="edge-chip__name" />
       </button>
     </div>
   );
