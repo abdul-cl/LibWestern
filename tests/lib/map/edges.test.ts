@@ -4,6 +4,15 @@ import { type EdgeInput, chipName, createEdgeScratch, edgePointers, edgePointers
 const view = { top: 0, right: 800, bottom: 600, left: 0 };
 const at = (id: string, x: number, y: number, behind = false): EdgeInput => ({ id, x, y, behind });
 
+/** Whether `p` lies on the rim pointers sit on: the edges of `view` shrunk by the default inset (22 px). */
+function onRim(p: { x: number; y: number }): boolean {
+  const eps = 1e-6;
+  const [l, r, t, b] = [view.left + 22, view.right - 22, view.top + 22, view.bottom - 22];
+  const alongTopOrBottom = p.x >= l - eps && p.x <= r + eps && (Math.abs(p.y - t) < eps || Math.abs(p.y - b) < eps);
+  const alongLeftOrRight = p.y >= t - eps && p.y <= b + eps && (Math.abs(p.x - l) < eps || Math.abs(p.x - r) < eps);
+  return alongTopOrBottom || alongLeftOrRight;
+}
+
 describe('edgePointers', () => {
   test('a building inside the view, in front of the camera, gets no pointer', () => {
     expect(edgePointers([at('a', 400, 300), at('b', 10, 590), at('c', 800, 0)], view)).toEqual([]);
@@ -104,6 +113,32 @@ describe('edgePointers', () => {
     const out = edgePointers(inputs, view, { ...tiny, maxChips: 2 });
     expect(out).toHaveLength(2);
     expect(out.find(p => p.ids.length === 2)?.ids.sort()).toEqual(['left', 'top']);
+  });
+
+  test('a chip the cap merges across a corner sits on the rim along its mean angle, not inside the view', () => {
+    const tiny = { mergeX: 1, mergeY: 1 }; // only the cap merges
+    // One on the top edge near the top-right corner, one on the right edge just below that corner.
+    const out = edgePointers([at('up', 700, -5000), at('right', 5000, 250)], view, { ...tiny, maxChips: 1 });
+    expect(out).toHaveLength(1);
+    const [p] = out;
+    expect([...p.ids].sort()).toEqual(['right', 'up']);
+    expect(onRim(p)).toBe(true);
+    // It sits where its arrow points from the view centre.
+    expect(Math.atan2(p.y - 300, p.x - 400)).toBeCloseTo(p.angle, 9);
+  });
+
+  test('a chip merged by size across the top-left corner sits on the rim too', () => {
+    const [p] = edgePointers([at('up', -100, -100), at('left', -200, -100)], view);
+    expect(p.ids).toHaveLength(2);
+    expect(onRim(p)).toBe(true);
+    expect(Math.atan2(p.y - 300, p.x - 400)).toBeCloseTo(p.angle, 9);
+  });
+
+  test('every chip, merged or not, sits on the rim, whatever the cap', () => {
+    const inputs = [at('a', 700, -5000), at('b', 5000, 250), at('c', 5000, 560), at('d', 300, 9000), at('e', -900, 650), at('f', -100, -100)];
+    for (const maxChips of [1, 2, 3, 4, 6]) {
+      for (const p of edgePointers(inputs, view, { maxChips })) expect(onRim(p), `maxChips ${maxChips}: ${p.ids.join('+')}`).toBe(true);
+    }
   });
 
   test('the circular mean of angles either side of pi is pi, not 0', () => {
