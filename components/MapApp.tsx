@@ -6,12 +6,15 @@ import ErrorBoundary from '@/components/ErrorBoundary';
 import Legend from '@/components/Legend';
 import CampusCanvas, { type CampusHandle } from '@/components/map/CampusCanvas';
 import ResetViewButton from '@/components/map/ResetViewButton';
+import PhoneSheet, { type PhoneSheetHandle } from '@/components/mobile/PhoneSheet';
 import BuildingPopup, { PopupFallback } from '@/components/popup/BuildingPopup';
 import { usePopupState } from '@/components/popup/usePopupState';
 import TopBar from '@/components/TopBar';
 import { createAnchorStore } from '@/lib/map/anchors';
 import { useCoarsePointer } from '@/lib/map/useCoarsePointer';
 import { usePreventPageZoom } from '@/lib/map/usePreventPageZoom';
+import { type SheetState, visibleFocusY } from '@/lib/mobile/layout';
+import { usePhoneLayout } from '@/lib/mobile/usePhoneLayout';
 import { isCampusData } from '@/lib/map/validate';
 import { useSpots } from '@/lib/map/useSpots';
 import type { CampusData } from '@/lib/map/types';
@@ -35,6 +38,10 @@ export default function MapApp() {
   // The 3D scene could not start (e.g. no WebGL): the map area shows a card instead, and there is no view to reset.
   const [sceneFailed, setSceneFailed] = useState(false);
   const coarse = useCoarsePointer();
+  const phone = usePhoneLayout();
+  const sheet = useRef<PhoneSheetHandle>(null);
+  const mapArea = useRef<HTMLDivElement>(null);
+  const [sheetState, setSheetState] = useState<SheetState>('half');
   usePreventPageZoom();
   const openId = popup.mode === 'closed' ? null : popup.id;
 
@@ -57,11 +64,36 @@ export default function MapApp() {
   }, []);
 
   // The scene reports pointer input here; the popup state machine (lib/map/popup) decides what opens, switches and closes.
-  const onHover = useCallback((id: string | null) => send(id === null ? { type: 'leaveBuilding' } : { type: 'enterBuilding', id }), [send]);
+  const onHover = useCallback(
+    (id: string | null) => {
+      if (phone) return;
+      send(id === null ? { type: 'leaveBuilding' } : { type: 'enterBuilding', id });
+    },
+    [send, phone],
+  );
+  // On a phone the chosen place is the pinned one: the sheet rises to half and the building glides into the middle of
+  // the map left above it.
+  const choosePlace = useCallback(
+    (id: string) => {
+      send({ type: 'pin', id });
+      setGlide(null);
+      const handle = sheet.current;
+      const stageH = mapArea.current?.clientHeight ?? 0;
+      if (!handle || stageH <= 0) return;
+      const stops = handle.stops();
+      handle.snapTo('half');
+      map.current?.focusBuilding(id, { screenY: visibleFocusY(stageH, stageH - stops.half) });
+    },
+    [send],
+  );
   const onSelect = useCallback(
     (id: string | null, touch: boolean) => {
       if (id === null) {
         send({ type: 'close' });
+        return;
+      }
+      if (phone) {
+        choosePlace(id);
         return;
       }
       // A tap brings the building low on the screen first, so its popup has room above it.
@@ -69,18 +101,22 @@ export default function MapApp() {
       setGlide(touch ? { id, screenY: TAP_FOCUS_Y } : null);
       send({ type: 'pin', id });
     },
-    [send],
+    [send, phone, choosePlace],
   );
   // A pointer at the map's edge: glide to the building, then open its popup pinned, sized for where the building lands
   // and appearing as the glide settles (with a mouse too, so it never rides in from the edge of the map).
   const onGoTo = useCallback(
     (id: string, touch: boolean) => {
+      if (phone) {
+        choosePlace(id);
+        return;
+      }
       const screenY = touch ? TAP_FOCUS_Y : CLICK_FOCUS_Y;
       map.current?.focusBuilding(id, { screenY });
       setGlide({ id, screenY });
       send({ type: 'pin', id });
     },
-    [send],
+    [send, phone, choosePlace],
   );
   const sceneError = useCallback(() => setSceneFailed(true), []);
   const close = useCallback(() => send({ type: 'close' }), [send]);
@@ -100,10 +136,11 @@ export default function MapApp() {
   }, [openId, close]);
 
   return (
-    <div className="app">
+    <div className={`app${phone ? ` is-phone${sheetState === 'full' ? ' sheet-full' : ''}` : ''}`}>
       <TopBar at={at} onAt={setAt} error={spots.error} />
       <main className="map-wrap">
         <div
+          ref={mapArea}
           data-testid="map-area"
           className="map-area"
           data-hovered={popup.hoverId ?? ''}
@@ -129,7 +166,7 @@ export default function MapApp() {
                 campus={campus}
                 summaries={spots.summaries}
                 anchors={anchors}
-                hoveredId={popup.hoverId}
+                hoveredId={phone ? null : popup.hoverId}
                 selectedId={openId}
                 pinned={popup.mode === 'pinned'}
                 onHover={onHover}
@@ -142,7 +179,7 @@ export default function MapApp() {
           )}
         </div>
         {/* Outside the map stage, so scrolling and pressing in the popup never move the map. */}
-        {openId ? (
+        {openId && !phone ? (
           <ErrorBoundary key={openId} fallback={<PopupFallback onClose={close} />}>
             <BuildingPopup
               buildingId={openId}
@@ -161,13 +198,18 @@ export default function MapApp() {
             />
           </ErrorBoundary>
         ) : null}
-        <Legend />
+        {phone ? null : <Legend />}
         {campus && !sceneFailed ? <ResetViewButton onClick={() => map.current?.resetView()} /> : null}
         <p className="attribution">
           <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
             © OpenStreetMap contributors
           </a>
         </p>
+        {phone ? (
+          <PhoneSheet ref={sheet} header={<h2 className="psheet__title">Study spots</h2>} onStateChange={setSheetState}>
+            <p className="psheet__empty">Places load here</p>
+          </PhoneSheet>
+        ) : null}
       </main>
     </div>
   );

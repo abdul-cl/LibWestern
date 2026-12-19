@@ -1116,6 +1116,170 @@ html:has(.app) body {
   }
 }
 
+/* Phone layout (.app.is-phone follows usePhoneLayout, so it can never disagree with the script). The same compact top bar
+   as the 640 px rules above, for the 641-700 px band and short touch screens too. */
+.app.is-phone .topbar {
+  position: relative;
+  flex-wrap: nowrap;
+  gap: 8px;
+  height: calc(52px + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) calc(10px + env(safe-area-inset-right)) 0 calc(10px + env(safe-area-inset-left));
+}
+
+.app.is-phone .brand {
+  flex: none;
+  font-size: 17px;
+}
+
+.app.is-phone .topbar-right {
+  flex: 1;
+  min-width: 0;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.app.is-phone .topbar .btn,
+.app.is-phone .topbar .time-input {
+  padding: 4px 7px;
+  font-size: 13px;
+}
+
+.app.is-phone .topbar .btn {
+  flex: none;
+}
+
+.app.is-phone .topbar .time-input {
+  flex: 0 1 auto;
+  min-width: 0;
+  width: 11.5em;
+}
+
+.app.is-phone .link {
+  flex: none;
+}
+
+.app.is-phone .link__long {
+  display: none;
+}
+
+.app.is-phone .link__short {
+  display: inline;
+}
+
+.app.is-phone .stale {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  padding: 4px 10px;
+  font-size: 12px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+
+/* The swipe-up sheet. The scroller covers the map but lets touches through (pointer-events: none); only the card takes
+   them. It scrolls natively and snaps to peek, half and full: the spacer is what moves, and the card is as tall as the
+   scroller, so its visible part is the stop. */
+.psheet {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  pointer-events: none;
+}
+
+.psheet::-webkit-scrollbar {
+  display: none;
+}
+
+.psheet__spacer {
+  flex: none;
+}
+
+.psheet__snap {
+  position: absolute;
+  left: 0;
+  width: 100%; /* a zero-area box is ignored as a snap area, a zero-height full-width one is not */
+  height: 0;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+.psheet__card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+  border-radius: 16px 16px 0 0;
+  box-shadow: 0 -8px 28px rgb(0 0 0 / 0.45);
+  pointer-events: auto;
+}
+
+.psheet__handle {
+  flex: none;
+  width: 36px;
+  height: 4px;
+  margin: 8px auto 0;
+  background: var(--border);
+  border-radius: 2px;
+}
+
+.psheet__header {
+  flex: none;
+  padding: 10px 16px 8px;
+}
+
+.psheet__title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+  color: var(--text);
+}
+
+.psheet__body {
+  flex: 1;
+  min-height: 0;
+  padding: 0 16px calc(12px + env(safe-area-inset-bottom));
+  /* clip, not hidden: a hidden box is a scroll container that swallows the swipe, so the sheet would never move. */
+  overflow: clip;
+}
+
+.psheet[data-sheet='full'] .psheet__body {
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.psheet__empty {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+/* Reset view and the attribution ride just above the sheet, and hide when it is full. */
+.app.is-phone .reset-view {
+  width: 44px;
+  height: 44px;
+  bottom: calc(var(--sheet-visible, 136px) + 10px);
+}
+
+.app.is-phone .attribution {
+  bottom: calc(var(--sheet-visible, 136px) + 10px);
+}
+
+.app.is-phone.sheet-full .reset-view,
+.app.is-phone.sheet-full .attribution {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .popup__inner,
   .psec__body,

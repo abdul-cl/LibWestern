@@ -1,0 +1,131 @@
+'use client';
+
+import { type ReactNode, type Ref, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type SheetState, type SheetStops, scrollTopFor, sheetStateAt, sheetStops } from '@/lib/mobile/layout';
+
+export interface PhoneSheetHandle {
+  snapTo(state: SheetState): void;
+  state(): SheetState;
+  stops(): SheetStops;
+}
+
+interface Props {
+  header: ReactNode;
+  children: ReactNode;
+  onStateChange?(state: SheetState): void;
+  ref?: Ref<PhoneSheetHandle>;
+}
+
+const STATES: readonly SheetState[] = ['peek', 'half', 'full'];
+
+/**
+ * The swipe-up sheet. It is a native scroll container with CSS scroll-snap stops, so momentum and accessibility come from the
+ * browser and there is no drag code. The scroller itself lets touches through to the map above the card; the card takes them.
+ * The card is as tall as the scroller and only its visible part (peek, half or full) shows: the spacer above it is what scrolls.
+ */
+export default function PhoneSheet({ header, children, onStateChange, ref }: Props) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState(0);
+  const stops = useMemo(() => sheetStops(height), [height]);
+  const stopsRef = useRef(stops);
+  // Declared before the effects that read it, so they always see the current stops.
+  useLayoutEffect(() => {
+    stopsRef.current = stops;
+  }, [stops]);
+  // The stop the sheet last settled on; a resize re-applies it.
+  const stateRef = useRef<SheetState>('half');
+  const visibleRef = useRef(-1);
+  const onChange = useRef(onStateChange);
+  useEffect(() => {
+    onChange.current = onStateChange;
+  });
+
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const measure = () => setHeight(el.clientHeight);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  // Publishes the visible height on the app root and the stop on the scroller, writing only on change.
+  const publish = useCallback(() => {
+    const el = scroller.current;
+    const st = stopsRef.current;
+    if (!el || st.full <= 0) return;
+    const visible = Math.round(Math.min(st.full, Math.max(st.peek, st.peek + el.scrollTop)));
+    if (visible !== visibleRef.current) {
+      visibleRef.current = visible;
+      el.closest<HTMLElement>('.app')?.style.setProperty('--sheet-visible', `${visible}px`);
+    }
+    const next = sheetStateAt(el.scrollTop, st);
+    if (next !== stateRef.current) {
+      stateRef.current = next;
+      onChange.current?.(next);
+    }
+    if (el.dataset.sheet !== next) el.dataset.sheet = next;
+  }, []);
+
+  // Start at half and, after a resize, return to the stop the sheet was on.
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (!el || height <= 0) return;
+    const wanted = stateRef.current;
+    el.scrollTo({ top: scrollTopFor(wanted, stopsRef.current), behavior: 'auto' });
+    publish();
+    stateRef.current = wanted;
+    if (el.dataset.sheet !== wanted) el.dataset.sheet = wanted;
+  }, [height, publish]);
+
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    let raf = 0;
+    const onScroll = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        publish();
+      });
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    const root = el.closest<HTMLElement>('.app');
+    return () => {
+      el.removeEventListener('scroll', onScroll);
+      // A sheet that comes back (the window crosses the breakpoint again) starts at half.
+      onChange.current?.('half');
+      if (raf) cancelAnimationFrame(raf);
+      root?.style.removeProperty('--sheet-visible');
+    };
+  }, [publish]);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      snapTo(state) {
+        const el = scroller.current;
+        if (!el) return;
+        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        el.scrollTo({ top: scrollTopFor(state, stopsRef.current), behavior: reduced ? 'auto' : 'smooth' });
+      },
+      state: () => (scroller.current ? sheetStateAt(scroller.current.scrollTop, stopsRef.current) : stateRef.current),
+      stops: () => stopsRef.current,
+    }),
+    [],
+  );
+
+  return (
+    <div className="psheet" ref={scroller} data-sheet="half">
+      <div className="psheet__spacer" style={{ height: Math.max(0, stops.full - stops.peek) }} aria-hidden="true" />
+      {height > 0 &&
+        STATES.map(s => <div key={s} className="psheet__snap" style={{ top: scrollTopFor(s, stops) }} aria-hidden="true" />)}
+      <section className="psheet__card" style={{ height: height || undefined }} aria-label="Study spots">
+        <div className="psheet__handle" aria-hidden="true" />
+        <div className="psheet__header">{header}</div>
+        <div className="psheet__body">{children}</div>
+      </section>
+    </div>
+  );
+}
