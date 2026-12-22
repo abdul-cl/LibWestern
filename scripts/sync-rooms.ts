@@ -9,8 +9,12 @@ const ALLSPACES_URL = 'https://calendar.lib.uwo.ca/allspaces';
 const USER_AGENT = 'LibWestern/0.1 (+https://github.com/abdul-cl/LibWestern)';
 
 /** Decode a JS string literal body from the page (it uses \u0020-style escapes). */
-function decodeJsString(raw: string): string {
-  return JSON.parse(`"${raw}"`) as string;
+function decodeJsString(raw: string, what: string): string {
+  try {
+    return JSON.parse(`"${raw}"`) as string;
+  } catch (cause) {
+    throw new Error(`Couldn't read the ${what} from the allspaces page: "${raw}"`, { cause });
+  }
 }
 
 /**
@@ -20,7 +24,7 @@ function decodeJsString(raw: string): string {
 export function parseAllspaces(html: string): LibcalRoom[] {
   const names = new Map<number, string>();
   for (const m of html.matchAll(/resourceNameIdMap\["eid_(\d+)"\]\s*=\s*"((?:[^"\\]|\\.)*)"/g)) {
-    names.set(Number(m[1]), decodeJsString(m[2]));
+    names.set(Number(m[1]), decodeJsString(m[2], `name of room eid ${m[1]}`));
   }
 
   const rooms: LibcalRoom[] = [];
@@ -41,7 +45,7 @@ export function parseAllspaces(html: string): LibcalRoom[] {
       lid: Number(lid[1]),
       name,
       capacity: Number(capacity[1]),
-      grouping: decodeJsString(grouping[1]),
+      grouping: decodeJsString(grouping[1], `grouping of ${name} (eid ${id})`),
     });
   }
   return rooms;

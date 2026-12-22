@@ -52,6 +52,26 @@ describe('fromTorontoLocal', () => {
     expect(p.dateISO).toBe('2026-12-16');
     expect(p.minutes).toBe(23 * 60 + 45);
   });
+  it('skipped hour: 02:30 on spring forward moves an hour on, to 03:30 EDT', () => {
+    expect(fromTorontoLocal('2027-03-14 02:30').toISOString()).toBe('2027-03-14T07:30:00.000Z');
+  });
+  it('repeated hour: 01:30 on fall back is the first one (EDT)', () => {
+    expect(fromTorontoLocal('2026-11-01 01:30').toISOString()).toBe('2026-11-01T05:30:00.000Z');
+  });
+  it('fall back: exactly 01:00 is the first one, and both 01:00 instants read back as 01:00', () => {
+    expect(fromTorontoLocal('2026-11-01 01:00').toISOString()).toBe('2026-11-01T05:00:00.000Z');
+    expect(torontoParts(new Date('2026-11-01T05:00:00Z')).minutes).toBe(60);
+    expect(torontoParts(new Date('2026-11-01T06:00:00Z')).minutes).toBe(60);
+  });
+  it('rejects dates that do not exist', () => {
+    expect(() => fromTorontoLocal('2026-02-30 10:00')).toThrow();
+    expect(() => fromTorontoLocal('2027-02-29 10:00')).toThrow();
+    expect(() => fromTorontoLocal('2026-13-01 10:00')).toThrow();
+    expect(fromTorontoLocal('2028-02-29 10:00').toISOString()).toBe('2028-02-29T15:00:00.000Z');
+  });
+  it('accepts fractional seconds', () => {
+    expect(fromTorontoLocal('2026-12-16T10:00:00.250').toISOString()).toBe('2026-12-16T15:00:00.250Z');
+  });
   it('rejects malformed input', () => {
     expect(() => fromTorontoLocal('nope')).toThrow();
   });

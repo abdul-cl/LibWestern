@@ -6,6 +6,13 @@ interface Entry {
 
 const store = new Map<string, Entry>();
 
+/** Keys carry dates, so without this the map would keep every past day. */
+function evictExpired(now: number): void {
+  for (const [key, entry] of store) {
+    if (entry.expiresAt <= now) store.delete(key);
+  }
+}
+
 export interface CacheOptions<T> {
   /** Shorter ttl applied when isFailure(value) is true. */
   failTtlMs?: number;
@@ -20,6 +27,8 @@ export async function cached<T>(
 ): Promise<T> {
   const hit = store.get(key);
   if (hit && hit.expiresAt > Date.now()) return hit.promise as Promise<T>;
+
+  evictExpired(Date.now());
 
   // While in flight the entry never expires; it is re-timed once the value is known.
   const entry: Entry = { expiresAt: Infinity, promise: Promise.resolve() };
@@ -37,6 +46,10 @@ export async function cached<T>(
   entry.promise = promise;
   store.set(key, entry);
   return promise;
+}
+
+export function __cacheSize(): number {
+  return store.size;
 }
 
 export function __resetCache(): void {

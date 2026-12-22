@@ -32,6 +32,12 @@ describe('parseAllspaces', () => {
     expect(new Set(rooms.map((r) => r.eid)).size).toBe(rooms.length);
   });
 
+  test('names the room whose script cannot be parsed', () => {
+    const block = (grouping: string) => `resources.push({ eid: 5, lid: 1349, capacity: 4, grouping: "${grouping}" });`;
+    expect(() => parseAllspaces('resourceNameIdMap["eid_5"] = "Bad\\x41";' + block('g'))).toThrow(/eid 5/);
+    expect(() => parseAllspaces('resourceNameIdMap["eid_5"] = "Room A";' + block('Bad\\x41'))).toThrow(/Room A \(eid 5\)/);
+  });
+
   test('returns an empty list for a page with no resources', () => {
     expect(parseAllspaces('<html>maintenance</html>')).toEqual([]);
   });

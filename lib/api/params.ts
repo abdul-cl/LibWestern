@@ -1,13 +1,13 @@
 import { z } from 'zod';
-import { addDaysISO, fromTorontoLocal, torontoParts } from '@/lib/time';
+import { ROOM_LIDS, ROOM_WINDOW_DAYS } from '@/lib/roomWindow';
+import { addDaysISO, fromTorontoLocal, isRealDate, torontoParts } from '@/lib/time';
 import type { LatLng } from '@/lib/types';
 
 export const CACHE_CONTROL = 's-maxage=30, stale-while-revalidate=30';
-export const ROOM_LIDS: readonly number[] = [1347, 1348, 1349];
 
 const DAY_MS = 86_400_000;
 const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/i;
-const WALL_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/;
+const WALL_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/;
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
 
@@ -18,7 +18,8 @@ export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
 export function parseAt(raw: string | null, now: Date): { ok: true; at: Date } | { ok: false; error: string } {
   if (raw === null || raw === '') return { ok: true, at: now };
   let at: Date;
-  if (INSTANT.test(raw)) {
+  // Date rolls 30 February over into March instead of rejecting it.
+  if (INSTANT.test(raw) && isRealDate(raw.slice(0, 10))) {
     at = new Date(raw);
   } else if (WALL_TIME.test(raw)) {
     try {
@@ -83,13 +84,13 @@ export function parseRoomsQuery(
 ): Parsed<{ lid: number; dateISO: string }> {
   const lidRaw = params.get('lid');
   const lid = lidRaw !== null && /^\d+$/.test(lidRaw) ? Number(lidRaw) : NaN;
-  if (!ROOM_LIDS.includes(lid)) return { ok: false, error: `lid must be one of ${ROOM_LIDS.join(', ')}` };
+  if (!ROOM_LIDS.includes(lid)) return { ok: false, error: `lid must be one of ${[...ROOM_LIDS].sort().join(', ')}` };
 
   const today = torontoParts(now).dateISO;
   const dateISO = params.get('date') ?? today;
-  const valid = /^\d{4}-\d{2}-\d{2}$/.test(dateISO) && addDaysISO(dateISO, 0) === dateISO;
-  if (!valid || dateISO < today || dateISO > addDaysISO(today, 7)) {
-    return { ok: false, error: 'date must be YYYY-MM-DD, today through 7 days ahead' };
+  const valid = /^\d{4}-\d{2}-\d{2}$/.test(dateISO) && isRealDate(dateISO);
+  if (!valid || dateISO < today || dateISO > addDaysISO(today, ROOM_WINDOW_DAYS)) {
+    return { ok: false, error: `date must be YYYY-MM-DD, today through ${ROOM_WINDOW_DAYS} days ahead` };
   }
   return { ok: true, value: { lid, dateISO } };
 }
