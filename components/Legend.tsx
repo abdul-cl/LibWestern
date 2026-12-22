@@ -1,23 +1,33 @@
-'use client';
-
-import { useState } from 'react';
 import { STATUS_COLORS } from '@/lib/map/theme';
 import type { Label } from '@/lib/types';
 
 export const LEGEND_ORDER: Label[] = ['Lots of space', 'Filling up', 'Tight', 'Very unlikely', 'Closed', 'Unknown'];
 
-/** The colour key. On phones (see globals.css) it collapses into a "Key" chip that toggles the list. */
+/** The four seat chances, best first: they read as a scale. The rest are not a chance, so they stand apart. */
+const SCALE = LEGEND_ORDER.slice(0, 4);
+const APART = LEGEND_ORDER.slice(4);
+
+/** The map's colour key. Desktop only: the phone list has its own. */
 export default function Legend() {
-  const [open, setOpen] = useState(false);
   return (
-    <div className={open ? 'legend is-open' : 'legend'}>
-      <button type="button" className="legend__toggle" aria-expanded={open} aria-controls="legend-list" onClick={() => setOpen(o => !o)}>
-        Key
-      </button>
-      <ul id="legend-list" className="legend__list" aria-label="Seat chance colours">
-        {LEGEND_ORDER.map(l => (
+    <div className="legend" role="group" aria-label="Seat chance colours">
+      <div className="legend__scale">
+        <ul className="legend__steps">
+          {SCALE.map(l => (
+            <li key={l} title={l} style={{ background: STATUS_COLORS[l] }}>
+              <span className="legend__name">{l}</span>
+            </li>
+          ))}
+        </ul>
+        <div className="legend__ends" aria-hidden="true">
+          <span>{SCALE[0]}</span>
+          <span>{SCALE[SCALE.length - 1]}</span>
+        </div>
+      </div>
+      <ul className="legend__apart">
+        {APART.map(l => (
           <li key={l}>
-            <span className="dot" style={{ background: STATUS_COLORS[l] }} />
+            <span className="legend__swatch" style={{ background: STATUS_COLORS[l] }} />
             {l}
           </li>
         ))}
