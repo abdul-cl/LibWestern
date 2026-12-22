@@ -4,6 +4,7 @@ import { STATIC_SCHEDULES } from '@/data/hours';
 import { LIBCAL_ROOMS } from '@/data/rooms.generated';
 import { SPOTS } from '@/data/spots';
 import { staticLookup } from '@/lib/hours';
+import { nameWithin } from '@/lib/names';
 import hoursFeed from '../fixtures/libcal-hours.json';
 
 // Locations in the hours feed that are not places to sit:
@@ -34,7 +35,13 @@ describe('catalogue', () => {
       expect(b.coords.lng, b.id).toBeGreaterThan(-81.295);
       expect(b.coords.lng, b.id).toBeLessThan(-81.255);
     }
-    for (const s of SPOTS) if (s.coords) expect(s.coords.lat).toBeGreaterThan(42.995);
+    for (const s of SPOTS) {
+      if (!s.coords) continue;
+      expect(s.coords.lat, s.id).toBeGreaterThan(42.995);
+      expect(s.coords.lat, s.id).toBeLessThan(43.02);
+      expect(s.coords.lng, s.id).toBeGreaterThan(-81.295);
+      expect(s.coords.lng, s.id).toBeLessThan(-81.255);
+    }
   });
 
   test('every bookable-room spot has libcal.eid present in LIBCAL_ROOMS and vice versa', () => {
@@ -77,7 +84,7 @@ describe('catalogue', () => {
     expect(SPOTS.filter((s) => s.buildingId === 'weldon' && s.closed)).toEqual([]);
   });
 
-  test('spotsLid buildings match the LibCal room lids', () => {
+  test('every LibCal room lid is some building\'s spacesLid', () => {
     for (const r of LIBCAL_ROOMS) expect(BUILDINGS.some((b) => b.spacesLid === r.lid), `lid ${r.lid}`).toBe(true);
   });
 
@@ -145,5 +152,48 @@ describe('static schedules', () => {
     expect(STATIC_SCHEDULES['default-academic'].approximate).toBe(true);
     expect(STATIC_SCHEDULES['kings-library'].approximate).toBe(true);
     expect(STATIC_SCHEDULES.ucc.approximate).toBeUndefined();
+  });
+});
+
+describe('names', () => {
+  test('every building has a short name of at most 18 characters, each used once', () => {
+    const short = BUILDINGS.map((b) => b.shortName);
+    for (const b of BUILDINGS) {
+      expect(b.shortName, b.id).toBeTruthy();
+      expect(b.shortName!.length, b.id).toBeLessThanOrEqual(18);
+    }
+    expect(new Set(short).size).toBe(short.length);
+  });
+
+  test('a spot name read inside its building is never a leftover fragment', () => {
+    const byId = new Map(BUILDINGS.map((b) => [b.id, b]));
+    for (const s of SPOTS) {
+      expect(nameWithin(s.name, byId.get(s.buildingId)!), s.id).not.toMatch(/^([(&:]|(Centre|College|Building|Engineering)\b)/);
+      expect(s.name, s.id).not.toMatch(/:|\u00b7/);
+    }
+  });
+});
+
+describe('supported claims', () => {
+  test('no spot is tagged late-night: none of them has a published late closing time', () => {
+    for (const s of SPOTS) expect(s.vibe ?? [], s.id).not.toContain('late-night');
+  });
+
+  test('every bookable room lists outlets in its own array', () => {
+    const rooms = SPOTS.filter((s) => s.kind === 'bookable-room');
+    for (const s of rooms) expect(s.amenities, s.id).toContain('outlets');
+    expect(new Set(rooms.map((s) => s.amenities)).size).toBe(rooms.length);
+  });
+
+  test('spots with no source for outlets do not claim them', () => {
+    const unsupported = SPOTS.filter(
+      (s) => s.profile === 'lecture-hall' || ['pab-lounge', 'spencer-lounge', 'wirb-atrium', 'rec-centre-lounge', 'somerville-house'].includes(s.id),
+    );
+    expect(unsupported).toHaveLength(9);
+    for (const s of unsupported) expect(s.amenities, s.id).not.toContain('outlets');
+  });
+
+  test('tips carry no developer notes or unsupported hedges', () => {
+    for (const s of SPOTS) expect(s.tip ?? '', s.id).not.toMatch(/verified|published|may be|estimated|\u00b7/i);
   });
 });
