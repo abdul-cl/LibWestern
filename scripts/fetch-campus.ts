@@ -1,8 +1,8 @@
 // Regenerates public/campus.json from OpenStreetMap (Overpass API). Run: npm run campus:fetch
 // Data (c) OpenStreetMap contributors, ODbL. Never overwrites the committed file with a bad result.
-import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { CAMPUS_OVERRIDES, MAP_ALIASES } from '@/data/campus-overrides';
+import { CAMPUS_OVERRIDES, MAP_ALIASES, UNMATCHED_OK } from '@/data/campus-overrides';
 import { SPOTS } from '@/data/spots';
 import { BUILDINGS } from '@/data/buildings';
 import { centroid, clipLine, clipPolygon, heightFromTags, ORIGIN, pointInPolygon, polygonArea, project } from '@/lib/map/geo';
@@ -103,31 +103,48 @@ function stitchRings(segments: XZ[][]): XZ[][] {
   return rings;
 }
 
-/** Outer ring (first) and holes of a closed way or a multipolygon relation. */
-function rings(el: OsmElement): { ring: XZ[]; holes: XZ[][] } | null {
+interface Outline {
+  ring: XZ[];
+  holes: XZ[][];
+}
+
+/** The outlines of a closed way or a multipolygon relation, largest first, each with the holes inside it. */
+function outlines(el: OsmElement): Outline[] {
   if (el.type === 'way') {
     const g = el.geometry;
-    if (!g || g.length < 4) return null;
+    if (!g || g.length < 4) return [];
     const xz = toXZ(g);
-    if (!sameXZ(xz[0], xz[xz.length - 1])) return null;
-    return { ring: xz.slice(0, -1), holes: [] };
+    if (!sameXZ(xz[0], xz[xz.length - 1])) return [];
+    return [{ ring: xz.slice(0, -1), holes: [] }];
   }
   const members = (el.members ?? []).filter((m) => m.type === 'way' && m.geometry);
-  const outer = stitchRings(members.filter((m) => m.role === 'outer').map((m) => toXZ(m.geometry!)));
-  if (!outer.length) return null;
-  const inner = stitchRings(members.filter((m) => m.role === 'inner').map((m) => toXZ(m.geometry!)));
-  return { ring: outer[0], holes: inner };
+  const stitched = (role: string) => stitchRings(members.filter((m) => m.role === role).map((m) => toXZ(m.geometry!)));
+  const parts: Outline[] = stitched('outer')
+    .sort((a, b) => polygonArea(b) - polygonArea(a))
+    .map((ring) => ({ ring, holes: [] }));
+  for (const hole of stitched('inner')) {
+    const owner = parts.length === 1 ? parts[0] : parts.find((p) => pointInPolygon(centroid(hole), p.ring));
+    owner?.holes.push(hole);
+  }
+  return parts;
 }
 
 const MAJOR = new Set(['primary', 'secondary', 'tertiary']);
 const MINOR = new Set(['residential', 'unclassified', 'service']);
 
-function areaKind(tags: Record<string, string>): CampusArea['kind'] | null {
+function surfaceKind(tags: Record<string, string>): CampusArea['kind'] | null {
   if (tags.natural === 'water' || tags.waterway === 'riverbank') return 'water';
   if (tags.leisure === 'pitch') return 'pitch';
   if (/^(grass|recreation_ground)$/.test(tags.landuse ?? '') || /^(park|garden)$/.test(tags.leisure ?? '')) return 'grass';
-  if (tags.amenity === 'university') return 'campus'; // only when it is not also a garden or pitch
   return null;
+}
+
+/** University land counts as campus whatever its surface, so one outline can be two areas. */
+function areaKinds(tags: Record<string, string>): CampusArea['kind'][] {
+  const surface = surfaceKind(tags);
+  const kinds: CampusArea['kind'][] = tags.amenity === 'university' ? ['campus'] : [];
+  if (surface) kinds.push(surface);
+  return kinds;
 }
 
 /** The query bbox in local metres; the map's extent. */
@@ -145,7 +162,8 @@ export function buildCampusData(
   overrides: Record<string, string>,
   aliases: Record<string, string> = {},
 ): { data: CampusData; unmatched: string[] } {
-  const elements = parseElements(overpassJson);
+  // Mirrors need not agree on element order; sorting keeps the output the same for the same data.
+  const elements = parseElements(overpassJson).sort((a, b) => a.type.localeCompare(b.type) || a.id - b.id);
 
   // Overpass returns whole ways, some reaching kilometres past the bbox: clip to it.
   const rect = projectedBbox();
@@ -159,10 +177,12 @@ export function buildCampusData(
       continue;
     }
     if (tags.building !== undefined) continue;
-    const kind = areaKind(tags);
-    const r = kind && rings(el);
-    const ring = kind && r ? clipPolygon(r.ring, rect) : [];
-    if (kind && ring.length) areas.push({ kind, ring });
+    const kinds = areaKinds(tags);
+    if (!kinds.length) continue;
+    for (const outline of outlines(el)) {
+      const ring = clipPolygon(outline.ring, rect);
+      if (ring.length) for (const kind of kinds) areas.push({ kind, ring });
+    }
   }
 
   const campusRings = areas.filter((a) => a.kind === 'campus').map((a) => a.ring);
@@ -170,16 +190,19 @@ export function buildCampusData(
   for (const el of elements) {
     const tags = el.tags ?? {};
     if (tags.building === undefined) continue;
-    const r = rings(el);
-    if (!r || polygonArea(r.ring) < MIN_AREA_M2) continue;
-    const [cx, cz] = centroid(r.ring);
-    if (cx < rect.minX || cx > rect.maxX || cz < rect.minZ || cz > rect.maxZ) continue;
-    const campus = campusRings.some((c) => pointInPolygon(centroid(r.ring), c));
-    const { height, levels } = heightFromTags(tags, campus);
-    const b: CampusBuilding = { osmId: `${el.type}/${el.id}`, ring: r.ring, height, levels, campus };
-    if (tags.name) b.name = tags.name;
-    if (r.holes.length) b.holes = r.holes;
-    buildings.push(b);
+    outlines(el).forEach(({ ring, holes }, part) => {
+      if (polygonArea(ring) < MIN_AREA_M2) return;
+      const [cx, cz] = centroid(ring);
+      if (cx < rect.minX || cx > rect.maxX || cz < rect.minZ || cz > rect.maxZ) return;
+      const campus = campusRings.some((c) => pointInPolygon([cx, cz], c));
+      const { height, levels } = heightFromTags(tags, campus);
+      // The largest part keeps the plain OSM id, so overrides find it.
+      const osmId = `${el.type}/${el.id}${part ? `/${part + 1}` : ''}`;
+      const b: CampusBuilding = { osmId, ring, height, levels, campus };
+      if (tags.name) b.name = tags.name;
+      if (holes.length) b.holes = holes;
+      buildings.push(b);
+    });
   }
 
   // ---- match LibWestern buildings to footprints ----
@@ -231,6 +254,29 @@ export function buildCampusData(
     attribution: ATTRIBUTION,
   };
   return { data, unmatched };
+}
+
+/** Ids of buildings with spots that have no footprint, no alias to a matched one and no listed exemption. */
+export function missingFootprints(
+  spotBuildingIds: Iterable<string>,
+  matched: Iterable<string | undefined>,
+  aliases: Record<string, string>,
+  allowed: Record<string, string>,
+): string[] {
+  const found = new Set(matched);
+  return [...spotBuildingIds].filter((id) => !found.has(id) && !(id in allowed) && !(id in aliases && found.has(aliases[id])));
+}
+
+/** The text to write over `previous`, or null when only the timestamp would change. */
+export function nextCampusFile(data: CampusData, previous: string | null): string | null {
+  let old: Partial<CampusData> | null = null;
+  try {
+    old = JSON.parse(previous ?? 'null') as Partial<CampusData> | null;
+  } catch {
+    // An unreadable file is simply replaced.
+  }
+  const next = JSON.stringify(data);
+  return old && JSON.stringify({ ...old, generatedAt: data.generatedAt }) === next ? null : next;
 }
 
 // ---- fetching ----
@@ -292,13 +338,18 @@ async function main(): Promise<void> {
   const matched = data.buildings.filter((b) => b.buildingId).map((b) => `${b.buildingId} -> ${b.osmId}${b.name ? ` (${b.name})` : ''}`);
   const out = fileURLToPath(new URL('../public/campus.json', import.meta.url));
   mkdirSync(new URL('../public/', import.meta.url), { recursive: true });
-  const tmp = `${out}.tmp`;
-  writeFileSync(tmp, JSON.stringify(data));
-  renameSync(tmp, out);
+  const next = nextCampusFile(data, existsSync(out) ? readFileSync(out, 'utf8') : null);
+  if (next !== null) {
+    const tmp = `${out}.tmp`;
+    writeFileSync(tmp, next);
+    renameSync(tmp, out);
+  }
   console.log(`Fetched via ${endpoint}`);
-  console.log(`Wrote ${data.buildings.length} buildings, ${data.roads.length} roads, ${data.areas.length} areas to ${out}`);
+  console.log(`${next === null ? 'Unchanged:' : 'Wrote'} ${data.buildings.length} buildings, ${data.roads.length} roads, ${data.areas.length} areas in ${out}`);
   console.log(`Matched (${matched.length}):\n  ${matched.join('\n  ')}`);
   console.log(`Unmatched (${unmatched.length}): ${unmatched.join(', ') || 'none'}`);
+  const missing = missingFootprints(withSpots, data.buildings.map((b) => b.buildingId), MAP_ALIASES, UNMATCHED_OK);
+  if (missing.length) console.log(`No footprint or exemption for: ${missing.join(', ')}`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

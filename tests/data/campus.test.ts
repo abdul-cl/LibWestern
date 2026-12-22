@@ -4,7 +4,7 @@ import { MAP_ALIASES, UNMATCHED_OK } from '@/data/campus-overrides';
 import { BUILDINGS } from '@/data/buildings';
 import { SPOTS } from '@/data/spots';
 import { project } from '@/lib/map/geo';
-import { BBOX } from '@/scripts/fetch-campus';
+import { BBOX, missingFootprints } from '@/scripts/fetch-campus';
 import type { CampusData } from '@/lib/map/types';
 
 const path = new URL('../../public/campus.json', import.meta.url);
@@ -22,11 +22,11 @@ describe('public/campus.json', () => {
   test('every building that has spots has a footprint, or an explicit reasoned exemption', () => {
     const matched = new Set(campus.buildings.map((b) => b.buildingId).filter((id): id is string => !!id));
     const withSpots = [...new Set(SPOTS.map((s) => s.buildingId))];
-    const missing = withSpots.filter((id) => !matched.has(id) && !(id in UNMATCHED_OK) && !(id in MAP_ALIASES && matched.has(MAP_ALIASES[id])));
-    expect(missing).toEqual([]);
+    expect(missingFootprints(withSpots, matched, MAP_ALIASES, UNMATCHED_OK)).toEqual([]);
     for (const [id, reason] of Object.entries(UNMATCHED_OK)) {
       expect(BUILDINGS.some((b) => b.id === id), `${id} is not a known building`).toBe(true);
       expect(reason.trim().length, `${id} needs a reason`).toBeGreaterThan(10);
+      expect(matched.has(id), `${id} has a footprint now, so drop its exemption`).toBe(false);
     }
   });
 

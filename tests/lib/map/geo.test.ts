@@ -40,6 +40,27 @@ describe('polygons', () => {
     expect(pointInPolygon([5, 8], concave)).toBe(false); // inside the U's notch
     expect(pointInPolygon([5, 2], concave)).toBe(true);
   });
+
+  test('pointInPolygon just either side of each edge, in either winding', () => {
+    for (const ring of [square, [...square].reverse()]) {
+      for (const p of [[0.1, 5], [9.9, 5], [5, 0.1], [5, 9.9]] as XZ[]) expect(pointInPolygon(p, ring)).toBe(true);
+      for (const p of [[-0.1, 5], [10.1, 5], [5, -0.1], [5, 10.1]] as XZ[]) expect(pointInPolygon(p, ring)).toBe(false);
+    }
+  });
+
+  test('pointInPolygon counts a ray through a vertex once', () => {
+    const diamond: XZ[] = [[5, 0], [10, 5], [5, 10], [0, 5]];
+    expect(pointInPolygon([2, 5], diamond)).toBe(true);
+    expect(pointInPolygon([-2, 5], diamond)).toBe(false);
+    expect(pointInPolygon([-2, 0], diamond)).toBe(false); // grazes the bottom tip
+    expect(pointInPolygon([-2, 10], diamond)).toBe(false); // grazes the top tip
+  });
+
+  test('pointInPolygon level with a horizontal edge but beside the ring is outside', () => {
+    expect(pointInPolygon([-5, 4], concave)).toBe(false);
+    expect(pointInPolygon([2, 4], concave)).toBe(true); // level with the notch floor, in the left arm
+    expect(pointInPolygon([8, 4], concave)).toBe(true);
+  });
 });
 
 describe('heightFromTags', () => {
@@ -59,6 +80,24 @@ describe('heightFromTags', () => {
   test('everything else defaults to 2 levels, unless inside a campus polygon', () => {
     expect(heightFromTags({ building: 'house' })).toEqual({ height: 7, levels: 2 });
     expect(heightFromTags({ building: 'yes' }, true)).toEqual({ height: 10.5, levels: 3 });
+  });
+
+  test('a decimal comma', () => {
+    expect(heightFromTags({ height: '12,5' })).toEqual({ height: 12.5, levels: 4 });
+    expect(heightFromTags({ height: '12,5 m' })).toEqual({ height: 12.5, levels: 4 });
+  });
+
+  test('feet, with or without inches, become metres to 0.1', () => {
+    expect(heightFromTags({ height: "40'" }).height).toBe(12.2);
+    expect(heightFromTags({ height: '40 ft' }).height).toBe(12.2);
+    expect(heightFromTags({ height: '40 feet' }).height).toBe(12.2);
+    expect(heightFromTags({ height: `40'6"` }).height).toBe(12.3);
+  });
+
+  test('a junk height is ignored in favour of the other tags', () => {
+    for (const height of ['', 'tall', '12;15', '12-15', '1,200', '12abc', 'approx 12', '-4', '0', `'6"`]) {
+      expect(heightFromTags({ height, 'building:levels': '4' }), height).toEqual({ height: 14, levels: 4 });
+    }
   });
 
   test('a tiny height still gives at least one level', () => {
@@ -90,6 +129,27 @@ describe('clipping', () => {
       [[2, 5], [10, 5]],
       [[10, 8], [8, 8]],
     ]);
+  });
+
+  test('rounding never leaves a repeated vertex in a ring, including across the closing edge', () => {
+    expect(clipPolygon([[1, 1], [5, 1], [5.01, 1.01], [5, 5], [1.02, 1.02]], rect)).toEqual([[1, 1], [5, 1], [5, 5]]);
+  });
+
+  test('a ring clipped or rounded down to nothing is dropped', () => {
+    expect(clipPolygon([[10, 2], [15, 2], [15, 8], [10, 8]], rect)).toEqual([]); // only shares an edge
+    expect(clipPolygon([[10, 10], [15, 10], [15, 15]], rect)).toEqual([]); // only touches a corner
+    expect(clipPolygon([[1, 1], [1.01, 1], [1.01, 1.01]], rect)).toEqual([]);
+  });
+
+  test('a line that only touches the rectangle leaves no zero-length piece', () => {
+    expect(clipLine([[-5, 5], [5, -5]], rect)).toEqual([]);
+    expect(clipLine([[10, 5], [15, 5]], rect)).toEqual([]);
+    expect(clipLine([[3, 3], [3, 3]], rect)).toEqual([]);
+  });
+
+  test('a line piece never repeats a point', () => {
+    expect(clipLine([[1, 1], [1, 1], [2, 2], [2.01, 2.01], [3, 1]], rect)).toEqual([[[1, 1], [2, 2], [3, 1]]]);
+    expect(clipLine([[5, 5], [10, 5], [15, 5]], rect)).toEqual([[[5, 5], [10, 5]]]);
   });
 
   test('a line wholly outside is dropped; one inside is kept whole', () => {

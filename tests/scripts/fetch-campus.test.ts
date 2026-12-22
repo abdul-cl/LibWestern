@@ -1,6 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import { buildCampusData, ENDPOINTS, fetchOverpass, projectedBbox, type FetchDeps } from '@/scripts/fetch-campus';
+import {
+  buildCampusData,
+  ENDPOINTS,
+  fetchOverpass,
+  missingFootprints,
+  nextCampusFile,
+  projectedBbox,
+  type FetchDeps,
+} from '@/scripts/fetch-campus';
 import { centroid, ORIGIN } from '@/lib/map/geo';
 import type { Building } from '@/lib/types';
 import type { XZ } from '@/lib/map/types';
@@ -129,6 +137,111 @@ describe('buildCampusData: matching', () => {
     const { data, unmatched } = buildCampusData(fixture, [lw('b-far', inside), lw('a-near', nearer)], {});
     expect(data.buildings.find((b) => b.osmId === WELDON)?.buildingId).toBe('a-near');
     expect(unmatched).toEqual(['b-far']);
+  });
+});
+
+// Synthetic elements in local metres, for shapes the captured fixture does not contain.
+const geom = (pts: XZ[]) => pts.map((p) => { const { lat, lng } = unproject(p); return { lat, lon: lng }; });
+const box = (x: number, z: number, size: number): XZ[] => [[x, z], [x + size, z], [x + size, z + size], [x, z + size], [x, z]];
+const way = (id: number, tags: Record<string, string>, pts: XZ[]) => ({ type: 'way', id, tags, geometry: geom(pts) });
+const relation = (id: number, tags: Record<string, string>, members: Array<[string, XZ[]]>) => ({
+  type: 'relation',
+  id,
+  tags,
+  members: members.map(([role, pts]) => ({ type: 'way', role, geometry: geom(pts) })),
+});
+const build = (...elements: unknown[]) => buildCampusData({ elements }, [], {}).data;
+
+describe('buildCampusData: university land', () => {
+  test.each([
+    ['grass', { landuse: 'grass' }],
+    ['pitch', { leisure: 'pitch' }],
+    ['grass', { leisure: 'garden' }],
+  ] as const)('tagged as %s is drawn as that and still counts as campus', (kind, surface) => {
+    const data = build(way(1, { amenity: 'university', ...surface }, box(0, 0, 100)), way(2, { building: 'yes' }, box(10, 10, 20)));
+    expect(data.areas.map((a) => a.kind).sort()).toEqual(['campus', kind].sort());
+    expect(data.buildings[0].campus).toBe(true);
+  });
+});
+
+describe('buildCampusData: multi-part outlines', () => {
+  const small = box(0, 0, 20);
+  const big = box(100, 0, 60);
+  const hole = box(110, 10, 10);
+
+  test('an outline split across several ways is stitched, whichever way each runs', () => {
+    const data = build(
+      relation(5, { building: 'yes' }, [
+        ['outer', [[0, 0], [20, 0], [20, 20]]],
+        ['outer', [[0, 0], [0, 20], [20, 20]]],
+      ]),
+    );
+    expect(data.buildings).toHaveLength(1);
+    expect(data.buildings[0].ring).toHaveLength(4);
+  });
+
+  test('every outer ring becomes a footprint, the largest keeping the plain id, and holes stay with their ring', () => {
+    const data = build(relation(5, { building: 'yes', name: 'Twin' }, [['outer', small], ['outer', big], ['inner', hole]]));
+    expect(data.buildings.map((b) => [b.osmId, b.name, b.holes?.length ?? 0])).toEqual([
+      ['relation/5', 'Twin', 1],
+      ['relation/5/2', 'Twin', 0],
+    ]);
+  });
+
+  test('an override to a multi-part relation claims its largest part', () => {
+    const json = { elements: [relation(5, { building: 'yes' }, [['outer', small], ['outer', big]])] };
+    const { data } = buildCampusData(json, [lw('x', [0, 0])], { x: 'relation/5' });
+    expect(data.buildings.map((b) => [b.osmId, b.buildingId])).toEqual([
+      ['relation/5', 'x'],
+      ['relation/5/2', undefined],
+    ]);
+  });
+
+  test('every part of a multi-part university outline counts as campus', () => {
+    const data = build(
+      relation(5, { amenity: 'university' }, [['outer', small], ['outer', big]]),
+      way(1, { building: 'yes' }, box(5, 5, 8)),
+      way(2, { building: 'yes' }, box(130, 30, 8)),
+    );
+    expect(data.areas.map((a) => a.kind)).toEqual(['campus', 'campus']);
+    expect(data.buildings.map((b) => b.campus)).toEqual([true, true]);
+  });
+});
+
+describe('regenerating', () => {
+  const elements = [
+    way(2, { building: 'yes' }, box(50, 50, 20)),
+    way(1, { building: 'yes' }, box(0, 0, 20)),
+    way(3, { landuse: 'grass' }, box(0, 100, 20)),
+  ];
+
+  test('the order a mirror returns elements in does not change the output', () => {
+    const at = (els: unknown[]) => ({ ...build(...els), generatedAt: '' });
+    expect(at([...elements].reverse())).toEqual(at(elements));
+  });
+
+  test('unchanged data keeps the existing file, whatever the time', () => {
+    const old = JSON.stringify({ ...build(...elements), generatedAt: '2020-01-01T00:00:00.000Z' });
+    expect(nextCampusFile(build(...elements), old)).toBeNull();
+  });
+
+  test('changed data, no file, or an unreadable file is written', () => {
+    const data = build(...elements);
+    const old = JSON.stringify(build(elements[0]));
+    for (const previous of [old, null, 'not json', 'null']) expect(nextCampusFile(data, previous)).toBe(JSON.stringify(data));
+  });
+});
+
+describe('missingFootprints', () => {
+  const aliases = { ivey: 'business' };
+
+  test('lists spot buildings with no footprint of their own, alias or exemption', () => {
+    const ids = ['weldon', 'ivey', 'annex', 'ghost'];
+    expect(missingFootprints(ids, ['weldon', 'business'], aliases, { annex: 'inside another building' })).toEqual(['ghost']);
+  });
+
+  test('an alias to an unmatched building is still missing', () => {
+    expect(missingFootprints(['ivey'], [], aliases, {})).toEqual(['ivey']);
   });
 });
 

@@ -61,9 +61,25 @@ export function pointInPolygon(p: XZ, ring: XZ[]): boolean {
 const LEVEL_HEIGHT = 3.5;
 const INSTITUTIONAL = new Set(['university', 'college', 'school', 'library', 'public', 'civic']);
 
+const METRIC = /^(\d+(?:\.\d+)?|\d+,\d{1,2})\s*(?:m|metres?|meters?)?$/i;
+const IMPERIAL = /^(\d+(?:\.\d+)?|\d+,\d{1,2})\s*(?:'|\u2032|ft|feet|foot)\s*(?:(\d+(?:\.\d+)?)\s*(?:"|\u2033|in)?)?$/i;
+const METRES_PER_FOOT = 0.3048;
+
+const decimal = (s: string): number => Number(s.replace(',', '.'));
+
+/** An OSM height value in metres, or NaN. One or two digits after a comma are decimals; "1,200" is ambiguous, so junk. */
+function parseHeight(value: string): number {
+  const v = value.trim();
+  const metric = METRIC.exec(v);
+  if (metric) return decimal(metric[1]);
+  const imperial = IMPERIAL.exec(v);
+  if (!imperial) return NaN;
+  return round((decimal(imperial[1]) + Number(imperial[2] ?? 0) / 12) * METRES_PER_FOOT);
+}
+
 /** Building height (m) and storey count from OSM tags. */
 export function heightFromTags(tags: Record<string, string>, inCampus = false): { height: number; levels: number } {
-  const h = parseFloat(tags.height ?? '');
+  const h = parseHeight(tags.height ?? '');
   if (Number.isFinite(h) && h > 0) return { height: h, levels: Math.max(1, Math.round(h / LEVEL_HEIGHT)) };
   const l = parseFloat(tags['building:levels'] ?? '');
   if (Number.isFinite(l) && l > 0) {
@@ -78,7 +94,9 @@ export interface Rect { minX: number; maxX: number; minZ: number; maxZ: number }
 
 const round = (n: number): number => Math.round(n * 10) / 10 + 0;
 
-/** Sutherland-Hodgman clip of a ring to a rectangle. Returns [] when nothing is left. */
+const samePoint = (a: XZ, b: XZ): boolean => a[0] === b[0] && a[1] === b[1];
+
+/** Sutherland-Hodgman clip of a ring to a rectangle. Returns [] when no area is left. */
 export function clipPolygon(ring: XZ[], r: Rect): XZ[] {
   type Edge = { inside: (p: XZ) => boolean; cut: (a: XZ, b: XZ) => XZ };
   const atX = (x: number) => (a: XZ, b: XZ): XZ => [x, a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0])];
@@ -103,7 +121,10 @@ export function clipPolygon(ring: XZ[], r: Rect): XZ[] {
     }
     if (out.length === 0) return [];
   }
-  return out.length >= 3 ? out.map(([x, z]): XZ => [round(x), round(z)]) : [];
+  // Rounding, and cuts that land on a vertex, can make neighbours coincide (the last and first included).
+  const rounded = out.map(([x, z]): XZ => [round(x), round(z)]);
+  const clipped = rounded.filter((p, i) => !samePoint(p, rounded[(i + 1) % rounded.length]));
+  return clipped.length >= 3 && polygonArea(clipped) > 0 ? clipped : [];
 }
 
 /** Clip a polyline to a rectangle; a line that leaves and re-enters becomes several pieces (each >= 2 points). */
@@ -138,12 +159,14 @@ export function clipLine(line: XZ[], r: Rect): XZ[][] {
     }
     const a: XZ = [round(x0 + t0 * dx), round(z0 + t0 * dz)];
     const b: XZ = [round(x0 + t1 * dx), round(z0 + t1 * dz)];
-    const last = cur[cur.length - 1];
-    if (!last || last[0] !== a[0] || last[1] !== a[1]) {
-      flush();
-      cur.push(a);
+    if (!samePoint(a, b)) {
+      const last = cur[cur.length - 1];
+      if (!last || !samePoint(last, a)) {
+        flush();
+        cur.push(a);
+      }
+      cur.push(b);
     }
-    cur.push(b);
     if (t1 < 1) flush();
   }
   flush();
