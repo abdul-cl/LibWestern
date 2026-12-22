@@ -7,8 +7,8 @@ import Legend from '@/components/Legend';
 import CampusCanvas, { type CampusHandle } from '@/components/map/CampusCanvas';
 import ResetViewButton from '@/components/map/ResetViewButton';
 import PhoneSheet, { type PhoneSheetHandle } from '@/components/mobile/PhoneSheet';
+import PlaceBrowser, { type PlaceBrowserHandle } from '@/components/mobile/PlaceBrowser';
 import PlaceDetail, { PlaceDetailHeader } from '@/components/mobile/PlaceDetail';
-import { PlaceList, PlaceListHeader } from '@/components/mobile/PlaceList';
 import BuildingPopup, { PopupFallback } from '@/components/popup/BuildingPopup';
 import { usePopupState } from '@/components/popup/usePopupState';
 import TopBar, { PhoneTopBar } from '@/components/TopBar';
@@ -52,7 +52,7 @@ export default function MapApp() {
   const sheet = useRef<PhoneSheetHandle>(null);
   const mapArea = useRef<HTMLDivElement>(null);
   const [sheetState, setSheetState] = useState<SheetState>('half');
-  const [query, setQuery] = useState('');
+  const browser = useRef<PlaceBrowserHandle>(null);
   usePreventPageZoom();
   const openId = popup.mode === 'closed' ? null : popup.id;
   const pinnedId = popup.mode === 'pinned' ? openId : null;
@@ -199,8 +199,7 @@ export default function MapApp() {
       document.querySelector<HTMLElement>('[data-place-title]')?.focus({ preventScroll: true });
       return;
     }
-    const row = prev === null ? null : document.querySelector<HTMLElement>(`.prow[data-place="${CSS.escape(prev)}"]`);
-    (row ?? document.querySelector<HTMLElement>('[data-list-title]'))?.focus({ preventScroll: true });
+    if (prev === null || !browser.current?.focusRow(prev)) browser.current?.focusTitle();
   }, [openId]);
   // Crossing into the phone layout: a hover preview closes (nothing on a phone can end it), and a pinned place stays open,
   // brought to half and framed in the visible map once the sheet has measured itself.
@@ -360,45 +359,51 @@ export default function MapApp() {
           </a>
         </p>
         {phone ? (
-          <PhoneSheet
-            ref={sheet}
-            onStateChange={setSheetState}
-            header={
-              detailId ? (
-                <PlaceDetailHeader
-                  buildingId={detailId}
-                  summary={spots.summaries.get(detailId)}
-                  at={at}
-                  error={spots.error}
-                  onBack={closePlace}
-                />
-              ) : (
-                <PlaceListHeader
-                  at={at}
-                  error={spots.error}
-                  query={query}
-                  onQuery={setQuery}
-                  onSearchStart={raiseForSearch}
-                />
-              )
-            }
+          <PlaceBrowser
+            ref={browser}
+            summaries={spots.summaries}
+            at={at}
+            loading={spots.loading}
+            error={spots.error}
+            onPick={choosePlace}
+            onSearchStart={raiseForSearch}
           >
-            {detailId ? (
-              <PlaceDetail
-                key={detailId}
-                buildingId={detailId}
-                summary={spots.summaries.get(detailId)}
-                at={at}
-                loading={spots.loading}
-                error={spots.error}
-                onBack={closePlace}
-                onPick={choosePlace}
-                canPick={canPick}
-              />
-            ) : (
-              <PlaceList summaries={spots.summaries} at={at} loading={spots.loading} query={query} onPick={choosePlace} />
+            {({ header, body }) => (
+              <PhoneSheet
+                ref={sheet}
+                onStateChange={setSheetState}
+                header={
+                  detailId ? (
+                    <PlaceDetailHeader
+                      buildingId={detailId}
+                      summary={spots.summaries.get(detailId)}
+                      at={at}
+                      error={spots.error}
+                      onBack={closePlace}
+                    />
+                  ) : (
+                    header
+                  )
+                }
+              >
+                {detailId ? (
+                  <PlaceDetail
+                    key={detailId}
+                    buildingId={detailId}
+                    summary={spots.summaries.get(detailId)}
+                    at={at}
+                    loading={spots.loading}
+                    error={spots.error}
+                    onBack={closePlace}
+                    onPick={choosePlace}
+                    canPick={canPick}
+                  />
+                ) : (
+                  body
+                )}
+              </PhoneSheet>
             )}
-          </PhoneSheet>
+          </PlaceBrowser>
         ) : null}
       </main>
     </div>

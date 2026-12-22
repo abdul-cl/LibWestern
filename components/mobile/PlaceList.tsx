@@ -1,16 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { useId, useMemo, useState } from 'react';
+import { type CSSProperties, type Ref, useId, useState } from 'react';
 import { LEGEND_ORDER } from '@/components/Legend';
-import type { BuildingSummary } from '@/lib/map/buildings';
-import { hoursLine, mainSpot } from '@/lib/map/panel';
 import { STATUS_COLORS, statusColor } from '@/lib/map/theme';
-import { viewedAt } from '@/lib/map/time';
-import { listSubtitle, matchesQuery, rankPlaces } from '@/lib/mobile/places';
+import { matchesWords, type PlaceRow } from '@/lib/mobile/places';
 
 interface HeaderProps {
-  at: string | null;
+  titleRef: Ref<HTMLHeadingElement>;
+  subtitle: string;
   error: string | null;
   query: string;
   onQuery(q: string): void;
@@ -19,14 +17,14 @@ interface HeaderProps {
 }
 
 /** The sheet's header: title, when the chances are for, a warning if live data is missing, and search. */
-export function PlaceListHeader({ at, error, query, onQuery, onSearchStart }: HeaderProps) {
+export function PlaceListHeader({ titleRef, subtitle, error, query, onQuery, onSearchStart }: HeaderProps) {
   return (
     <div className="plist-head">
       {/* Focus lands here when a closed place's row is filtered out of the list. */}
-      <h2 className="psheet__title" tabIndex={-1} data-list-title="">
+      <h2 ref={titleRef} className="psheet__title" tabIndex={-1} data-list-title="">
         Study spots
       </h2>
-      <p className="plist-head__sub">{listSubtitle(at)}</p>
+      <p className="plist-head__sub">{subtitle}</p>
       {error ? (
         <p className="psheet__warn" role="status">
           {error}
@@ -46,8 +44,15 @@ export function PlaceListHeader({ at, error, query, onQuery, onSearchStart }: He
         onFocus={onSearchStart}
         onClick={onSearchStart}
         onKeyDown={e => {
-          // Enter shows the results (the keyboard goes away); not the Enter that confirms an IME composition.
-          if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.currentTarget.blur();
+          // Neither key counts while it is confirming or cancelling an IME composition.
+          if (e.nativeEvent.isComposing) return;
+          // Enter shows the results (the keyboard goes away).
+          if (e.key === 'Enter') e.currentTarget.blur();
+          if (e.key === 'Escape' && query !== '') {
+            e.preventDefault();
+            e.stopPropagation();
+            onQuery('');
+          }
         }}
       />
     </div>
@@ -55,67 +60,55 @@ export function PlaceListHeader({ at, error, query, onQuery, onSearchStart }: He
 }
 
 interface ListProps {
-  summaries: Map<string, BuildingSummary>;
-  at: string | null;
+  rows: readonly PlaceRow[];
   loading: boolean;
   query: string;
   onPick(id: string): void;
+  ref?: Ref<HTMLDivElement>;
 }
 
-/** The ranked, filtered rows, plus the colour key and the data table link. */
-export function PlaceList({ summaries, at, loading, query, onPick }: ListProps) {
+/** The ranked, filtered rows, plus the colour key and the link to every spot. */
+export function PlaceList({ rows, loading, query, onPick, ref }: ListProps) {
   const keyId = useId();
   const [keyOpen, setKeyOpen] = useState(false);
-  const ranked = useMemo(() => rankPlaces(summaries.values()), [summaries]);
-  const shown = useMemo(() => ranked.filter(s => matchesQuery(s, query)), [ranked, query]);
-  const when = viewedAt(at, new Date());
-  const trimmed = query.trim();
+  const shown = rows.filter(r => matchesWords(r.words, query));
 
   return (
-    <div className="plist">
-      {summaries.size === 0 ? (
-        <p className="psheet__empty" role="status">
+    <div className="plist" ref={ref}>
+      {rows.length === 0 ? (
+        <p className={`psheet__empty${loading ? ' plist__loading' : ''}`} role="status">
           {loading ? 'Loading seat estimates' : 'No seat estimates yet'}
         </p>
       ) : shown.length === 0 ? (
         <p className="psheet__empty" role="status">
-          {`No places match "${trimmed}". Try a building name, like Weldon.`}
+          {`No places match "${query.trim()}". Try a building name, like Weldon.`}
         </p>
       ) : (
         <ul className="plist__rows">
-          {shown.map(s => {
-            const label = s.best.label;
-            const percent = s.best.percent === null ? null : Math.round(s.best.percent);
-            const hours = hoursLine(mainSpot(s).estimate, when, ', ');
-            const color = statusColor(label);
-            return (
-              <li key={s.buildingId}>
-                <button
-                  type="button"
-                  className="prow"
-                  data-place={s.buildingId}
-                  aria-label={`${s.name}, ${label}, ${percent === null ? '' : `${percent}%, `}${hours}`}
-                  onClick={() => onPick(s.buildingId)}
-                >
-                  <span className="dot" style={{ background: color }} aria-hidden="true" />
-                  <span className="prow__text">
-                    <span className="prow__name">{s.name}</span>
-                    <span className="prow__hours">{hours}</span>
-                  </span>
-                  <span className="prow__score" style={{ color }}>
-                    {percent === null ? null : <span className="prow__pct">{`${percent}%`}</span>}
-                    <span className="prow__label">{label}</span>
-                  </span>
-                </button>
-              </li>
-            );
-          })}
+          {shown.map(r => (
+            <li key={r.id}>
+              <button type="button" className="prow" data-place={r.id} aria-label={r.spoken} onClick={() => onPick(r.id)}>
+                <span className="dot" style={{ background: statusColor(r.label) }} aria-hidden="true" />
+                <span className="prow__text">
+                  <span className="prow__name">{r.name}</span>
+                  <span className="prow__hours">{r.hours}</span>
+                </span>
+                <span className="prow__score" data-status={r.label} style={{ '--status': statusColor(r.label) } as CSSProperties}>
+                  {r.percent === null ? null : <span className="prow__pct">{`${r.percent}%`}</span>}
+                  <span className="prow__label">{r.label}</span>
+                </span>
+              </button>
+            </li>
+          ))}
         </ul>
       )}
       <div className="plist__foot">
         <button type="button" className="plist__key-btn" aria-expanded={keyOpen} aria-controls={keyId} onClick={() => setKeyOpen(o => !o)}>
           What the colours mean
         </button>
+        <Link href="/spots" className="plist__link">
+          All spots
+        </Link>
         {keyOpen ? (
           <ul id={keyId} className="plist__key">
             {LEGEND_ORDER.map(l => (
@@ -126,9 +119,6 @@ export function PlaceList({ summaries, at, loading, query, onPick }: ListProps) 
             ))}
           </ul>
         ) : null}
-        <Link href="/check" className="plist__link">
-          Data table
-        </Link>
       </div>
     </div>
   );

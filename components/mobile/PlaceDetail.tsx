@@ -1,11 +1,13 @@
 'use client';
 
+import { type CSSProperties, useMemo } from 'react';
 import { BUILDINGS } from '@/data/buildings';
 import PlaceSections from '@/components/place/PlaceSections';
 import type { BuildingSummary } from '@/lib/map/buildings';
-import { hoursLine, liveDataNote, mainSpot } from '@/lib/map/panel';
+import { confidenceText } from '@/lib/confidence';
+import { liveDataNote } from '@/lib/map/panel';
 import { statusColor } from '@/lib/map/theme';
-import { viewedAt } from '@/lib/map/time';
+import { placeFacts } from '@/lib/mobile/places';
 
 interface Props {
   buildingId: string;
@@ -22,42 +24,39 @@ interface Props {
 }
 
 /**
- * The sheet's header for an open place: back to the list, the name (focused on opening), the chance and the hours, and a
- * warning when that chance is from data a failed refresh left behind (with no data at all, the body says why instead).
+ * The sheet's header for an open place: back to the list, the full name (focused on opening), the hours, the chance, and
+ * a warning when that chance is from data a failed refresh left behind (with no data at all, the body says why instead).
  */
 export function PlaceDetailHeader({ buildingId, summary, at, error, onBack }: Pick<Props, 'buildingId' | 'summary' | 'at' | 'error' | 'onBack'>) {
   const name = summary?.name ?? BUILDINGS.find(b => b.id === buildingId)?.name ?? buildingId;
-  const best = summary?.best;
-  const main = summary ? mainSpot(summary) : null;
+  const facts = useMemo(() => (summary ? placeFacts(summary, at) : null), [summary, at]);
   return (
     <div className="pdetail-head">
-      <button type="button" className="pdetail-head__back" onClick={onBack}>
-        <svg viewBox="0 0 12 12" width="14" height="14" aria-hidden="true">
-          <path d="M7.5 2 3.5 6l4 4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+      <button type="button" className="pdetail-head__back" aria-label="Back to study spots" onClick={onBack}>
+        <svg viewBox="0 0 12 12" width="16" height="16" aria-hidden="true">
+          <path d="M7.5 2 3.5 6l4 4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
-        All places
       </button>
-      <h2 className="psheet__title" tabIndex={-1} data-place-title="">
-        {name}
-      </h2>
-      {summary && best && main ? (
-        <>
-          <p className="pdetail-head__hours">{hoursLine(main.estimate, viewedAt(at, new Date()), ', ')}</p>
-          <div className="popup__status">
-            <span className="badge" style={{ color: statusColor(best.label), borderColor: statusColor(best.label) }}>
-              <span className="badge__dot" style={{ background: statusColor(best.label) }} />
-              {best.label}
-              {best.percent !== null ? ` ${Math.round(best.percent)}%` : ''}
-            </span>
-            <span className="popup__conf">Estimate, confidence {best.confidence}</span>
-          </div>
-          {error ? (
-            <p className="psheet__warn" role="status">
-              {error}
+      <div className="pdetail-head__text">
+        <h2 className="psheet__title" tabIndex={-1} data-place-title="">
+          {name}
+        </h2>
+        {summary && facts ? (
+          <>
+            <p className="pdetail-head__hours">{facts.hours}</p>
+            <p className="pdetail-head__chance" data-status={facts.label} style={{ '--status': statusColor(facts.label) } as CSSProperties}>
+              {facts.percent === null ? null : <span className="pdetail-head__pct">{`${facts.percent}%`}</span>}
+              <span className="pdetail-head__label">{facts.label}</span>
+              {facts.percent === null ? null : <span className="pdetail-head__conf">{confidenceText(summary.best.confidence)}</span>}
             </p>
-          ) : null}
-        </>
-      ) : null}
+            {error ? (
+              <p className="psheet__warn" role="status">
+                {error}
+              </p>
+            ) : null}
+          </>
+        ) : null}
+      </div>
     </div>
   );
 }

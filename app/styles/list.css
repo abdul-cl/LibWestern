@@ -1,7 +1,12 @@
 /* The place list: the header's search, then quiet rows. The big percentage is the one bold thing here. */
+.plist-head .psheet__title {
+  font-size: var(--t-lead);
+  font-weight: var(--w-strong);
+}
+
 .plist-head__sub {
   margin: 2px 0 0;
-  font-size: 13px;
+  font-size: var(--t-small);
   color: var(--muted);
 }
 
@@ -16,7 +21,7 @@
   color: var(--text);
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--r-control);
   appearance: none;
 }
 
@@ -80,18 +85,15 @@
 }
 
 .prow__name {
-  font-size: 15px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: var(--t-body);
+  font-weight: var(--w-medium);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 
 .prow__hours {
-  font-size: 13px;
+  font-size: var(--t-small);
   color: var(--muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .prow__score {
@@ -100,16 +102,24 @@
   flex-direction: column;
   align-items: flex-end;
   line-height: 1.15;
+  color: color-mix(in srgb, var(--status) 88%, var(--text));
+}
+
+/* The closed and unknown greys are too dim to read as text; the dot keeps them. */
+.prow__score[data-status='Closed'],
+.prow__score[data-status='Unknown'] {
+  color: var(--muted);
 }
 
 .prow__pct {
-  font-size: 23px;
-  font-weight: 650;
+  font-size: var(--t-name);
+  font-weight: var(--w-strong);
+  font-stretch: 90%;
   font-variant-numeric: tabular-nums;
 }
 
 .prow__label {
-  font-size: 12px;
+  font-size: var(--t-label);
 }
 
 .plist__foot {
@@ -117,7 +127,8 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  padding-top: 4px;
+  gap: 0 12px;
+  padding-top: 8px;
 }
 
 .plist__key-btn,
@@ -125,27 +136,44 @@
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  padding: 0 4px;
+  padding: 0 8px;
   font: inherit;
-  font-size: 14px;
+  font-size: var(--t-section);
   color: var(--muted);
   background: none;
   border: 0;
+  border-radius: var(--r-control);
   cursor: pointer;
 }
 
+.plist__key-btn {
+  margin-left: -8px;
+}
+
 .plist__link {
+  margin-right: -8px;
   text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* A quick load shows no text at all. */
+.plist__loading {
+  animation: plist-late 1ms 1.2s both;
+}
+
+@keyframes plist-late {
+  from {
+    opacity: 0;
+  }
 }
 
 .plist__key {
   flex-basis: 100%;
-  order: 3;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 6px 12px;
-  padding: 4px 4px 8px;
-  font-size: 13px;
+  padding: 4px 0 8px;
+  font-size: var(--t-small);
   color: var(--muted);
 }
 
