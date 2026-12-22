@@ -1,69 +1,137 @@
 /* Shown in the map area when the 3D scene cannot start (e.g. no WebGL). */
 .map-fallback {
   display: grid;
-  gap: 10px;
+  gap: 16px;
   justify-items: center;
-  max-width: min(360px, calc(100% - 32px));
-  padding: 22px 26px;
+  width: min(340px, calc(100% - 32px));
+  padding: 24px;
   text-align: center;
   color: var(--text);
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--r-panel);
+  box-shadow: var(--shadow-float);
+  text-wrap: balance;
 }
 
 .map-fallback__link {
-  color: var(--accent);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 18px;
+  font-size: var(--t-section);
+  font-weight: var(--w-medium);
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--border));
+  border-radius: var(--r-control);
 }
 
+.map-fallback__link:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.map-fallback__link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The colour key: the seat chances as one stepped scale, then Closed and Unknown set apart. Its top stays under the 76px
+   strip the popup and edge pointers leave free. */
 .legend {
   position: absolute;
   left: calc(12px + env(safe-area-inset-left));
-  bottom: calc(28px + env(safe-area-inset-bottom));
-  max-width: calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
-  font-size: 12px;
-  color: var(--muted);
-  background: color-mix(in srgb, var(--panel) 90%, transparent);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-}
-
-.legend__toggle {
-  display: none;
-}
-
-.legend__list {
+  bottom: calc(26px + env(safe-area-inset-bottom));
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  padding: 8px 12px;
+  gap: 12px;
+  padding: 8px 10px;
+  font-size: var(--t-label);
+  line-height: 14px;
+  color: var(--muted);
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--panel) 94%, transparent);
+  border: 1px solid var(--border);
+  border-radius: var(--r-panel);
+  box-shadow: var(--shadow-float);
+}
+
+.legend ul {
   list-style: none;
 }
 
-.legend li {
+.legend__scale {
+  width: 196px;
+}
+
+.legend__steps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2px;
+  height: 8px;
+  margin-top: 2px;
+}
+
+.legend__steps li:first-child {
+  border-radius: 2px 0 0 2px;
+}
+
+.legend__steps li:last-child {
+  border-radius: 0 2px 2px 0;
+}
+
+.legend__name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.legend__ends {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 4px;
+  line-height: 16px;
+}
+
+.legend__apart {
+  padding-left: 12px;
+  border-left: 1px solid var(--border);
+}
+
+.legend__apart li {
   display: flex;
   align-items: center;
   gap: 6px;
 }
 
-.legend .dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
+.legend__swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
 }
 
+/* The map credit: no box, just a soft shade behind the words so they read over any building. */
 .attribution {
   position: absolute;
-  left: calc(12px + env(safe-area-inset-left));
+  left: calc(14px + env(safe-area-inset-left));
   bottom: calc(6px + env(safe-area-inset-bottom));
-  font-size: 11px;
+  padding: 0 2px;
+  font-size: var(--t-label);
+  line-height: 15px;
   color: var(--muted);
+  text-shadow: 0 0 3px var(--bg), 0 0 6px var(--bg);
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  box-shadow: 0 0 8px 4px color-mix(in srgb, var(--bg) 72%, transparent);
 }
 
 .attribution a:hover {
   color: var(--accent);
+}
+
+.attribution a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .reset-view {
@@ -76,10 +144,10 @@
   height: 40px;
   color: var(--text);
   cursor: pointer;
-  background: color-mix(in srgb, var(--panel) 90%, transparent);
+  background: color-mix(in srgb, var(--panel) 94%, transparent);
   border: 1px solid var(--border);
   border-radius: 50%;
-  box-shadow: 0 4px 14px rgb(0 0 0 / 0.4);
+  box-shadow: var(--shadow-float);
   transition: color 150ms, border-color 150ms;
 }
 
@@ -87,7 +155,38 @@
 .reset-view:focus-visible {
   color: var(--accent);
   border-color: var(--accent);
-  outline: none;
+}
+
+.reset-view:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Beside the button, not above it, so it stays clear of a popup. */
+.reset-view__tip {
+  position: absolute;
+  right: calc(100% + 8px);
+  top: 50%;
+  padding: 4px 8px;
+  font: var(--w-medium) var(--t-label) / 16px var(--font-ui);
+  color: var(--text);
+  white-space: nowrap;
+  visibility: hidden;
+  pointer-events: none;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--r-control);
+  transform: translateY(-50%);
+}
+
+.reset-view:focus-visible .reset-view__tip {
+  visibility: visible;
+}
+
+@media (hover: hover) {
+  .reset-view:hover .reset-view__tip {
+    visibility: visible;
+  }
 }
 
 .legend,
@@ -96,47 +195,14 @@
   z-index: 25;
 }
 
-@media (max-width: 640px) {
-  /* The colour key collapses into a small chip; tapping it lists the colours above it. */
+/* PHONE_QUERY (lib/mobile/layout): the sheet's list carries its own key. */
+@media (max-width: 700px), (max-height: 500px) and (pointer: coarse) {
   .legend {
-    display: flex;
-    flex-direction: column-reverse;
-    align-items: flex-start;
-    background: transparent;
-    border: 0;
-  }
-
-  .legend__toggle {
-    display: block;
-    padding: 5px 12px;
-    font: 600 12px/1 var(--font-ui);
-    color: var(--text);
-    cursor: pointer;
-    background: color-mix(in srgb, var(--panel) 90%, transparent);
-    border: 1px solid var(--border);
-    border-radius: 999px;
-  }
-
-  .legend__toggle[aria-expanded='true'] {
-    color: var(--accent);
-    border-color: var(--accent);
-  }
-
-  .legend__list {
     display: none;
-    flex-direction: column;
-    margin-bottom: 6px;
-    background: color-mix(in srgb, var(--panel) 94%, transparent);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-  }
-
-  .legend.is-open .legend__list {
-    display: flex;
   }
 }
 
-/* The link stays 11 px; its hit area grows to 44 px tall, upward only, so it never reaches into the sheet's handle. */
+/* The link stays small; its hit area grows to 44 px tall, upward only, so it never reaches into the sheet's handle. */
 .app.is-phone .attribution a {
   position: relative;
 }
