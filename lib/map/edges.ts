@@ -83,7 +83,8 @@ const before = (a: Raw, b: Raw): boolean => (a.t !== b.t ? a.t < b.t : a.dist !=
  * Pointers for the inputs that are out of view (outside `view`, or behind the camera): each sits where the ray from the
  * view's centre toward the building (reversed for one behind the camera) meets the view shrunk by `inset`. Pointers
  * close together (within a chip's size, see EdgeOptions) become one, standing for all their buildings; beyond
- * `maxChips` the closest neighbours merge too. Ordered round the rim clockwise from the top-left corner.
+ * `maxChips` the closest neighbours merge too. A merged pointer sits on that same rim, along its buildings' mean
+ * direction. Ordered round the rim clockwise from the top-left corner.
  * Fills and returns `scratch.out` (valid until the next call with the same scratch). Inputs that are not finite are ignored.
  */
 export function edgePointersInto(inputs: readonly EdgeInput[], view: EdgeView, opts: EdgeOptions, s: EdgeScratch): EdgePointer[] {
@@ -195,15 +196,11 @@ export function edgePointersInto(inputs: readonly EdgeInput[], view: EdgeView, o
   for (let k = 0; k < g; k++) {
     const grp = s.groups[k];
     const p = outAt(s, k);
-    let x = 0;
-    let y = 0;
     let sin = 0;
     let cos = 0;
     let len = 0;
     for (let m = 0; m < grp.count; m++) {
       const r = s.raw[(grp.start + m) % n];
-      x += r.x;
-      y += r.y;
       sin += Math.sin(r.angle);
       cos += Math.cos(r.angle);
       // Nearest the view centre first.
@@ -217,9 +214,21 @@ export function edgePointersInto(inputs: readonly EdgeInput[], view: EdgeView, o
       s.dists[pos] = r.dist;
     }
     p.ids.length = len;
-    p.x = x / len;
-    p.y = y / len;
-    p.angle = len === 1 ? s.raw[grp.start].angle : Math.atan2(sin, cos);
+    if (len === 1) {
+      const r = s.raw[grp.start];
+      p.x = r.x;
+      p.y = r.y;
+      p.angle = r.angle;
+      continue;
+    }
+    // A merged pointer goes where its buildings' mean direction meets the rim. (The mean of their points would cut
+    // inside the view across a corner, which the cap on phones makes common.)
+    p.angle = Math.atan2(sin, cos);
+    const dx = Math.cos(p.angle);
+    const dy = Math.sin(p.angle);
+    const reach = Math.abs(dy) * hw >= Math.abs(dx) * hh ? hh / Math.abs(dy) : hw / Math.abs(dx);
+    p.x = cx + dx * reach;
+    p.y = cy + dy * reach;
   }
   s.out.length = g;
   return s.out;

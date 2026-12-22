@@ -1,27 +1,13 @@
-'use client';
+import type { Viewport } from 'next';
+import MapLoader from '@/components/MapLoader';
 
-import dynamic from 'next/dynamic';
-
-/** The page shell (top bar and map area) while the map chunk downloads. */
-function Loading() {
-  return (
-    <div className="app">
-      <header className="topbar">
-        <span className="brand">
-          Lib<span>Western</span>
-        </span>
-      </header>
-      <main className="map-wrap">
-        <div className="map-area">
-          <p className="placeholder">Loading campus map…</p>
-        </div>
-      </main>
-    </div>
-  );
-}
-
-const MapApp = dynamic(() => import('@/components/MapApp'), { ssr: false, loading: Loading });
+// No page zoom on the map: it zooms itself (pinch and Ctrl/⌘ + wheel). Keyboard browser zoom still works, and the
+// layout copes with it. Only this page: the root layout's viewport, which this adds to, leaves the others zoomable.
+export const viewport: Viewport = {
+  maximumScale: 1,
+  userScalable: false,
+};
 
 export default function Page() {
-  return <MapApp />;
+  return <MapLoader />;
 }

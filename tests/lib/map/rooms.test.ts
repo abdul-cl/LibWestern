@@ -33,6 +33,10 @@ describe('roomTimesAvailable', () => {
   const now = new Date('2026-12-18T20:30:00Z'); // 3:30 PM Toronto
   test('30 min earlier today: not available', () => expect(roomTimesAvailable(new Date('2026-12-18T20:00:00Z'), now)).toBe(false));
   test('within 5 min: available', () => expect(roomTimesAvailable(new Date('2026-12-18T20:27:00Z'), now)).toBe(true));
+  test('exactly 5:00 earlier: still available (the 5 minutes are inclusive)', () =>
+    expect(roomTimesAvailable(new Date('2026-12-18T20:25:00Z'), now)).toBe(true));
+  test('a millisecond past 5:00 earlier: not available', () =>
+    expect(roomTimesAvailable(new Date('2026-12-18T20:24:59.999Z'), now)).toBe(false));
   test('later today: available', () => expect(roomTimesAvailable(new Date('2026-12-18T23:00:00Z'), now)).toBe(true));
   test('tomorrow: available', () => expect(roomTimesAvailable(new Date('2026-12-19T15:00:00Z'), now)).toBe(true));
   test('same Toronto date across UTC midnight: not available', () =>

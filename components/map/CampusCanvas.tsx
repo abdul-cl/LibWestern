@@ -1,9 +1,8 @@
 'use client';
 
-import { MapControls, useCursor } from '@react-three/drei';
+import { useCursor } from '@react-three/drei';
 import { Canvas, events as createPointerEvents, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import {
-  type ComponentRef,
   type CSSProperties,
   type Ref,
   type RefObject,
@@ -19,7 +18,7 @@ import type { BuildingSummary } from '@/lib/map/buildings';
 import { controlSettings } from '@/lib/map/controls';
 import { focusShift } from '@/lib/map/focus';
 import { centroid } from '@/lib/map/geo';
-import { pointerNdc } from '@/lib/map/pointer';
+import { clickPointerType, pointerNdc } from '@/lib/map/pointer';
 import { tapSlop } from '@/lib/map/tap';
 import { type CameraStart, cameraStart } from '@/lib/map/geometry';
 import { markerLabel } from '@/lib/map/markers';
@@ -28,8 +27,8 @@ import type { CampusData } from '@/lib/map/types';
 import { useCoarsePointer } from '@/lib/map/useCoarsePointer';
 import EdgePointers from './EdgePointers';
 import Ground from './Ground';
+import MapControls, { type MapControlsImpl } from './MapControls';
 import SceneryBuildings from './SceneryBuildings';
-import { pointerTypeOf } from './pointerType';
 import SpotBuilding, { type SpotHandlers, type SpotMotion, type SpotMotions } from './SpotBuilding';
 import SpotMarker, { type MarkerPins, type PillWrite, placePill, unwrittenPill } from './SpotMarker';
 
@@ -42,6 +41,12 @@ export interface CampusCanvasProps {
   hoveredId: string | null;
   /** The building whose popup is open: its floors come apart and its pill steps aside for the popup. */
   selectedId: string | null;
+  /**
+   * That popup is pinned (a click or tap), not a hover preview. A preview's pill stays where it was, still taking the
+   * pointer, so a pointer resting on it keeps the preview open; a pinned popup's pill follows its building out of sight
+   * and lets the pointer through to the map.
+   */
+  pinned: boolean;
   onHover(id: string | null): void;
   /** A click or tap on a building or its pill (`touch`: by a finger), or on empty map (null). */
   onSelect(id: string | null, touch: boolean): void;
@@ -71,7 +76,6 @@ interface Place {
   floors: number;
 }
 
-type Controls = ComponentRef<typeof MapControls>;
 type Bounds = CampusData['bounds'];
 
 // Light: a warm sky over a dark brown bounce, plus a low afternoon sun from the west-south-west, so the south and east
@@ -95,7 +99,6 @@ const SHADOW_REACH = 1600;
 /** Fog starts and ends at these multiples of the camera's distance to its target, so the fade looks alike at any zoom. */
 const FOG_NEAR = 1.35;
 const FOG_FAR = 4;
-
 
 /** How far past the campus edge the camera target may go (m), so panning near the edge does not feel stuck. */
 const EDGE_MARGIN = 150;
@@ -121,6 +124,8 @@ const stageEvents: Parameters<typeof Canvas>[0]['events'] = store => ({
 
 interface Router {
   handlers: SpotHandlers;
+  /** A press began on the stage (anywhere: scene, pill or edge pointer). */
+  pressed(e: { pointerType: string }): void;
   dragStart(): void;
   dragEnd(): void;
   /** A click on the background, past the ground. */
@@ -140,7 +145,15 @@ function useRouter(onHover: (id: string | null) => void, onSelect: (id: string |
   useLayoutEffect(() => {
     latest.current = { onHover, onSelect };
   });
-  const pointer = useRef({ scene: null as string | null, marker: null as string | null, chip: false, dragging: false, reported: null as string | null, });
+  const pointer = useRef({
+    scene: null as string | null,
+    marker: null as string | null,
+    chip: false,
+    dragging: false,
+    reported: null as string | null,
+    /** The pointer type of the last press on the stage, for a click that carries none. */
+    press: null as string | null,
+  });
 
   return useMemo(() => {
     const report = () => {
@@ -151,6 +164,11 @@ function useRouter(onHover: (id: string | null) => void, onSelect: (id: string |
       latest.current.onHover(id);
     };
     const select = (id: string | null, pointerType: string) => latest.current.onSelect(id, pointerType === 'touch');
+    /** The pointer type of a click on the scene if it was a tap (the press barely moved), else null. */
+    const tapType = (e: ThreeEvent<MouseEvent>): string | null => {
+      const pointerType = clickPointerType(e.nativeEvent, pointer.current.press);
+      return e.delta <= tapSlop(pointerType) ? pointerType : null;
+    };
     return {
       handlers: {
         over: id => {
@@ -172,7 +190,13 @@ function useRouter(onHover: (id: string | null) => void, onSelect: (id: string |
           report();
         },
         markerTap: select,
-        select,
+        click: (id, e) => {
+          const pointerType = tapType(e);
+          if (pointerType !== null) select(id, pointerType);
+        },
+      },
+      pressed: e => {
+        pointer.current.press = e.pointerType;
       },
       dragStart: () => {
         pointer.current.dragging = true;
@@ -187,8 +211,8 @@ function useRouter(onHover: (id: string | null) => void, onSelect: (id: string |
       },
       missed: () => select(null, ''),
       groundClick: e => {
-        const pointerType = pointerTypeOf(e.nativeEvent);
-        if (e.delta <= tapSlop(pointerType)) select(null, pointerType);
+        const pointerType = tapType(e);
+        if (pointerType !== null) select(null, pointerType);
       },
     };
   }, []);
@@ -221,7 +245,7 @@ function Sun() {
 function FogFollowsCamera() {
   useFrame(({ camera, scene, controls }) => {
     const fog = scene.fog;
-    const target = (controls as Controls | null)?.target;
+    const target = (controls as MapControlsImpl | null)?.target;
     if (!(fog instanceof THREE.Fog) || !target) return;
     const d = camera.position.distanceTo(target);
     fog.near = d * FOG_NEAR;
@@ -240,37 +264,26 @@ interface ControlsProps {
 
 /**
  * Map-style camera, its target kept on the map. Mouse: drag pans, right-drag rotates, wheel zooms toward the cursor.
- * Touch: one finger pans, two fingers pinch-zoom (toward the fingers) and pan, no rotation.
+ * Touch: one finger pans, two fingers pinch-zoom toward the fingers and pan, no rotation. A change of input kind
+ * (a tablet docked to a mouse, devtools device mode) swaps the settings in place: the view stays where it is.
  */
 function CameraControls({ target, bounds, coarse, onStart, onEnd }: ControlsProps) {
-  const controls = useRef<Controls>(null);
-  const keepOnMap = useCallback(() => {
-    const c = controls.current;
-    if (!c) return;
-    const t = c.target;
-    const x = THREE.MathUtils.clamp(t.x, bounds.minX - EDGE_MARGIN, bounds.maxX + EDGE_MARGIN);
-    const z = THREE.MathUtils.clamp(t.z, bounds.minZ - EDGE_MARGIN, bounds.maxZ + EDGE_MARGIN);
-    if (x === t.x && z === t.z) return;
-    // Move the camera with the target so the view slides along the edge instead of turning.
-    c.object.position.x += x - t.x;
-    c.object.position.z += z - t.z;
-    t.x = x;
-    t.z = z;
-  }, [bounds]);
-  // Remounted when the input kind changes, so no setting from the other kind lingers.
-  return (
-    <MapControls
-      key={coarse ? 'touch' : 'mouse'}
-      ref={controls}
-      makeDefault
-      target={target}
-      enableDamping
-      {...controlSettings(coarse)}
-      onChange={keepOnMap}
-      onStart={onStart}
-      onEnd={onEnd}
-    />
+  const settings = useMemo(() => controlSettings(coarse), [coarse]);
+  const keepOnMap = useCallback(
+    (c: MapControlsImpl) => {
+      const t = c.target;
+      const x = THREE.MathUtils.clamp(t.x, bounds.minX - EDGE_MARGIN, bounds.maxX + EDGE_MARGIN);
+      const z = THREE.MathUtils.clamp(t.z, bounds.minZ - EDGE_MARGIN, bounds.maxZ + EDGE_MARGIN);
+      if (x === t.x && z === t.z) return;
+      // Move the camera with the target so the view slides along the edge instead of turning.
+      c.object.position.x += x - t.x;
+      c.object.position.z += z - t.z;
+      t.x = x;
+      t.z = z;
+    },
+    [bounds],
   );
+  return <MapControls target={target} settings={settings} onChange={keepOnMap} onStart={onStart} onEnd={onEnd} />;
 }
 
 interface RigProps {
@@ -285,7 +298,7 @@ const focusMove = new THREE.Vector3();
 
 /** Exposes the camera handle and runs its glides (the scene renders on demand, so each frame asks for the next). */
 function CameraRig({ handle, start, bounds, places }: RigProps) {
-  const controls = useThree(s => s.controls) as Controls | null;
+  const controls = useThree(s => s.controls) as MapControlsImpl | null;
   const camera = useThree(s => s.camera);
   const invalidate = useThree(s => s.invalidate);
   // Where the current glide is heading, and how fast it closes in (0: not gliding).
@@ -358,6 +371,8 @@ interface TrackerProps {
   anchors: AnchorStore;
   /** The building whose popup is open. */
   openId: string | null;
+  /** The building whose pill stays put: the one with a hover preview open (never a pinned popup's). */
+  heldId: string | null;
 }
 
 /**
@@ -365,11 +380,13 @@ interface TrackerProps {
  * building's anchor (its top-centre) onto the stage, records it in the anchor store, keeps the building's pill on it,
  * then flushes the store so the popup (and edge pointers) follow. Allocates nothing once every pill has been seen.
  * The open building's anchor is the top of its opened stack, where its floors are heading: its popup waits there for
- * them instead of chasing them up (and flipping sides on the way). Its pill, hidden meanwhile, is left where it was
- * when the popup opened (no writes), so a pointer resting on it keeps hovering the building: R3F only hit-tests again
- * when the pointer moves, so a pill that slid out from under a still pointer would end the hover, and the preview with it.
+ * them instead of chasing them up (and flipping sides on the way). Its pill is hidden meanwhile. During a hover
+ * preview that pill is left where it was when the preview opened (no writes, `heldId`), so a pointer resting on it
+ * keeps hovering the building: R3F only hit-tests again when the pointer moves, so a pill that slid out from under a
+ * still pointer would end the hover, and the preview with it. A pinned popup's pill keeps following its building, and
+ * lets the pointer through (CSS), so no invisible pill is left behind where the building was before a glide or pan.
  */
-function AnchorTracker({ places, motions, pins, anchors, openId }: TrackerProps) {
+function AnchorTracker({ places, motions, pins, anchors, openId, heldId }: TrackerProps) {
   const written = useRef(new Map<string, PillWrite>());
   useFrame(({ camera, size }) => {
     camera.updateMatrixWorld(); // the controls moved it this frame; its matrices otherwise update only at render
@@ -382,7 +399,7 @@ function AnchorTracker({ places, motions, pins, anchors, openId }: TrackerProps)
       anchors.setAnchor(p.id, anchorFromNdc(projected.x, projected.y, behind, size.width, size.height, scratch));
       const el = pins.current.get(p.id);
       const anchor = anchors.getAnchor(p.id);
-      if (!el || !anchor || p.id === openId) continue;
+      if (!el || !anchor || p.id === heldId) continue;
       let last = written.current.get(p.id);
       if (!last) written.current.set(p.id, (last = unwrittenPill()));
       placePill(el, anchor, size.width, size.height, last);
@@ -393,7 +410,7 @@ function AnchorTracker({ places, motions, pins, anchors, openId }: TrackerProps)
 }
 
 /** The 3D campus: ground, scenery, spot buildings with floor stacks and markers, lights and the map camera. */
-export default function CampusCanvas({ campus, summaries, anchors, hoveredId, selectedId, onHover, onSelect, onGoTo, ref }: CampusCanvasProps) {
+export default function CampusCanvas({ campus, summaries, anchors, hoveredId, selectedId, pinned, onHover, onSelect, onGoTo, ref }: CampusCanvasProps) {
   const start = useMemo(() => cameraStart(campus.bounds), [campus.bounds]);
   const camera = useMemo(() => ({ position: start.position, fov: 40, near: 3, far: 9000 }), [start]);
   const spots = useMemo(
@@ -429,7 +446,7 @@ export default function CampusCanvas({ campus, summaries, anchors, hoveredId, se
   return (
     // The stage is the one gesture surface: it is the Canvas's event source, so the 3D scene and the camera controls
     // listen here, and the marker overlay inside it is part of it (a pan or pinch can start on a pill).
-    <div ref={stage} className="map-stage">
+    <div ref={stage} className="map-stage" onPointerDownCapture={router.pressed}>
       <Canvas
         style={CANVAS_STYLE}
         eventSource={stage as RefObject<HTMLElement>}
@@ -462,9 +479,9 @@ export default function CampusCanvas({ campus, summaries, anchors, hoveredId, se
             motions={motions}
           />
         ))}
-        <AnchorTracker places={places} motions={motions} pins={pins} anchors={anchors} openId={selectedId} />
+        <AnchorTracker places={places} motions={motions} pins={pins} anchors={anchors} openId={selectedId} heldId={pinned ? null : selectedId} />
       </Canvas>
-      {/* Above the canvas. Pills take pointer events but let gestures through (see useTap). */}
+      {/* Above the canvas and the edge pointers. Pills take pointer events but let gestures through (see useTap). */}
       <div className="spot-markers">
         {markers.map(({ key, id, label }) => (
           <SpotMarker
@@ -472,13 +489,13 @@ export default function CampusCanvas({ campus, summaries, anchors, hoveredId, se
             id={id}
             label={label}
             active={hoveredId === id || selectedId === id}
-            covered={selectedId === id}
+            covered={selectedId === id ? (pinned ? 'pinned' : 'preview') : null}
             handlers={router.handlers}
             pins={pins}
           />
         ))}
       </div>
-      {/* Chips pointing to study buildings that are out of view; also part of the gesture surface. */}
+      {/* Chips pointing to study buildings that are out of view, under the pills; also part of the gesture surface. */}
       <EdgePointers anchors={anchors} labels={labels} onGo={onGoTo} onOver={router.chipOver} />
     </div>
   );
