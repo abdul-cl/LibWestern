@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
+import Brand from '@/components/brand/Brand';
 import TimeChip from '@/components/mobile/TimeChip';
 import { atBounds } from '@/lib/map/time';
 
@@ -17,9 +18,7 @@ export default function TopBar({ at, onAt, error }: Props) {
   const bounds = atBounds(new Date());
   return (
     <header className="topbar">
-      <Link href="/" className="brand">
-        Lib<span>Western</span>
-      </Link>
+      <Brand link />
       <div className="topbar-right">
         {error ? (
           <span className="stale" role="status">
@@ -67,9 +66,7 @@ export default function TopBar({ at, onAt, error }: Props) {
 export function PhoneTopBar({ at, onAt }: Pick<Props, 'at' | 'onAt'>) {
   return (
     <header className="topbar topbar--phone">
-      <span className="brand">
-        Lib<span>Western</span>
-      </span>
+      <Brand />
       <TimeChip at={at} onAt={onAt} />
     </header>
   );

@@ -41,7 +41,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
   }
 
   return (
-    <main style={{ fontFamily: 'system-ui, sans-serif', padding: 16, fontSize: 14 }}>
+    <main style={{ fontFamily: 'var(--font-ui)', padding: 16, fontSize: 14 }}>
       <h1>LibWestern data check</h1>
       <p>
         Plain table to eyeball the estimates. Showing: <strong>{asciiSpaces(`${dayFmt.format(at)}, ${timeFmt.format(at)}`)}</strong> (Toronto time).

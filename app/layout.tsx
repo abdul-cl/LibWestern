@@ -1,6 +1,15 @@
 import type { Metadata, Viewport } from "next";
+import { Archivo } from "next/font/google";
 import { THEME } from "@/lib/map/theme";
 import "./globals.css";
+
+// Variable weight and width: the condensed widths set the map labels.
+const archivo = Archivo({
+  axes: ["wdth"],
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-archivo",
+});
 
 export const metadata: Metadata = {
   title: "LibWestern",
@@ -18,7 +27,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en">
+    <html lang="en" className={archivo.variable}>
       <body>{children}</body>
     </html>
   );
