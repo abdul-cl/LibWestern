@@ -1,0 +1,208 @@
+/* Spot markers: pills over the 3D map, one per spot building, their stem pointing at its roof. The scene moves each
+   pin (a zero-size point at the stem tip) every frame; pins stay hidden until it has placed them. */
+.spot-markers {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  overflow: clip; /* not a scroll container: focusing a pill must never scroll the layer out of line with the map */
+  pointer-events: none;
+}
+
+.spot-pin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  will-change: transform;
+}
+
+.spot-pin.is-active {
+  z-index: 1;
+}
+
+.spot-marker {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 170px;
+  padding: 3px 9px 3px 7px;
+  font: 500 11px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--text);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  pointer-events: auto;
+  background: color-mix(in srgb, var(--panel) 90%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.4);
+  transform: translate(-50%, -9px);
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease, opacity 160ms ease;
+}
+
+/* The open building's popup carries the same facts: its pill fades out. A hover preview's pill stays where it was (the
+   scene leaves it there) and still takes the pointer, so a pointer resting on it keeps the preview open. A pinned
+   popup's pill follows its building out of sight and lets the pointer through, so a tap where it was reaches the map.
+   A pill with keyboard focus stays visible, and clickable. */
+.spot-pin.is-covered > .spot-marker:not(:focus-visible) {
+  opacity: 0;
+}
+
+.spot-pin.is-pinned > .spot-marker:not(:focus-visible) {
+  pointer-events: none;
+}
+
+.spot-marker::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 1px;
+  height: 9px;
+  background: linear-gradient(var(--border), transparent);
+}
+
+.spot-marker:hover,
+.is-active > .spot-marker {
+  border-color: var(--accent);
+  box-shadow: 0 4px 18px rgb(212 163 115 / 0.28);
+  transform: translate(-50%, -11px);
+}
+
+.is-active > .spot-marker::after {
+  background: linear-gradient(var(--accent), transparent);
+}
+
+.spot-marker:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.spot-marker__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.spot-marker__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.spot-marker__pct {
+  flex: none;
+  color: var(--accent);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Edge pointers: small chips round the rim of the map for study buildings that are out of view. Their layer is the view
+   they stay in: the stage minus the safe areas and the strip at the bottom where the key and the reset button sit (the
+   top bar is above the stage). The scene moves each pin (a point on the rim) and sets --ex/--ey (cos, sin of the way it
+   points) so the chip sits inside the rim with its arrow end on the point. */
+.edge-pointers {
+  position: absolute;
+  top: 0;
+  right: env(safe-area-inset-right);
+  bottom: calc(76px + env(safe-area-inset-bottom));
+  left: env(safe-area-inset-left);
+  z-index: 1;
+  pointer-events: none;
+}
+
+.edge-pin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  will-change: transform;
+}
+
+.edge-chip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px 3px 6px;
+  font: 500 11px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--muted);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  pointer-events: auto;
+  background: color-mix(in srgb, var(--panel) 82%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.3);
+  transform: translate(calc(-50% - 50% * var(--ex, 0)), calc(-50% - 50% * var(--ey, 0)));
+  transition: color 150ms, border-color 150ms;
+}
+
+.edge-chip:hover,
+.edge-chip:focus-visible {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.edge-chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.edge-pointers.is-compact .edge-chip__name[data-single='1'] {
+  display: none;
+}
+
+.edge-pointers.is-compact .edge-chip {
+  padding-right: 7px;
+}
+
+.edge-chip__arrow {
+  flex: none;
+  color: var(--accent);
+}
+
+.edge-chip__dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+/* Layers: edge pointers < markers (own stacking context) < popup < key, reset button, attribution. A pill a chip
+   overlaps stays on top, so a tap there opens the building under the finger. The popup's layer keeps it out of the
+   strip the key and the reset button sit in; above it, the key's open list and the attribution still show over a popup. */
+.spot-markers {
+  isolation: isolate;
+  z-index: 2;
+}
+
+/* A calmer map: pills show their dot and percent; the chosen building's pill adds its name. Every pill and chip keeps
+   a 44 x 44 hit area (a transparent ::before centred on it) without growing. */
+.app.is-phone .spot-pin:not(.is-open) .spot-marker__name {
+  display: none;
+}
+
+/* No estimate: the dot alone (no dash), also on the open pill, which then shows dot and name. */
+.app.is-phone .spot-marker__pct[data-empty='1'] {
+  display: none;
+}
+
+.app.is-phone .spot-marker::before,
+.app.is-phone .edge-chip::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  min-width: 100%;
+  min-height: 100%;
+  transform: translate(-50%, -50%);
+}

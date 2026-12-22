@@ -1,0 +1,249 @@
+/* Building popup: a card anchored to its building. Its layer is the area it may use (the popup is positioned inside it
+   from script): the map minus the safe areas, with a strip at the bottom for the key, the reset button and the
+   attribution. The layer is outside the map stage, so scrolls and presses in the popup never reach the map. */
+.popup-layer {
+  position: absolute;
+  top: 8px;
+  right: calc(8px + env(safe-area-inset-right));
+  bottom: calc(76px + env(safe-area-inset-bottom));
+  left: calc(8px + env(safe-area-inset-left));
+  z-index: 20;
+  pointer-events: none;
+}
+
+.popup {
+  /* The card's outline: the border colour warmed toward the accent, so the card and its tail stand off the dark map. */
+  --popup-edge: color-mix(in srgb, var(--accent) 18%, var(--border));
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  width: min(340px, 100%);
+  /* Never taller than the layer, so it always fits on screen (also after browser zoom). When it opens, script caps it
+     further to the room beside its building (popupMaxHeight), so it opens beside the building rather than over it; the
+     body scrolls for the rest. */
+  max-height: 100%;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.popup__inner {
+  --enter-dy: 6px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  pointer-events: auto;
+  transform-origin: var(--tail-x, 50%) calc(100% + 9px);
+  animation: popup-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+.popup[data-side='below'] .popup__inner {
+  --enter-dy: -6px;
+  transform-origin: var(--tail-x, 50%) -9px;
+}
+
+/* After a tap the camera glides the building into place first; the popup appears as the glide settles. */
+.popup__inner--after-glide {
+  animation-delay: 220ms;
+}
+
+/* Grows out of its tail. Hidden (and not hit-testable) until it starts, including during a delay. */
+@keyframes popup-in {
+  from {
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(var(--enter-dy)) scale(0.96);
+  }
+}
+
+.popup__card {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--popup-edge);
+  border-radius: 12px;
+  box-shadow: 0 18px 44px rgb(0 0 0 / 0.5), 0 2px 8px rgb(0 0 0 / 0.3), inset 0 1px 0 rgb(255 255 255 / 0.03);
+  touch-action: pan-y;
+}
+
+.popup__head {
+  flex: none;
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.popup__titlerow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.popup__title {
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: 0.005em;
+}
+
+.popup__close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: -3px -6px 0 0;
+  color: var(--muted);
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  transition: color 150ms, border-color 150ms, background 150ms;
+}
+
+.popup__close:hover,
+.popup__close:focus-visible {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  border-color: var(--border);
+  outline: none;
+}
+
+.popup__close.is-hidden {
+  visibility: hidden;
+}
+
+.popup__hours {
+  margin-top: 3px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.popup__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 10px;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 11px 3px 9px;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.badge__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.popup__conf {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.popup__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: min(60vh, 520px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--text) 22%, transparent) transparent;
+}
+
+.popup__body > .psec:last-child {
+  border-bottom: 0;
+}
+
+.popup__note {
+  margin: 0;
+  padding: 14px 16px;
+}
+
+/* The tail: a small point on the card's edge, aimed at the building. Overlaps the card's border by a pixel so the two
+   read as one shape. */
+.popup__tail {
+  position: absolute;
+  top: calc(100% - 1px);
+  left: calc(var(--tail-x, 50%) - 9px);
+  display: block;
+  overflow: visible;
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.35));
+}
+
+.popup__tail path {
+  fill: var(--panel);
+  stroke: var(--popup-edge);
+  stroke-width: 1;
+}
+
+.popup[data-side='below'] .popup__tail {
+  top: auto;
+  bottom: calc(100% - 1px);
+  transform: rotate(180deg);
+}
+
+.popup[data-tail='off'] .popup__tail {
+  display: none;
+}
+
+/* Shown in the popup's place if it fails to render. */
+.popup-error {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  width: min(340px, 100%);
+  padding: 14px 16px;
+  pointer-events: auto;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 18px 44px rgb(0 0 0 / 0.5);
+  transform: translateX(-50%);
+}
+
+/* Phone / touch: the same popup, compact. */
+@media (pointer: coarse), (max-width: 640px) {
+  .popup {
+    width: min(340px, 100vw - 24px, 100%);
+  }
+
+  .popup__body {
+    max-height: min(52dvh, 440px);
+  }
+}
+
+/* A finger-sized close button. */
+@media (pointer: coarse) {
+  .popup__close {
+    width: 34px;
+    height: 34px;
+    margin: -6px -8px -2px 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .popup__inner {
+    animation: none;
+    transition: none;
+  }
+}

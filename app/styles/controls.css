@@ -1,0 +1,153 @@
+/* Shown in the map area when the 3D scene cannot start (e.g. no WebGL). */
+.map-fallback {
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  max-width: min(360px, calc(100% - 32px));
+  padding: 22px 26px;
+  text-align: center;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.map-fallback__link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.legend {
+  position: absolute;
+  left: calc(12px + env(safe-area-inset-left));
+  bottom: calc(28px + env(safe-area-inset-bottom));
+  max-width: calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  font-size: 12px;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--panel) 90%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.legend__toggle {
+  display: none;
+}
+
+.legend__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding: 8px 12px;
+  list-style: none;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend .dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.attribution {
+  position: absolute;
+  left: calc(12px + env(safe-area-inset-left));
+  bottom: calc(6px + env(safe-area-inset-bottom));
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.attribution a:hover {
+  color: var(--accent);
+}
+
+.reset-view {
+  position: absolute;
+  right: calc(12px + env(safe-area-inset-right));
+  bottom: calc(28px + env(safe-area-inset-bottom));
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  color: var(--text);
+  cursor: pointer;
+  background: color-mix(in srgb, var(--panel) 90%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.4);
+  transition: color 150ms, border-color 150ms;
+}
+
+.reset-view:hover,
+.reset-view:focus-visible {
+  color: var(--accent);
+  border-color: var(--accent);
+  outline: none;
+}
+
+.legend,
+.attribution,
+.reset-view {
+  z-index: 25;
+}
+
+@media (max-width: 640px) {
+  /* The colour key collapses into a small chip; tapping it lists the colours above it. */
+  .legend {
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    background: transparent;
+    border: 0;
+  }
+
+  .legend__toggle {
+    display: block;
+    padding: 5px 12px;
+    font: 600 12px/1 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    color: var(--text);
+    cursor: pointer;
+    background: color-mix(in srgb, var(--panel) 90%, transparent);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+  }
+
+  .legend__toggle[aria-expanded='true'] {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .legend__list {
+    display: none;
+    flex-direction: column;
+    margin-bottom: 6px;
+    background: color-mix(in srgb, var(--panel) 94%, transparent);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+
+  .legend.is-open .legend__list {
+    display: flex;
+  }
+}
+
+/* The link stays 11 px; its hit area grows to 44 px tall, upward only, so it never reaches into the sheet's handle. */
+.app.is-phone .attribution a {
+  position: relative;
+}
+
+.app.is-phone .attribution a::before {
+  content: '';
+  position: absolute;
+  left: -8px;
+  right: -8px;
+  top: auto;
+  bottom: 0;
+  height: 44px;
+  transform: none;
+}
