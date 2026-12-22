@@ -1,16 +1,20 @@
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
-import { beforeAll, describe, expect, test } from 'vitest';
-import { drizzleStore, type SnapshotStore } from '@/db/store';
+import { beforeAll, describe, expect, test, vi } from 'vitest';
+import { buildingSummaries } from '@/db/schema';
+import { drizzleStore, type AnyPgDb, type BuildingSummary, type SnapshotStore } from '@/db/store';
 
 let store: SnapshotStore;
+let db: AnyPgDb;
 
 beforeAll(async () => {
-  const db = drizzle(new PGlite());
-  await migrate(db, { migrationsFolder: 'drizzle' });
+  const lite = drizzle(new PGlite());
+  await migrate(lite, { migrationsFolder: 'drizzle' });
+  db = lite;
   store = drizzleStore(db);
-});
+  // PGlite can take longer than the default 10 s to start on a busy machine.
+}, 60_000);
 
 describe('drizzleStore (pglite)', () => {
   test('insertChanges then lastStatuses returns the latest booked per key', async () => {
@@ -35,8 +39,8 @@ describe('drizzleStore (pglite)', () => {
     expect([...since.keys()]).toEqual([`1|${s2.toISOString()}`]);
   });
 
-  test('insertSummary stores a row including nulls', async () => {
-    await store.insertSummary({
+  test('a stored summary reads back as written, nulls included', async () => {
+    const row: BuildingSummary = {
       capturedAt: new Date('2026-10-05T14:00:00Z'),
       lid: 1349,
       bookedRatioNext2h: null,
@@ -44,6 +48,25 @@ describe('drizzleStore (pglite)', () => {
       phase: 'regular',
       dayType: 'weekday',
       halfHour: 20,
-    });
+    };
+    await store.insertSummary(row);
+    const rows = await db.select().from(buildingSummaries);
+    expect(rows).toEqual([{ id: expect.any(Number), ...row }]);
+  });
+
+  test('large change sets are written in chunks, all of them', async () => {
+    const capturedAt = new Date('2026-10-06T14:00:00Z');
+    const rows = Array.from({ length: 1201 }, (_, i) => ({
+      capturedAt,
+      lid: 7,
+      eid: i,
+      slotStart: new Date('2026-10-06T15:00:00Z'),
+      booked: false,
+    }));
+    const insert = vi.spyOn(db, 'insert');
+    await store.insertChanges(rows);
+    expect(insert).toHaveBeenCalledTimes(3);
+    insert.mockRestore();
+    expect((await store.lastStatuses(7, '2026-10-06T00:00:00.000Z')).size).toBe(1201);
   });
 });
