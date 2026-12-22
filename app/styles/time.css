@@ -1,98 +1,161 @@
-/* The time chip and its panel. */
+/* The time chip and its panel. The phone query is PHONE_QUERY (lib/mobile/layout). */
 
-.app.is-phone .time-chip {
+.time {
+  position: relative;
+  display: flex;
+  flex: none;
+}
+
+.time-chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-height: 44px;
+  gap: 8px;
+  min-height: 36px;
   padding: 0 12px;
   font: inherit;
-  font-size: 14px;
+  font-size: var(--t-section);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   color: var(--text);
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: 22px;
+  border-radius: var(--r-control);
   cursor: pointer;
 }
 
-.app.is-phone .time-chip--set {
+.time-chip--set {
   border-color: var(--accent);
 }
 
-.app.is-phone .time-chip[aria-expanded='true'] .time-chip__chevron {
+.time-chip[aria-expanded='true'] .time-chip__chevron {
   transform: rotate(180deg);
 }
 
-.app.is-phone .time-backdrop {
+.time-backdrop {
   position: fixed;
   inset: 0;
   z-index: 39;
 }
 
-.app.is-phone .time-panel {
+.time-panel {
   position: absolute;
   top: calc(100% + 6px);
-  right: calc(10px + env(safe-area-inset-right));
-  left: calc(10px + env(safe-area-inset-left));
+  right: 0;
   z-index: 40;
   display: flex;
   flex-direction: column;
   gap: 12px;
-  max-width: 360px;
-  margin-left: auto;
+  width: 320px;
   padding: 14px;
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 12px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  border-radius: var(--r-panel);
+  box-shadow: var(--shadow-float);
 }
 
-.app.is-phone .time-panel[hidden] {
+.time-panel[hidden] {
   display: none;
 }
 
-.app.is-phone .time-panel__title {
-  margin: 0;
-  font-size: 15px;
+.time-panel__title {
+  font-size: var(--t-section);
   font-weight: 600;
   color: var(--text);
 }
 
-.app.is-phone .time-panel__picks {
-  display: flex;
-  flex-wrap: wrap;
+.time-panel__picks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 
-.app.is-phone .time-pick {
-  min-height: 44px;
-  padding: 0 14px;
+.time-pick,
+.time-input {
+  min-height: 36px;
   font: inherit;
-  font-size: 14px;
+  font-size: var(--t-section);
   color: var(--text);
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--r-control);
+}
+
+.time-pick {
+  padding: 6px;
+  line-height: 1.2;
   cursor: pointer;
 }
 
-.app.is-phone .time-pick[aria-pressed='true'] {
+.time-pick[aria-pressed='true'] {
   color: var(--accent);
   border-color: var(--accent);
 }
 
-.app.is-phone .time-panel__field {
+.time-panel__field {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--t-small);
   color: var(--muted);
 }
 
-/* Full width: the 640 px top-bar rules for the desktop bar's field (11.5em wide) match this one too. */
-.app.is-phone .time-panel__field .time-input {
+.time-input {
   width: 100%;
-  min-height: 44px;
-  font-size: 16px;
+  min-width: 0;
   padding: 0 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.time-input[aria-invalid='true'] {
+  border-color: var(--accent);
+}
+
+.time-panel__hint {
+  font-size: var(--t-small);
+  color: var(--text);
+}
+
+.time-panel__hint:empty {
+  margin-top: -12px;
+}
+
+.time-chip:focus-visible,
+.time-pick:focus-visible,
+.time-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .time-chip,
+  .time-pick,
+  .time-input {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 700px), (max-height: 500px) and (pointer: coarse) {
+  /* The panel hangs from the whole bar, not from the chip. */
+  .time {
+    position: static;
+  }
+
+  .time-chip,
+  .time-pick,
+  .time-input {
+    min-height: 44px;
+  }
+
+  .time-panel {
+    right: calc(10px + env(safe-area-inset-right));
+    left: calc(10px + env(safe-area-inset-left));
+    width: auto;
+    max-width: 360px;
+    margin-left: auto;
+  }
+
+  /* Below 16px, iOS zooms the page when the field takes focus. */
+  .time-input {
+    font-size: 16px;
+  }
 }
