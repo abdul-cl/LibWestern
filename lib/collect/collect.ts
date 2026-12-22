@@ -1,8 +1,8 @@
-import { BUILDINGS } from '@/data/buildings';
 import { HOLIDAYS } from '@/data/calendar';
 import type { SnapshotStore } from '@/db/store';
 import { bookedRatio, fetchGridUncached, type GridResult } from '@/lib/libcal/grid';
 import { phaseAt } from '@/lib/phase';
+import { ROOM_LIDS } from '@/lib/roomWindow';
 import { dayTypeOf, fromTorontoLocal, torontoParts } from '@/lib/time';
 import { diffSlots } from './diff';
 
@@ -56,9 +56,8 @@ async function collectLid(store: SnapshotStore, deps: CollectDeps, lid: number, 
 /** One pass over every building with a booking grid. One failing lid never stops the others. */
 export async function collect(store: SnapshotStore, deps: CollectDeps): Promise<CollectResult[]> {
   const capturedAt = deps.now();
-  const lids = BUILDINGS.flatMap(b => (b.spacesLid === undefined ? [] : [b.spacesLid]));
   const results: CollectResult[] = [];
-  for (const lid of lids) {
+  for (const lid of ROOM_LIDS) {
     try {
       results.push(await collectLid(store, deps, lid, capturedAt));
     } catch (e) {

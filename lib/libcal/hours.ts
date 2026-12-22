@@ -23,7 +23,7 @@ const feedShape = z.object({
   locations: z.array(
     z.object({
       lid: z.number(),
-      weeks: z.array(z.record(z.string(), dayShape)),
+      weeks: z.array(z.record(z.string(), z.unknown())),
     }),
   ),
 });
@@ -61,16 +61,34 @@ function dayHours(times: z.infer<typeof dayShape>['times']): DayHours {
   }
 }
 
-/** Throws on a structurally invalid document; an odd day becomes 'unknown'. */
+/**
+ * Throws on a structurally invalid document. A day with odd hours becomes 'unknown', and a
+ * malformed day is left out (also 'unknown'), unless every day is malformed.
+ */
 export function parseLibcalHours(json: unknown): HoursMap {
   const feed = feedShape.parse(json);
   const result: HoursMap = new Map();
+  let kept = 0;
+  let skipped = 0;
   for (const loc of feed.locations) {
     const days = new Map<string, DayHours>();
     for (const week of loc.weeks) {
-      for (const day of Object.values(week)) days.set(day.date, dayHours(day.times));
+      for (const value of Object.values(week)) {
+        const day = dayShape.safeParse(value);
+        if (!day.success) {
+          skipped++;
+          continue;
+        }
+        days.set(day.data.date, dayHours(day.data.times));
+        kept++;
+      }
     }
     result.set(loc.lid, days);
+  }
+  if (skipped > 0) {
+    // Throwing keeps a changed feed on the short failure ttl rather than cached as hours.
+    if (kept === 0) throw new Error('no readable days in the hours feed');
+    console.warn(`[libcal] hours: skipped ${skipped} malformed day(s)`);
   }
   return result;
 }

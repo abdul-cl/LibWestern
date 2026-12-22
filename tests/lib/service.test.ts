@@ -6,9 +6,15 @@ import {
   getSpotsView,
   type Deps,
 } from '@/lib/service';
+import { phaseAt } from '@/lib/phase';
 import type { GridResult, GridSlot } from '@/lib/libcal/grid';
 import type { HoursMap } from '@/lib/libcal/hours';
 import type { Building, DayHours, LibcalRoom, Spot } from '@/lib/types';
+
+vi.mock('@/lib/phase', async importOriginal => {
+  const real = await importOriginal<typeof import('@/lib/phase')>();
+  return { ...real, phaseAt: vi.fn(real.phaseAt) };
+});
 
 const now = new Date('2026-12-16T15:30:00Z'); // Wed 10:30 Toronto
 
@@ -257,6 +263,15 @@ describe('getRecommendations', () => {
     expect(await getRecommendations({ fromSpotId: 'nope' }, now, deps())).toBeNull();
   });
 
+  test('an unknown fromSpotId fetches nothing', async () => {
+    const fetchHours = vi.fn(async () => null);
+    const d = deps({ fetchHours });
+    expect(await getRecommendations({ fromSpotId: 'nope' }, now, d)).toBeNull();
+    expect(await getSpotDetail('nope', now, d)).toBeNull();
+    expect(d.fetchGrid).not.toHaveBeenCalled();
+    expect(fetchHours).not.toHaveBeenCalled();
+  });
+
   test('ranks by walk from a spot and respects noLibraries', async () => {
     const r = await getRecommendations({ fromSpotId: 'lib-tight', noLibraries: true }, now, deps());
     expect(r?.map(x => x.spotId)).toEqual(['hall-lots', 'far-lots']);
@@ -337,5 +352,19 @@ describe('closed libraries and approximate hours', () => {
   test('unknown hours lookup gives hoursConfidence low', async () => {
     const views = await getSpotsView(now, deps({ hours: null }));
     expect(byId(views, 'hall-lots').hoursConfidence).toBe('low');
+  });
+});
+
+describe('per-request work', () => {
+  test('the phase is looked up once per date, however many spots and forecast points', async () => {
+    vi.mocked(phaseAt).mockClear();
+    await getSpotsView(now, deps());
+    expect(phaseAt).toHaveBeenCalledTimes(1);
+
+    vi.mocked(phaseAt).mockClear();
+    const detail = await getSpotDetail('lib-lots', now, deps());
+    expect(detail?.forecast.length).toBeGreaterThan(20);
+    const dates = vi.mocked(phaseAt).mock.calls.map(c => c[0]);
+    expect(new Set(dates).size).toBe(dates.length);
   });
 });

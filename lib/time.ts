@@ -51,18 +51,34 @@ function offsetMs(d: Date): number {
   return asUTC - Math.floor(d.getTime() / 1000) * 1000;
 }
 
-const LOCAL_RE = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?$/;
+const LOCAL_RE = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?$/;
 
-/** Interpret "YYYY-MM-DD HH:MM[:SS]" or "YYYY-MM-DDTHH:MM" as Toronto wall time. */
+const DAY_MS = 86_400_000;
+
+/** False for a well-formed YYYY-MM-DD that names no day, such as 30 February. */
+export function isRealDate(dateISO: string): boolean {
+  return addDaysISO(dateISO, 0) === dateISO;
+}
+
+/**
+ * Interpret "YYYY-MM-DD HH:MM[:SS[.fff]]" (space or "T") as Toronto wall time. On clock-change days
+ * a repeated time means its first occurrence, and a skipped one moves forward by the gap.
+ */
 export function fromTorontoLocal(s: string): Date {
   const m = LOCAL_RE.exec(s);
-  if (!m) throw new Error(`Invalid Toronto local time: ${s}`);
-  const [y, mo, day, h, mi, sec] = m.slice(1).map((x) => (x === undefined ? 0 : Number(x)));
-  const naive = Date.UTC(y, mo - 1, day, h, mi, sec);
-  // Guess with the offset at the naive instant, then correct with the offset at the guess.
-  let t = naive - offsetMs(new Date(naive));
-  t = naive - offsetMs(new Date(t));
-  return new Date(t);
+  if (!m || !isRealDate(`${m[1]}-${m[2]}-${m[3]}`)) throw new Error(`Invalid Toronto local time: ${s}`);
+  const [y, mo, day, h, mi, sec] = m.slice(1, 7).map((x) => (x === undefined ? 0 : Number(x)));
+  const ms = m[7] === undefined ? 0 : Math.floor(Number(`0.${m[7]}`) * 1000);
+  const naive = Date.UTC(y, mo - 1, day, h, mi, sec, ms);
+  // The offsets a day either side are the only two this wall time can have.
+  const before = offsetMs(new Date(naive - DAY_MS));
+  const after = offsetMs(new Date(naive + DAY_MS));
+  if (before === after) return new Date(naive - before);
+  const real = [before, after]
+    .map((offset) => ({ offset, t: naive - offset }))
+    .filter(({ offset, t }) => offsetMs(new Date(t)) === offset)
+    .map(({ t }) => t);
+  return new Date(real.length > 0 ? Math.min(...real) : naive - before);
 }
 
 export function addDaysISO(dateISO: string, n: number): string {
