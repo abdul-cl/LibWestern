@@ -1,9 +1,10 @@
 'use client';
 
-import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
+import { type CSSProperties, type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
 import type { Anchor, AnchorStore } from '@/lib/map/anchors';
 import { COMPACT_WIDTH, type EdgeInput, type EdgeOptions, chipName, createEdgeScratch, edgePointersInto, isAnchorSeen, maxEdgeChips } from '@/lib/map/edges';
 import type { MarkerLabel } from '@/lib/map/markers';
+import { CONTROLS_STRIP_PX, PEEK_PX } from '@/lib/mobile/layout';
 import { useTap } from './useTap';
 
 // Pointers to study buildings that are out of view: small chips round the rim of the map. Plain DOM inside the map stage
@@ -40,6 +41,9 @@ interface ChipEls {
 
 const EMPTY: never[] = [];
 
+/** On phones the view ends a strip above the sheet, so chips float clear of Reset view and the attribution. */
+const PHONE_VIEW: CSSProperties = { bottom: `calc(var(--sheet-visible, ${PEEK_PX}px) + ${CONTROLS_STRIP_PX}px)` };
+
 const unwritten = (): ChipWrite => ({ shown: false, x: Infinity, y: Infinity, angle: Infinity, count: 0, label: null });
 
 /** The label a chip speaks: the building, its seat chance, that it is off screen, and how many more it stands for. */
@@ -49,6 +53,8 @@ function chipAria(label: MarkerLabel, count: number): string {
 }
 
 interface Props {
+  /** The phone layout: the view ends where the sheet begins, and that is where the seen test ends too. */
+  phone: boolean;
   anchors: AnchorStore;
   /** Every study building's pill label (name, percent, status colour). */
   labels: ReadonlyMap<string, MarkerLabel>;
@@ -59,12 +65,18 @@ interface Props {
 }
 
 /** Edge pointers: one chip per study building, shown only when it leads a pointer (see lib/map/edges). */
-export default function EdgePointers({ anchors, labels, onGo, onOver }: Props) {
+export default function EdgePointers({ phone, anchors, labels, onGo, onOver }: Props) {
   const view = useRef<HTMLDivElement>(null);
   const chips = useRef(new Map<string, ChipEls>());
   const written = useRef(new Map<string, ChipWrite>());
   const latestLabels = useRef(labels);
   const refresh = useRef<() => void>(() => {});
+  const latestPhone = useRef(phone);
+
+  useEffect(() => {
+    latestPhone.current = phone;
+    refresh.current(); // crossing the breakpoint changes what counts as seen
+  }, [phone]);
 
   useEffect(() => {
     latestLabels.current = labels;
@@ -93,7 +105,10 @@ export default function EdgePointers({ anchors, labels, onGo, onOver }: Props) {
     let compact = false;
 
     const collect = (id: string, a: Readonly<Anchor>) => {
-      if (isAnchorSeen(a.x, a.y, a.behind, box.stageWidth, box.stageHeight)) return;
+      // On phones the sheet covers the bottom of the stage, and the layer ends a strip above its top: the map down to the
+      // sheet is seen, the strip included (a building there needs no chip; chips just never sit in the strip).
+      const seenHeight = latestPhone.current ? box.top + box.height + CONTROLS_STRIP_PX : box.stageHeight;
+      if (isAnchorSeen(a.x, a.y, a.behind, box.stageWidth, seenHeight)) return;
       let input = pool.get(id);
       if (!input) pool.set(id, (input = { id, x: 0, y: 0, behind: false }));
       input.x = a.x - box.left;
@@ -182,7 +197,7 @@ export default function EdgePointers({ anchors, labels, onGo, onOver }: Props) {
   }, [anchors]);
 
   return (
-    <div ref={view} className="edge-pointers">
+    <div ref={view} className="edge-pointers" style={phone ? PHONE_VIEW : undefined}>
       {Array.from(labels.keys(), id => (
         <EdgeChip key={id} id={id} chips={chips} onGo={onGo} onOver={onOver} />
       ))}

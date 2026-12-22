@@ -30,6 +30,7 @@ import Ground from './Ground';
 import MapControls, { type MapControlsImpl } from './MapControls';
 import SceneryBuildings from './SceneryBuildings';
 import SpotBuilding, { type SpotHandlers, type SpotMotion, type SpotMotions } from './SpotBuilding';
+import { renderBudget } from '@/lib/mobile/render';
 import SpotMarker, { type MarkerPins, type PillWrite, placePill, unwrittenPill } from './SpotMarker';
 
 export interface CampusCanvasProps {
@@ -47,6 +48,8 @@ export interface CampusCanvasProps {
    * and lets the pointer through to the map.
    */
   pinned: boolean;
+  /** The phone layout: a lighter render budget, and no popup, so no pill is covered and none is held. */
+  phone: boolean;
   onHover(id: string | null): void;
   /** A click or tap on a building or its pill (`touch`: by a finger), or on empty map (null). */
   onSelect(id: string | null, touch: boolean): void;
@@ -218,8 +221,18 @@ function useRouter(onHover: (id: string | null) => void, onSelect: (id: string |
   }, []);
 }
 
+/**
+ * Gives a light's shadow a new size. three (0.187) resizes the shadow map itself when mapSize changes (WebGLShadowMap calls
+ * setSize); freeing the old map as well is harmless: three allocates one of the new size at the next render.
+ */
+function resizeShadow(shadow: THREE.LightShadow, size: number) {
+  shadow.mapSize.set(size, size);
+  shadow.map?.dispose();
+  shadow.map = null;
+}
+
 /** The single warm sun; its shadow camera covers the campus and its neighbourhood. */
-function Sun() {
+function Sun({ shadowMapSize }: { shadowMapSize: number }) {
   const light = useRef<THREE.DirectionalLight>(null);
   useLayoutEffect(() => {
     const shadow = light.current?.shadow;
@@ -227,6 +240,12 @@ function Sun() {
     Object.assign(shadow.camera, { left: -SHADOW_REACH, right: SHADOW_REACH, top: SHADOW_REACH, bottom: -SHADOW_REACH, near: 10, far: SUN_DISTANCE * 2.2 });
     shadow.camera.updateProjectionMatrix();
   }, []);
+  // A new size (the window crossed the phone breakpoint) is handed to the shadow; see resizeShadow.
+  useLayoutEffect(() => {
+    const shadow = light.current?.shadow;
+    if (!shadow) return;
+    resizeShadow(shadow, shadowMapSize);
+  }, [shadowMapSize]);
   return (
     <directionalLight
       ref={light}
@@ -234,7 +253,7 @@ function Sun() {
       color={SUN_COLOR}
       intensity={SUN_INTENSITY}
       castShadow
-      shadow-mapSize={[4096, 4096]}
+      shadow-mapSize={[shadowMapSize, shadowMapSize]}
       shadow-bias={-0.0002}
       shadow-normalBias={0.8}
     />
@@ -410,7 +429,7 @@ function AnchorTracker({ places, motions, pins, anchors, openId, heldId }: Track
 }
 
 /** The 3D campus: ground, scenery, spot buildings with floor stacks and markers, lights and the map camera. */
-export default function CampusCanvas({ campus, summaries, anchors, hoveredId, selectedId, pinned, onHover, onSelect, onGoTo, ref }: CampusCanvasProps) {
+export default function CampusCanvas({ campus, summaries, anchors, hoveredId, selectedId, pinned, phone, onHover, onSelect, onGoTo, ref }: CampusCanvasProps) {
   const start = useMemo(() => cameraStart(campus.bounds), [campus.bounds]);
   const camera = useMemo(() => ({ position: start.position, fov: 40, near: 3, far: 9000 }), [start]);
   const spots = useMemo(
@@ -441,6 +460,7 @@ export default function CampusCanvas({ campus, summaries, anchors, hoveredId, se
   const router = useRouter(onHover, onSelect);
   const coarse = useCoarsePointer();
   const stage = useRef<HTMLDivElement>(null);
+  const budget = renderBudget(phone);
   useCursor(hoveredId !== null);
 
   return (
@@ -451,7 +471,7 @@ export default function CampusCanvas({ campus, summaries, anchors, hoveredId, se
         style={CANVAS_STYLE}
         eventSource={stage as RefObject<HTMLElement>}
         events={stageEvents}
-        dpr={[1, 2]}
+        dpr={budget.dpr}
         flat
         shadows="percentage"
         frameloop="demand"
@@ -461,7 +481,7 @@ export default function CampusCanvas({ campus, summaries, anchors, hoveredId, se
         <color attach="background" args={[THEME.bg]} />
         <fog attach="fog" args={[THEME.bg, 1200, 3600]} />
         <hemisphereLight args={[SKY, BOUNCE, SKY_INTENSITY]} />
-        <Sun />
+        <Sun shadowMapSize={budget.shadowMapSize} />
         <FogFollowsCamera />
         <CameraRig handle={ref} start={start} bounds={campus.bounds} places={placeById} />
         <CameraControls target={start.target} bounds={campus.bounds} coarse={coarse} onStart={router.dragStart} onEnd={router.dragEnd} />
@@ -479,7 +499,7 @@ export default function CampusCanvas({ campus, summaries, anchors, hoveredId, se
             motions={motions}
           />
         ))}
-        <AnchorTracker places={places} motions={motions} pins={pins} anchors={anchors} openId={selectedId} heldId={pinned ? null : selectedId} />
+        <AnchorTracker places={places} motions={motions} pins={pins} anchors={anchors} openId={selectedId} heldId={pinned || phone ? null : selectedId} />
       </Canvas>
       {/* Above the canvas and the edge pointers. Pills take pointer events but let gestures through (see useTap). */}
       <div className="spot-markers">
@@ -489,14 +509,15 @@ export default function CampusCanvas({ campus, summaries, anchors, hoveredId, se
             id={id}
             label={label}
             active={hoveredId === id || selectedId === id}
-            covered={selectedId === id ? (pinned ? 'pinned' : 'preview') : null}
+            open={selectedId === id}
+            covered={selectedId === id && !phone ? (pinned ? 'pinned' : 'preview') : null}
             handlers={router.handlers}
             pins={pins}
           />
         ))}
       </div>
       {/* Chips pointing to study buildings that are out of view, under the pills; also part of the gesture surface. */}
-      <EdgePointers anchors={anchors} labels={labels} onGo={onGoTo} onOver={router.chipOver} />
+      <EdgePointers phone={phone} anchors={anchors} labels={labels} onGo={onGoTo} onOver={router.chipOver} />
     </div>
   );
 }

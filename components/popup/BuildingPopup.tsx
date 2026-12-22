@@ -1,12 +1,7 @@
 'use client';
 
 import { type ReactNode, type Ref, type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import BestTimeSection from '@/components/panel/BestTimeSection';
-import FloorsSection from '@/components/panel/FloorsSection';
-import RoomsSection from '@/components/panel/RoomsSection';
-import SpotInfoSection from '@/components/panel/SpotInfoSection';
-import TryInsteadSection from '@/components/panel/TryInsteadSection';
-import WhySection from '@/components/panel/WhySection';
+import PlaceSections from '@/components/place/PlaceSections';
 import { BUILDINGS } from '@/data/buildings';
 import type { Anchor, AnchorStore } from '@/lib/map/anchors';
 import type { BuildingSummary } from '@/lib/map/buildings';
@@ -304,14 +299,7 @@ export default function BuildingPopup({ buildingId, summary, at, loading, error,
             </header>
             <div className="popup__body">
               {summary ? (
-                <>
-                  {summary.multiFloor ? <FloorsSection summary={summary} defaultOpen={!coarse} /> : null}
-                  <RoomsSection summary={summary} at={at} />
-                  <BestTimeSection summary={summary} at={at} />
-                  <WhySection summary={summary} />
-                  <TryInsteadSection summary={summary} at={at} />
-                  <SpotInfoSection summary={summary} />
-                </>
+                <PlaceSections summary={summary} at={at} floorsOpen={!coarse} />
               ) : (
                 <p className={`pnote popup__note${error ? ' pnote--error' : ''}`} role="status">
                   {liveDataNote(loading, error)}

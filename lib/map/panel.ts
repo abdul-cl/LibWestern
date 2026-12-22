@@ -56,8 +56,8 @@ export function bestPoint(points: Point[]): { index: number; percent: number } |
 }
 
 const dayFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Toronto', weekday: 'short', month: 'short', day: 'numeric' });
-/** An overnight close up to this hour (Toronto, next day) reads without the day. */
-const OVERNIGHT_UNTIL_MIN = 6 * 60;
+/** An overnight close up to this hour (Toronto, next day) reads without the day; before it, the night still counts as the evening. */
+export const OVERNIGHT_UNTIL_MIN = 6 * 60;
 
 /** "" for the viewed Toronto day, "tomorrow " for the next one, else "Mon, Jan 4, ". */
 function dayPrefix(iso: string, viewedAt: Date): string {
@@ -69,8 +69,8 @@ function dayPrefix(iso: string, viewedAt: Date): string {
   return `${asciiSpaces(dayFormat.format(d))}, `;
 }
 
-/** "Open until 9:00 PM", "Closed · opens tomorrow 7:30 AM" or "Hours unknown", from a spot's estimate, as seen at `viewedAt`. */
-export function hoursLine(e: Pick<Estimate, 'status' | 'opensAt' | 'closesAt'>, viewedAt: Date): string {
+/** "Open until 9:00 PM", "Closed · opens tomorrow 7:30 AM" (`separator` replaces the " · ") or "Hours unknown", from a spot's estimate, as seen at `viewedAt`. */
+export function hoursLine(e: Pick<Estimate, 'status' | 'opensAt' | 'closesAt'>, viewedAt: Date, separator = ' · '): string {
   if (e.status === 'unknown-hours') return 'Hours unknown';
   if (e.status === 'open') {
     if (!e.closesAt) return 'Open now';
@@ -78,7 +78,7 @@ export function hoursLine(e: Pick<Estimate, 'status' | 'opensAt' | 'closesAt'>, 
     const overnight = prefix === 'tomorrow ' && torontoParts(new Date(e.closesAt)).minutes < OVERNIGHT_UNTIL_MIN;
     return `Open until ${overnight ? '' : prefix}${formatTime(e.closesAt)}`;
   }
-  return e.opensAt ? `Closed · opens ${dayPrefix(e.opensAt, viewedAt)}${formatTime(e.opensAt)}` : 'Closed';
+  return e.opensAt ? `Closed${separator}opens ${dayPrefix(e.opensAt, viewedAt)}${formatTime(e.opensAt)}` : 'Closed';
 }
 
 /** The line shown in place of live data when a building has no summary yet. */

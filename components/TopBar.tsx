@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
+import TimeChip from '@/components/mobile/TimeChip';
 import { atBounds } from '@/lib/map/time';
 
 interface Props {
@@ -54,6 +55,22 @@ export default function TopBar({ at, onAt, error }: Props) {
           </span>
         </Link>
       </div>
+    </header>
+  );
+}
+
+/**
+ * The phone top bar: the wordmark and a time chip. The stale warning and the Data link live in the sheet. It only shows on
+ * the map page (`/`), so the wordmark is plain text: a link to the same page would drop an open place's history entry and
+ * leave a Back press that does nothing.
+ */
+export function PhoneTopBar({ at, onAt }: Pick<Props, 'at' | 'onAt'>) {
+  return (
+    <header className="topbar topbar--phone">
+      <span className="brand">
+        Lib<span>Western</span>
+      </span>
+      <TimeChip at={at} onAt={onAt} />
     </header>
   );
 }
