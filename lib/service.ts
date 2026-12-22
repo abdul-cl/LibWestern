@@ -45,7 +45,7 @@ export const defaultDeps: Deps = {
 
 export interface SpotView {
   spot: Spot & { coords: LatLng };
-  building: { id: string; name: string };
+  building: { id: string; name: string; shortName?: string };
   estimate: Estimate;
   /** 'low' when the building's hours are approximate or could not be determined for the requested date. */
   hoursConfidence: 'high' | 'low';
@@ -233,7 +233,11 @@ function toCandidates(entries: Entry[]): Candidate[] {
 function toView(e: Entry, candidates: Candidate[]): SpotView {
   const view: SpotView = {
     spot: { ...e.spot, coords: e.spot.coords ?? e.building.coords },
-    building: { id: e.building.id, name: e.building.name },
+    building: {
+      id: e.building.id,
+      name: e.building.name,
+      ...(e.building.shortName ? { shortName: e.building.shortName } : {}),
+    },
     estimate: e.estimate,
     hoursConfidence: e.hoursConfidence,
   };
