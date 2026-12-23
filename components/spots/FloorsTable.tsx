@@ -1,0 +1,49 @@
+import Chance from '@/components/spots/Chance';
+import type { FloorRow } from '@/components/spots/places';
+
+/**
+ * A building's floors, or its one spot. The table roles are written out because the styles lay the rows out as grids,
+ * and some browsers then stop reading them as a table.
+ */
+export default function FloorsTable({ name, floors }: { name: string; floors: readonly FloorRow[] }) {
+  return (
+    <table className="spots-table" role="table">
+      <caption>{`Floors in ${name}`}</caption>
+      <thead role="rowgroup">
+        <tr role="row">
+          <th role="columnheader" scope="col">
+            Floor
+          </th>
+          <th role="columnheader" scope="col">
+            Seat chance
+          </th>
+          <th role="columnheader" scope="col">
+            Estimate
+          </th>
+          <th role="columnheader" scope="col">
+            Why
+          </th>
+        </tr>
+      </thead>
+      <tbody role="rowgroup">
+        {floors.map(f => (
+          <tr key={f.id} role="row">
+            <th role="rowheader" scope="row" className="spots-table__name">
+              {f.floor}
+              {f.spot === null ? null : <span className="spots-table__own">{`, ${f.spot}`}</span>}
+            </th>
+            <td role="cell" className="spots-table__chance">
+              <Chance percent={f.percent} label={f.label} />
+            </td>
+            <td role="cell" className="spots-table__estimate">
+              {f.estimate}
+            </td>
+            <td role="cell" className="spots-table__why">
+              {f.why}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
