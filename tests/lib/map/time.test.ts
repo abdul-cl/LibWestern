@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { atBounds, bestTimeTitle, viewedAt } from '@/lib/map/time';
+import { atBounds, bestTimeTitle, parseAtText, typedTime, viewedAt, wallValue } from '@/lib/map/time';
 
 describe('atBounds', () => {
   test('start of yesterday to now + 30 days, in Toronto wall time', () => {
@@ -32,4 +32,46 @@ describe('viewedAt', () => {
   test('now when nothing is picked', () => expect(viewedAt(null, now)).toBe(now));
   test('a picked Toronto wall time', () => expect(viewedAt('2026-12-20T09:00', now).toISOString()).toBe('2026-12-20T14:00:00.000Z'));
   test('falls back to now on garbage', () => expect(viewedAt('nonsense', now)).toBe(now));
+});
+
+describe('parseAtText', () => {
+  test('reads wall text as Toronto time and an offset as written', () => {
+    expect(parseAtText('2026-12-20T09:00')?.toISOString()).toBe('2026-12-20T14:00:00.000Z');
+    expect(parseAtText('2026-12-20T09:00+01:00')?.toISOString()).toBe('2026-12-20T08:00:00.000Z');
+    expect(parseAtText('2026-12-20T09:00:00Z')?.toISOString()).toBe('2026-12-20T09:00:00.000Z');
+  });
+  test('is null for text that is not a time', () => {
+    expect(parseAtText('nonsense')).toBeNull();
+    expect(parseAtText('nonsenseZ')).toBeNull();
+  });
+});
+
+describe('wallValue', () => {
+  test('is the Toronto datetime-local text of a picked time', () => {
+    expect(wallValue('2026-12-20T09:00')).toBe('2026-12-20T09:00');
+    expect(wallValue('2026-12-20T09:00:00Z')).toBe('2026-12-20T04:00');
+  });
+  test('is empty when there is no time to show', () => {
+    expect(wallValue(null)).toBe('');
+    expect(wallValue('nonsense')).toBe('');
+  });
+});
+
+describe('typedTime', () => {
+  const bounds = { min: '2026-12-16T00:00', max: '2027-01-16T10:00' };
+  test('accepts the whole range, ends included', () => {
+    expect(typedTime(bounds.min, bounds)).toBe('ok');
+    expect(typedTime('2026-12-20T09:00', bounds)).toBe('ok');
+    expect(typedTime(bounds.max, bounds)).toBe('ok');
+  });
+  test('rejects times before or after the range, and overlong years', () => {
+    expect(typedTime('2026-12-15T23:59', bounds)).toBe('outside');
+    expect(typedTime('2027-01-16T10:01', bounds)).toBe('outside');
+    expect(typedTime('20266-12-20T09:00', bounds)).toBe('outside');
+  });
+  test('stays quiet while the field is cleared or the year is half typed', () => {
+    expect(typedTime('', bounds)).toBe('empty');
+    expect(typedTime('0002-12-20T09:00', bounds)).toBe('typing');
+    expect(typedTime('0202-12-20T09:00', bounds)).toBe('typing');
+  });
 });

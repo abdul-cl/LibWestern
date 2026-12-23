@@ -1,5 +1,5 @@
 import { beforeEach, afterEach, describe, expect, test, vi } from 'vitest';
-import { __resetCache, cached } from '@/lib/cache';
+import { __cacheSize, __resetCache, cached } from '@/lib/cache';
 
 describe('cached', () => {
   beforeEach(() => {
@@ -47,6 +47,30 @@ describe('cached', () => {
     const fn = vi.fn<() => Promise<string>>().mockRejectedValueOnce(new Error('x')).mockResolvedValueOnce('v');
     await expect(cached('k', 1000, fn)).rejects.toThrow('x');
     expect(await cached('k', 1000, fn)).toBe('v');
+  });
+
+  test('a failure ttl runs from when the value arrives, and ends exactly on time', async () => {
+    const fn = vi.fn(() => new Promise<null>(resolve => setTimeout(() => resolve(null), 500)));
+    const opts = { failTtlMs: 100, isFailure: (v: null) => v === null };
+    const first = cached('k', 10_000, fn, opts);
+    await vi.advanceTimersByTimeAsync(500);
+    await first;
+    vi.advanceTimersByTime(99);
+    await cached('k', 10_000, fn, opts);
+    expect(fn).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(1);
+    const again = cached('k', 10_000, fn, opts);
+    await vi.advanceTimersByTimeAsync(500);
+    await again;
+    expect(fn).toHaveBeenCalledTimes(2);
+  });
+
+  test('expired entries are evicted when another key is fetched', async () => {
+    await cached('a', 1000, async () => 1);
+    await cached('b', 5000, async () => 2);
+    vi.advanceTimersByTime(2000);
+    await cached('c', 1000, async () => 3);
+    expect(__cacheSize()).toBe(2);
   });
 
   test('keys are independent', async () => {

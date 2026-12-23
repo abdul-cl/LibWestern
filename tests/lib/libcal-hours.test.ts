@@ -144,3 +144,44 @@ describe('fetchLibcalHoursCached', () => {
     __resetCache();
   });
 });
+
+describe('malformed days', () => {
+  const good = { date: '2026-12-15', times: { status: 'closed' } };
+  const feed = (days: Record<string, unknown>) => ({ locations: [{ lid: 1, weeks: [days] }] });
+  let warn: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+  afterEach(() => warn.mockRestore());
+
+  test.each([
+    ['no times', { date: '2026-12-14' }],
+    ['not an object', 'oops'],
+    ['numeric date', { date: 5, times: { status: 'closed' } }],
+  ])('a day with %s is skipped and the rest are kept', (_, bad) => {
+    const m = parseLibcalHours(feed({ Monday: bad, Tuesday: good }));
+    expect(m.get(1)?.get('2026-12-15')).toBeNull();
+    expect(libcalLookup(m, 1)('2026-12-14')).toBe('unknown');
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  test('a feed whose every day is malformed is a failure, not an empty success', () => {
+    expect(() => parseLibcalHours(feed({ Monday: { date: '2026-12-14' } }))).toThrow();
+  });
+});
+
+describe('fetch timeout', () => {
+  test('gives up after 8 s and returns null', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort(new DOMException('timed out', 'TimeoutError')));
+    const f = vi.fn(async (_: unknown, init?: RequestInit) => {
+      init?.signal?.throwIfAborted();
+      return new Response('{}');
+    });
+    expect(await fetchLibcalHours(f as unknown as typeof fetch)).toBeNull();
+    expect(timeout).toHaveBeenCalledWith(8000);
+    expect(String(warn.mock.calls[0][0])).toContain('timed out');
+    timeout.mockRestore();
+    warn.mockRestore();
+  });
+});

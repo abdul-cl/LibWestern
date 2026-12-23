@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { cached } from '../cache';
-import { addDaysISO, fromTorontoLocal } from '../time';
+import { addDaysISO, fromTorontoLocal, isRealDate } from '../time';
 import type { LibcalRoom } from '../types';
 
 // Only lib/libcal/ knows LibCal URLs and response shapes.
@@ -39,7 +39,10 @@ export interface RoomStatus {
 }
 
 // fromTorontoLocal throws on anything else, so reject a format change at the parse boundary.
-const localTime = z.string().regex(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/);
+const localTime = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2}(\.\d+)?)?$/)
+  .refine(s => isRealDate(s.slice(0, 10)), 'no such date');
 
 const gridShape = z.object({
   slots: z.array(

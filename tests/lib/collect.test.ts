@@ -117,6 +117,17 @@ describe('collect', () => {
     expect(summaries).toHaveLength(lids.length - 1);
   });
 
+  test('a store that throws fails every lid with its message, without rejecting', async () => {
+    const { store, summaries } = fakeStore();
+    store.insertChanges = async () => {
+      throw new Error('db down');
+    };
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const res = await collect(store, { now: () => T1, fetchGrid: async () => ({ ok: true, slots }) });
+    expect(res).toEqual(lids.map(lid => ({ lid, changes: 0, ok: false, reason: 'db down' })));
+    expect(summaries).toHaveLength(0);
+  });
+
   test('a throwing fetcher or store for one lid does not stop the others', async () => {
     const { store, summaries } = fakeStore();
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
