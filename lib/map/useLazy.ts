@@ -1,8 +1,16 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { FetchError, type FetchFailure, fetchJson } from '@/lib/map/fetchJson';
 
 const TIMEOUT_MS = 10_000;
+// Each reads inside a caller's "Couldn't load … (reason)." sentence.
+const REASONS: Record<FetchFailure, string> = {
+  timeout: 'it took too long',
+  network: 'check your connection',
+  http: 'the server had a problem',
+  data: 'the answer was unreadable',
+};
 const CACHE_MS = 60_000;
 const cache = new Map<string, { at: number; data: unknown }>();
 
@@ -39,34 +47,19 @@ export function useLazy<T>(url: string | null, parse: (body: unknown) => T | nul
   useEffect(() => {
     if (url === null || key === null || fresh<T>(url) !== undefined) return;
     const ctrl = new AbortController();
-    let timedOut = false;
-    const timer = setTimeout(() => {
-      timedOut = true;
-      ctrl.abort();
-    }, TIMEOUT_MS);
-    fetch(url, { signal: ctrl.signal })
-      .then(async res => {
-        if (!res.ok) {
-          setSettled({ key, message: `HTTP ${res.status}`, httpStatus: res.status });
-          return;
-        }
-        const data = parse((await res.json()) as unknown);
-        if (data === null) {
-          setSettled({ key, message: 'Unexpected response' });
-          return;
-        }
+    fetchJson(url, parse, { signal: ctrl.signal, timeoutMs: TIMEOUT_MS }).then(
+      data => {
+        if (ctrl.signal.aborted) return;
         cache.set(url, { at: Date.now(), data });
         setSettled({ key, data });
-      })
-      .catch((e: unknown) => {
-        if (ctrl.signal.aborted && !timedOut) return; // superseded or unmounted
-        setSettled({ key, message: timedOut ? 'Timed out' : e instanceof Error ? e.message : 'Request failed' });
-      })
-      .finally(() => clearTimeout(timer));
-    return () => {
-      clearTimeout(timer);
-      ctrl.abort();
-    };
+      },
+      (e: unknown) => {
+        if (ctrl.signal.aborted) return; // superseded or unmounted
+        const failure = e instanceof FetchError ? e : new FetchError('network');
+        setSettled({ key, message: REASONS[failure.kind], httpStatus: failure.status });
+      },
+    );
+    return () => ctrl.abort();
   }, [url, key, parse]);
 
   if (url === null) return { status: 'idle' };

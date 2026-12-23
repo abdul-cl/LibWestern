@@ -52,6 +52,25 @@ export const STATIC_SCHEDULES: Record<string, StaticSchedule> = {
     overrides: WINTER_BREAK,
   },
 
+  // Common spaces in the former Beryl Ivey Library, now Western International College. The library closed on
+  // 2024-05-01 (lib.uwo.ca/news/2024/brescia_library_integration_faq.html).
+  // Source: Western Gazette, "WesternIC takes over former Brescia library space": Monday to Friday, 8 a.m. to 6 p.m.
+  //   approximate: no weekend hours are given, so weekends are treated as closed.
+  'brescia-commons': {
+    id: 'brescia-commons',
+    approximate: true,
+    weekly: {
+      0: null,
+      1: weekdays('08:00', '18:00'),
+      2: weekdays('08:00', '18:00'),
+      3: weekdays('08:00', '18:00'),
+      4: weekdays('08:00', '18:00'),
+      5: weekdays('08:00', '18:00'),
+      6: null,
+    },
+    overrides: WINTER_BREAK,
+  },
+
   // King's University College, Cardinal Carter Library.
   // Source: Western Thrive blog 'Hidden Campus Gems', https://uwo.ca/se/thrive/blog/2025/hidden-campus-gems.html
   //   "8:00 a.m. to 10:00 p.m. on weekdays; 8:00 a.m. to 8:00 p.m. on weekends" (exam period). approximate outside exams.

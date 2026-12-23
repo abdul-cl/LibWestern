@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { ACADEMIC_CALENDAR, HOLIDAYS } from '@/data/calendar';
+import { PHASE_LABEL } from '@/lib/phase';
 import { addDaysISO } from '@/lib/time';
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -15,11 +16,8 @@ describe('ACADEMIC_CALENDAR', () => {
       if (i > 0) expect(r.start).toBe(addDaysISO(ACADEMIC_CALENDAR[i - 1].end, 1));
     });
   });
-  test('key phases are present', () => {
-    const phases = new Set(ACADEMIC_CALENDAR.map((r) => r.phase));
-    for (const p of ['term-start', 'midterms', 'reading-week', 'exam-eve', 'final-exams', 'holiday-closure', 'summer']) {
-      expect(phases.has(p as never)).toBe(true);
-    }
+  test('every phase is used', () => {
+    expect(new Set(ACADEMIC_CALENDAR.map((r) => r.phase))).toEqual(new Set(Object.keys(PHASE_LABEL)));
   });
 });
 
@@ -28,6 +26,14 @@ describe('HOLIDAYS', () => {
     for (const h of HOLIDAYS) {
       expect(h).toMatch(ISO);
       expect(new Date(`${h}T00:00:00Z`).toISOString().slice(0, 10)).toBe(h);
+    }
+  });
+  test('entries are unique, sorted and inside the calendar', () => {
+    expect(new Set(HOLIDAYS).size).toBe(HOLIDAYS.length);
+    expect([...HOLIDAYS].sort()).toEqual([...HOLIDAYS]);
+    for (const h of HOLIDAYS) {
+      expect(h >= ACADEMIC_CALENDAR[0].start, h).toBe(true);
+      expect(h <= ACADEMIC_CALENDAR[ACADEMIC_CALENDAR.length - 1].end, h).toBe(true);
     }
   });
 });

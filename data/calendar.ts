@@ -8,7 +8,7 @@ import type { PhaseRange } from '@/lib/types';
 // exams Dec 11-22; classes resume Jan 4; winter reading week Feb 13-21; classes end Apr 9;
 // study days Apr 10-11; exams Apr 12-30.
 // APPROXIMATE (not published, chosen by us): midterm windows, term-start length (2 weeks),
-// exam-eve (5 days before exams, includes study days), holiday closure, summer start.
+// exam-eve (5 days before exams, includes study days), summer start.
 export const ACADEMIC_CALENDAR: readonly PhaseRange[] = [
   { phase: 'regular', start: '2026-09-01', end: '2026-09-08' }, // pre-term, orientation
   { phase: 'term-start', start: '2026-09-09', end: '2026-09-22' },
@@ -18,7 +18,7 @@ export const ACADEMIC_CALENDAR: readonly PhaseRange[] = [
   { phase: 'regular', start: '2026-10-31', end: '2026-12-05' },
   { phase: 'exam-eve', start: '2026-12-06', end: '2026-12-10' },
   { phase: 'final-exams', start: '2026-12-11', end: '2026-12-22' },
-  { phase: 'holiday-closure', start: '2026-12-23', end: '2027-01-03' }, // approximate; library closure dates not checked
+  { phase: 'holiday-closure', start: '2026-12-23', end: '2027-01-03' }, // Western's winter break (see data/hours.ts); each library's closures come from the hours feed
   { phase: 'term-start', start: '2027-01-04', end: '2027-01-17' },
   { phase: 'regular', start: '2027-01-18', end: '2027-02-12' },
   { phase: 'reading-week', start: '2027-02-13', end: '2027-02-21' },
