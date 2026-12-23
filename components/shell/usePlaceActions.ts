@@ -3,6 +3,7 @@
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import type { CampusHandle } from '@/components/map/CampusCanvas';
 import type { PhoneSheetHandle } from '@/components/mobile/PhoneSheet';
+import type { PlaceBrowserHandle } from '@/components/mobile/PlaceBrowser';
 import type { PopupEvent, PopupState } from '@/lib/map/popup';
 import { visibleFocusY } from '@/lib/mobile/layout';
 import { usePlaceFocus } from './usePlaceFocus';
@@ -21,6 +22,8 @@ interface Options {
   openId: string | null;
   /** The pinned one: on phones, the chosen place. */
   pinnedId: string | null;
+  /** The phone's list, which focus returns to when a place closes. */
+  browser: RefObject<PlaceBrowserHandle | null>;
   send(e: PopupEvent): void;
 }
 
@@ -42,7 +45,7 @@ interface PlaceActions {
 }
 
 /** What hovering, choosing and closing a place do, on both layouts. */
-export function usePlaceActions({ phone, popup, openId, pinnedId, send }: Options): PlaceActions {
+export function usePlaceActions({ phone, popup, openId, pinnedId, browser, send }: Options): PlaceActions {
   const map = useRef<CampusHandle>(null);
   const mapArea = useRef<HTMLDivElement>(null);
   const sheet = useRef<PhoneSheetHandle>(null);
@@ -74,7 +77,7 @@ export function usePlaceActions({ phone, popup, openId, pinnedId, send }: Option
     [send],
   );
   const { choosePlace, closePlace } = usePlaceHistory({ phone, openId, pinnedId, send, showPlace });
-  usePlaceFocus(openId, phone);
+  usePlaceFocus(openId, phone, browser);
   // Crossing into the phone layout: a hover preview closes (nothing on a phone can end it), and a pinned place stays open,
   // brought to half and framed in the visible map once the sheet has measured itself.
   const popupRef = useRef(popup);

@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { CAMPUS_ERROR, loadCampus } from '@/lib/map/loadCampus';
 import type { CampusData } from '@/lib/map/types';
-import { isCampusData } from '@/lib/map/validate';
 
 export interface UseCampus {
   campus: CampusData | null;
@@ -12,26 +12,20 @@ export interface UseCampus {
 
 /** The campus map data (public/campus.json), fetched once and checked before the scene gets it. */
 export function useCampus(): UseCampus {
-  const [campus, setCampus] = useState<CampusData | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [state, setState] = useState<UseCampus>({ campus: null, error: null });
 
   useEffect(() => {
     const ctrl = new AbortController();
-    fetch('/campus.json', { signal: ctrl.signal })
-      .then(r => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return r.json() as Promise<unknown>;
-      })
-      .then(body => {
-        if (ctrl.signal.aborted) return;
-        if (!isCampusData(body)) throw new Error('Unexpected campus data');
-        setCampus(body);
-      })
-      .catch(e => {
-        if (!ctrl.signal.aborted) setError(e instanceof Error ? e.message : 'Failed to load');
-      });
+    loadCampus(ctrl.signal).then(
+      campus => {
+        if (!ctrl.signal.aborted) setState({ campus, error: null });
+      },
+      () => {
+        if (!ctrl.signal.aborted) setState({ campus: null, error: CAMPUS_ERROR });
+      },
+    );
     return () => ctrl.abort();
   }, []);
 
-  return { campus, error };
+  return state;
 }

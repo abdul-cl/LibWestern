@@ -1,17 +1,21 @@
-/* A place open in the phone sheet: the header (back, name, chance, hours) and the sections under it. */
+/* A place open in the phone sheet: the header (back, name, hours, chance) and the sections under it. */
+.pdetail-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+
 .pdetail-head__back {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  margin: -6px 0 0 -10px;
-  padding: 0 12px 0 10px;
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -8px 0 0 -14px;
   color: var(--accent);
   background: none;
   border: 0;
+  border-radius: var(--r-control);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
@@ -26,9 +30,54 @@
   outline: none;
 }
 
+.pdetail-head__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.pdetail-head .psheet__title {
+  font-size: var(--t-name);
+  font-weight: var(--w-strong);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
 .pdetail-head__hours {
-  margin-top: 3px;
-  font-size: 13px;
+  margin-top: 2px;
+  font-size: var(--t-small);
+  color: var(--muted);
+}
+
+.pdetail-head__chance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+  margin-top: 2px;
+  line-height: 1.15;
+  color: color-mix(in srgb, var(--status) 88%, var(--text));
+}
+
+.pdetail-head__chance[data-status='Closed'],
+.pdetail-head__chance[data-status='Unknown'] {
+  color: var(--muted);
+}
+
+.pdetail-head__pct {
+  font-size: var(--t-figure);
+  font-weight: var(--w-strong);
+  font-stretch: 90%;
+  font-variant-numeric: tabular-nums;
+}
+
+.pdetail-head__label {
+  font-size: var(--t-section);
+  font-weight: var(--w-medium);
+}
+
+.pdetail-head__conf {
+  font-size: var(--t-small);
   color: var(--muted);
 }
 
@@ -36,7 +85,7 @@
   min-height: 44px;
   padding-left: 0;
   padding-right: 0;
-  font-size: 14px;
+  font-size: var(--t-section);
   letter-spacing: 0;
   text-transform: none;
 }

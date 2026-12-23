@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import type { PlaceBrowserHandle } from '@/components/mobile/PlaceBrowser';
 import { usePopupState } from '@/components/popup/usePopupState';
 import DesktopShell from '@/components/shell/DesktopShell';
 import MapArea from '@/components/shell/MapArea';
@@ -25,21 +26,21 @@ export default function MapApp() {
   const [anchors] = useState(createAnchorStore);
   const [popup, send] = usePopupState();
   const phone = usePhoneLayout();
-  // The phone's own state, kept here for the page's classes and so a search survives a trip across the breakpoint.
+  // The phone's own state, kept here for the page's classes.
   const [sheetState, setSheetState] = useState<SheetState>('half');
-  const [query, setQuery] = useState('');
+  const browser = useRef<PlaceBrowserHandle>(null);
   usePreventPageZoom();
   const { campus, error: campusError } = useCampus();
   // The 3D scene could not start (e.g. no WebGL): the map area shows a card instead, and there is no view to reset.
   const [sceneFailed, setSceneFailed] = useState(false);
   const openId = popup.mode === 'closed' ? null : popup.id;
   const pinnedId = popup.mode === 'pinned' ? openId : null;
-  const { map, mapArea, sheet, glideTo, onHover, onSelect, onGoTo, choosePlace, closePlace } = usePlaceActions({ phone, popup, openId, pinnedId, send });
+  const { map, mapArea, sheet, glideTo, onHover, onSelect, onGoTo, choosePlace, closePlace } = usePlaceActions({ phone, popup, openId, pinnedId, browser, send });
   const sceneError = useCallback(() => setSceneFailed(true), []);
   const resetView = campus && !sceneFailed ? () => map.current?.resetView() : null;
 
   return (
-    <div className={`app${phone ? ` is-phone${sheetState === 'full' ? ' sheet-full' : ''}` : ''}`}>
+    <div className={`app${phone ? ` is-phone${sheetState === 'full' ? ' sheet-full' : ''}` : ''}`} data-stale={spots.stale || undefined}>
       {phone ? <PhoneTopBar at={at} onAt={setAt} /> : <TopBar at={at} onAt={setAt} error={spots.error} />}
       <main className="map-wrap">
         <MapArea
@@ -62,8 +63,7 @@ export default function MapApp() {
             at={at}
             spots={spots}
             placeId={pinnedId}
-            query={query}
-            onQuery={setQuery}
+            browser={browser}
             sheet={sheet}
             onSheetState={setSheetState}
             onPick={choosePlace}

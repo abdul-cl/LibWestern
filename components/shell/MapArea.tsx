@@ -1,9 +1,9 @@
 'use client';
 
-import Link from 'next/link';
 import type { Ref } from 'react';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import CampusCanvas, { type CampusHandle } from '@/components/map/CampusCanvas';
+import MapUnavailable from '@/components/map/MapUnavailable';
 import type { AnchorStore } from '@/lib/map/anchors';
 import type { BuildingSummary } from '@/lib/map/buildings';
 import type { PopupState } from '@/lib/map/popup';
@@ -44,17 +44,7 @@ export default function MapArea({ campus, campusError, summaries, anchors, popup
       data-campus={campus ? 'ready' : campusError ? 'error' : 'loading'}
     >
       {campus ? (
-        <ErrorBoundary
-          fallback={
-            <div className="map-fallback" role="alert">
-              <p>The 3D map can&apos;t run on this device.</p>
-              <Link href="/check" className="map-fallback__link">
-                Open the data table
-              </Link>
-            </div>
-          }
-          onError={onSceneError}
-        >
+        <ErrorBoundary fallback={<MapUnavailable />} onError={onSceneError}>
           <CampusCanvas
             ref={map}
             campus={campus}
