@@ -95,6 +95,11 @@
   box-shadow: none;
 }
 
+/* The open time panel covers all but its two ends. */
+.topbar:has(.time-panel:not([hidden])) .topbar-note {
+  opacity: 0;
+}
+
 @media (max-width: 700px), (max-height: 500px) and (pointer: coarse) {
   .topbar {
     gap: 8px;
