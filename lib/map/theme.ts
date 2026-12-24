@@ -1,6 +1,6 @@
 import type { Label } from '@/lib/types';
 
-/** Warm dark palette. Mirrored as CSS variables in app/styles/tokens.css. */
+/** Warm dark palette. Those the stylesheets use are repeated in app/styles/tokens.css. */
 export const THEME = {
   bg: '#12100d',
   ground: '#1a1612',

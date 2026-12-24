@@ -1,16 +1,7 @@
 :root {
   --bg: #12100d;
   --ground: #1a1612;
-  --campus-ground: #2b2219;
-  --road: #3b3127;
-  --path: #342b21;
-  --grass: #1e261b;
-  --water: #172227;
-  --building: #2b241d;
-  --building-edge: #3d342a;
-  --context-building: #1d1813;
   --spot: #cbb49a;
-  --spot-hover: #e8c9a0;
   --accent: #d4a373;
   --text: #efe6d8;
   --muted: #a89a86;

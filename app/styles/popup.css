@@ -228,16 +228,6 @@
   color: var(--muted);
 }
 
-/* For screen readers only. */
-.popup__unseen {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 /* Script reads this box's height, so it has to hold its contents' margins too. */
 .popup__body {
   display: flow-root;

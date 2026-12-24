@@ -270,7 +270,6 @@
 }
 
 /* For screen readers only: every row says all its facts, also those shown once for several floors. */
-.spots-hidden,
 .spots-table caption,
 .spots-table .is-same :is(.spots-table__estimate, .spots-table__why),
 .is-single .spots-table :is(thead, .spots-table__chance) {

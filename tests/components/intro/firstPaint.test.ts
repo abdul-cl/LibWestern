@@ -29,7 +29,7 @@ describe('the first paint', () => {
     const phone = boxes(html)
       .replace('<i class="link">All spots</i>', '')
       .replace(/<div class="topbar-right">(.*)<\/div>/, '$1');
-    expect(phone).toBe(boxes(renderToStaticMarkup(createElement(PhoneTopBar, props))).replace(' topbar--phone', ''));
+    expect(phone).toBe(boxes(renderToStaticMarkup(createElement(PhoneTopBar, props))));
   });
 
   test('holds nothing to press or focus: it is about to be replaced', () => {
