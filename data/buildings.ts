@@ -21,7 +21,7 @@ export const BUILDINGS: readonly Building[] = [
   // shortName: Libraries
   { id: 'taylor', name: 'Allyn & Betty Taylor Library', shortName: 'Taylor', coords: { lat: 43.011119, lng: -81.273465 }, hours: { source: 'libcal', lid: 3000 }, isLibrary: true, spacesLid: 1348 },
   // shortName: Libraries
-  { id: 'business', name: 'C.B. "Bud" Johnston Library (Business)', shortName: 'Business Library', coords: { lat: 43.003991, lng: -81.278522 }, hours: { source: 'libcal', lid: 2995 }, isLibrary: true, spacesLid: 1347 },
+  { id: 'business', name: 'C.B. “Bud” Johnston Library (Business)', shortName: 'Business Library', coords: { lat: 43.003991, lng: -81.278522 }, hours: { source: 'libcal', lid: 2995 }, isLibrary: true, spacesLid: 1347 },
   // shortName: Libraries
   { id: 'law', name: 'John and Dotsa Bitove Family Law Library', shortName: 'Law Library', coords: { lat: 43.006335, lng: -81.276403 }, hours: { source: 'libcal', lid: 2997 }, isLibrary: true },
   // shortName: Libraries

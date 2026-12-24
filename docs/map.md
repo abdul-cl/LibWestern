@@ -30,7 +30,7 @@ Phones draw the map at a lower resolution to save battery.
 
 ## Labels and edge pointers
 
-A label shows the building's name and seat chance, or only the name if it is closed or has no estimate. On phones the name is left out except on the chosen building, so a closed one is only a dot. Labels never cover each other, and on a desktop they also keep clear of the popup, the key and Reset view. Where there isn't room, the less important ones shrink to a coloured dot. The open building comes first, then the one under the pointer, then the better seat chance, then the larger building ([`lib/map/declutter.ts`](../lib/map/declutter.ts)).
+A label shows the building's name and seat chance, or only the name if it is closed or has no estimate. On phones the name is left out except on the chosen building, so a closed one is only a dot. Labels never cover each other, and on a desktop they also keep clear of the popup, the key, the map credit, Reset view and the note under the top bar. Where there isn't room, the less important ones shrink to a coloured dot. The open building comes first, then the one under the pointer, then the better seat chance, then the larger building ([`lib/map/declutter.ts`](../lib/map/declutter.ts)).
 
 Every study building out of view has a pointer at the edge of the map, which takes you there and opens it. Pointers that would overlap merge into one that shows how many buildings it stands for and leads to the nearest. Narrow maps have fewer pointers and leave out the names ([`lib/map/edges.ts`](../lib/map/edges.ts)).
 
