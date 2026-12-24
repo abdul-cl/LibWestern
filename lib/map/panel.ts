@@ -1,5 +1,5 @@
 import { type BuildingSummary, floorLevel } from '@/lib/map/buildings';
-import { asciiSpaces } from '@/lib/recommend';
+import { asciiSpaces, formatTime } from '@/lib/recommend';
 import type { SpotView } from '@/lib/service';
 import { addDaysISO, torontoParts } from '@/lib/time';
 import type { Estimate } from '@/lib/types';
@@ -14,12 +14,7 @@ export function mainSpot(summary: BuildingSummary): SpotView {
   return pool.reduce((a, b) => (level(b) < level(a) ? b : a));
 }
 
-const timeFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Toronto', hour: 'numeric', minute: '2-digit' });
-
-/** Toronto clock time of an ISO instant, e.g. "3:00 PM". */
-export function formatTime(iso: string): string {
-  return asciiSpaces(timeFormat.format(new Date(iso)));
-}
+export { formatTime };
 
 interface Point {
   percent: number | null;
