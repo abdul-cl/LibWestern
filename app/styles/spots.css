@@ -1,6 +1,7 @@
 /* The All spots page (/spots). One set of columns runs down the whole page: each building's line, its floors and its
-   study rooms all use --spots-cols, so every seat chance stands in the same place and reads straight down. On a narrow
-   screen there are two columns, what a row is and its seat chance; from 760px the other facts get their own. */
+   study rooms all use --spots-cols, so every seat chance stands in the same place and reads straight down. Below 760px
+   there are two columns, what a row is and its seat chance; above it the other facts get their own, and from 960px a
+   building's line fits on one baseline. */
 .spots,
 .spots-foot {
   max-width: 1080px;
@@ -10,7 +11,7 @@
 }
 
 .spots {
-  --spots-cols: minmax(0, 1fr) 112px;
+  --spots-cols: minmax(0, 1fr) 136px;
   --spots-gap: 12px;
   --spots-rule: color-mix(in srgb, var(--border) 65%, transparent);
   padding-top: 24px;
@@ -23,7 +24,6 @@
 }
 
 .spots__lead {
-  max-width: 60ch;
   margin-top: 8px;
   color: var(--muted);
 }
@@ -33,6 +33,11 @@
   font-size: var(--t-section);
   font-weight: var(--w-medium);
   font-variant-numeric: tabular-nums;
+}
+
+/* Wraps to its own line whole. */
+.spots__date {
+  display: inline-block;
 }
 
 .spots__note {
@@ -51,19 +56,11 @@
   transition-delay: 150ms;
 }
 
-/* A building */
+/* A building: its line, then its floors and study rooms. */
 .spots-place {
   padding: 14px 0 20px;
   border-top: 1px solid var(--border);
   scroll-margin-top: 12px;
-}
-
-.spots-place.is-single {
-  padding-bottom: 14px;
-}
-
-.spots-place.is-closed {
-  padding: 12px 0;
 }
 
 .spots-place:last-child {
@@ -72,9 +69,6 @@
 
 .spots-line {
   display: grid;
-  grid-template-areas:
-    'name name'
-    'hours best';
   grid-template-columns: var(--spots-cols);
   column-gap: var(--spots-gap);
 }
@@ -91,21 +85,17 @@
 .spots-line__best {
   position: relative;
   grid-area: best;
-  margin-top: 4px;
 }
 
 .spots-line__hours {
   grid-area: hours;
-  margin-top: 3px;
   font-size: var(--t-section);
   color: var(--muted);
 }
 
 /* Closed buildings come last, one quiet line each. */
-.is-closed .spots-line {
-  grid-template-areas:
-    'name name'
-    'hours hours';
+.spots-place.is-closed {
+  padding: 12px 0;
 }
 
 .is-closed .spots-line__name {
@@ -117,7 +107,8 @@
 /* A seat chance: the figure, then its status in words. The building's own is the large one. */
 .spots-chance {
   display: flex;
-  flex-direction: column;
+  gap: 8px;
+  align-items: baseline;
   color: color-mix(in srgb, var(--status) 88%, var(--text));
 }
 
@@ -130,12 +121,6 @@
   font-weight: var(--w-strong);
   font-stretch: 90%;
   font-variant-numeric: tabular-nums;
-  line-height: 22px;
-}
-
-.spots-chance__word {
-  font-size: var(--t-small);
-  line-height: 18px;
 }
 
 .spots-line .spots-chance__figure {
@@ -144,19 +129,19 @@
 }
 
 .spots-line .spots-chance__word {
-  margin-top: 2px;
   font-weight: var(--w-medium);
 }
 
+/* As wide as "100%", so the words line up too. */
 .spots-table .spots-chance__figure {
+  flex: 0 0 2.6em;
   color: var(--text);
 }
 
-/* Floors and study rooms */
+/* Floors and study rooms. Each row draws the rule above it, so the rule can stop where a shared fact begins. */
 .spots-table {
   position: relative;
   display: block;
-  margin-top: 10px;
 }
 
 .spots-table :is(thead, tbody) {
@@ -165,27 +150,21 @@
 
 .spots-table tr {
   display: grid;
-  grid-template-areas:
-    'name chance'
-    'estimate chance'
-    'why why';
   grid-template-columns: var(--spots-cols);
   column-gap: var(--spots-gap);
-}
-
-.spots-table--rooms tr {
-  grid-template-areas:
-    'name status'
-    'seats hours';
-}
-
-.spots-table--rooms.is-unbooked tr {
-  grid-template-areas: 'name seats';
+  align-items: baseline;
 }
 
 .spots-table tbody tr {
-  padding: 8px 0;
-  border-top: 1px solid var(--spots-rule);
+  padding-bottom: 8px;
+}
+
+.spots-table tbody tr::before {
+  grid-area: rule;
+  height: 1px;
+  margin-bottom: 8px;
+  content: '';
+  background: var(--spots-rule);
 }
 
 .spots-table th {
@@ -194,19 +173,15 @@
 }
 
 .spots-table td {
-  font-size: var(--t-small);
-  line-height: 18px;
   color: var(--muted);
 }
 
-.spots-table .spots-table__name {
+.spots-table__name {
   grid-area: name;
-  font-weight: var(--w-medium);
   line-height: 22px;
 }
 
 .spots-table__own {
-  font-weight: var(--w-body);
   color: var(--muted);
 }
 
@@ -222,10 +197,9 @@
   grid-area: why;
 }
 
-.spots-table .spots-table__status {
+.spots-table__status {
   grid-area: status;
   font-size: var(--t-section);
-  line-height: 22px;
 }
 
 .spots-table__hours {
@@ -237,39 +211,16 @@
   grid-area: seats;
 }
 
-.is-unbooked .spots-table__seats {
-  line-height: 22px;
-}
-
 /* One spot: its chance is already on the line above, so the row only adds where it is, how sure we are and why. */
-.is-single .spots-table {
-  margin-top: 6px;
-}
-
 .is-single .spots-table tbody tr {
-  display: flex;
-  flex-wrap: wrap;
   padding: 0;
-  border: 0;
 }
 
-.is-single .spots-table .spots-table__name {
-  flex: 0 0 100%;
+.is-single .spots-table tbody tr::before {
+  display: none;
 }
 
-/* For screen readers only. */
-.spots-hidden,
-.spots-table caption,
-.is-single .spots-table :is(thead, .spots-table__chance) {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-/* The study rooms' fold */
+/* Study rooms, folded away under how many are free. */
 .spots-rooms {
   border-top: 1px solid var(--spots-rule);
 }
@@ -312,14 +263,23 @@
   transform: rotate(180deg);
 }
 
-.spots-rooms .spots-table {
-  margin-top: 0;
-}
-
 .spots-rooms__note {
   margin: 4px 0 10px;
   font-size: var(--t-small);
   color: var(--muted);
+}
+
+/* For screen readers only: every row says all its facts, also those shown once for several floors. */
+.spots-hidden,
+.spots-table caption,
+.spots-table .is-same :is(.spots-table__estimate, .spots-table__why),
+.is-single .spots-table :is(thead, .spots-table__chance) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* Without JavaScript, this form stands in for the top bar's time chip, which can't open. */
@@ -413,8 +373,45 @@
   border-radius: var(--r-plate);
 }
 
-/* Stacked under a name, the facts explain themselves: the column headings are for screen readers only. */
+/* A finger-sized target around small links, without moving the text. */
+@media (pointer: coarse) {
+  .spots-link {
+    padding-block: 13px;
+  }
+}
+
 @media (max-width: 759.98px) {
+  .spots-line {
+    grid-template-areas:
+      'name name'
+      'hours best';
+  }
+
+  .is-closed .spots-line {
+    grid-template-areas:
+      'name name'
+      'hours hours';
+  }
+
+  .spots-line__hours {
+    margin-top: 3px;
+  }
+
+  .spots-line__best {
+    margin-top: 4px;
+  }
+
+  .spots-line .spots-chance {
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .spots-chance__word {
+    font-size: var(--t-small);
+    line-height: 18px;
+  }
+
+  /* The facts explain themselves here, so the column headings are for screen readers only. */
   .spots-table thead {
     position: absolute;
     width: 1px;
@@ -423,12 +420,76 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
-}
 
-/* A finger-sized target around small links, without moving the text. */
-@media (pointer: coarse) {
-  .spots-link {
-    padding-block: 13px;
+  .spots-table :is(.spots-table__estimate, .spots-table__why, .spots-table__hours, .spots-table__seats) {
+    font-size: var(--t-small);
+    line-height: 18px;
+  }
+
+  /* How sure we are and why stand once, as a caption over the floors they are true for. */
+  .spots-table--floors {
+    margin-top: 12px;
+  }
+
+  .spots-table--floors tbody tr {
+    grid-template-areas:
+      'estimate estimate'
+      'why why'
+      'rule rule'
+      'name chance';
+  }
+
+  .spots-table--floors tbody tr:not(.is-same)::before {
+    margin-top: 8px;
+  }
+
+  .spots-table--floors tbody tr:not(.is-same, :first-child) {
+    padding-top: 10px;
+  }
+
+  .spots-table--floors tbody tr.is-same {
+    grid-template-areas:
+      'rule rule'
+      'name chance';
+  }
+
+  .spots-table--rooms tbody tr {
+    grid-template-areas:
+      'rule rule'
+      'name status'
+      'seats hours';
+  }
+
+  .spots-table--rooms.is-unbooked tbody tr {
+    grid-template-areas:
+      'rule rule'
+      'name seats';
+  }
+
+  /* The one spot's facts sit beside the tall figure, not under it. */
+  .spots-place.is-single {
+    display: grid;
+    grid-template-areas:
+      'name name'
+      'hours best'
+      'spot best';
+    grid-template-rows: auto auto 1fr;
+    grid-template-columns: var(--spots-cols);
+    column-gap: var(--spots-gap);
+    padding-bottom: 14px;
+  }
+
+  .is-single .spots-line {
+    display: contents;
+  }
+
+  .is-single .spots-table {
+    grid-area: spot;
+    margin-top: 2px;
+  }
+
+  .is-single .spots-table tbody tr {
+    display: block;
   }
 }
 
@@ -454,60 +515,83 @@
   }
 
   .spots-line {
-    grid-template-areas: 'name best hours hours';
+    grid-template-areas:
+      'name name name name'
+      'hours best . .';
     align-items: baseline;
-  }
-
-  .spots-line__best,
-  .spots-line__hours {
-    margin-top: 0;
   }
 
   .is-closed .spots-line {
-    grid-template-areas: 'name hours hours hours';
+    grid-template-areas:
+      'name name name name'
+      'hours hours hours hours';
   }
 
-  .spots-chance {
-    flex-direction: row;
-    gap: 8px;
-    align-items: baseline;
-  }
-
-  .spots-chance__word,
-  .spots-line .spots-chance__word {
-    margin-top: 0;
+  .spots-chance__word {
     font-size: var(--t-section);
   }
 
-  /* As wide as "100%", so the words line up too. */
-  .spots-table .spots-chance__figure {
-    flex: 0 0 2.6em;
+  .spots-table thead th {
+    padding: 2px 0 7px;
+    font-size: var(--t-label);
+    color: var(--muted);
   }
 
-  .spots-table tr,
-  .is-single .spots-table tbody tr {
-    display: grid;
-    grid-template-areas: 'name chance estimate why';
-    align-items: baseline;
-  }
-
-  .spots-table--rooms tr {
-    grid-template-areas: 'name status hours seats';
-  }
-
-  .spots-table--rooms.is-unbooked tr {
-    grid-template-areas: 'name seats . .';
-  }
-
-  .spots-table td {
+  .spots-table :is(.spots-table__estimate, .spots-table__why, .spots-table__hours, .spots-table__seats) {
     font-size: var(--t-section);
     line-height: 22px;
   }
 
-  .spots-table thead th {
-    padding: 2px 0 6px;
-    font-size: var(--t-label);
-    color: var(--muted);
+  .spots-table--floors {
+    margin-top: 10px;
+  }
+
+  .is-single .spots-table--floors {
+    margin-top: 6px;
+  }
+
+  .spots-table--floors tbody tr {
+    grid-template-areas:
+      'rule rule rule rule'
+      'name chance estimate why';
+  }
+
+  /* Facts shared with the floor above read as one tall cell: nothing is repeated, and no rule cuts through it. */
+  .spots-table--floors tbody tr.is-same {
+    grid-template-areas:
+      'rule rule . .'
+      'name chance . .';
+  }
+
+  /* A longer reason hangs beside the floors that share it instead of stretching the first one. */
+  .spots-table--floors tr:has(+ .is-same) .spots-table__why {
+    margin-bottom: -22px;
+  }
+
+  .spots-table--floors tr:has(+ .is-same + .is-same) .spots-table__why {
+    margin-bottom: -66px;
+  }
+
+  .spots-table--rooms tbody tr {
+    grid-template-areas:
+      'rule rule rule rule'
+      'name status hours seats';
+  }
+
+  .spots-table--rooms.is-unbooked tbody tr {
+    grid-template-areas:
+      'rule rule rule rule'
+      'name seats . .';
+  }
+}
+
+@media (min-width: 960px) {
+  .spots-line {
+    grid-template-areas: 'name best hours hours';
+  }
+
+  .is-closed .spots-line {
+    grid-template-areas: 'name hours hours hours';
   }
 }
 

@@ -18,6 +18,8 @@ export interface FloorRow {
   /** How sure the estimate is; empty when closed. */
   estimate: string;
   why: string;
+  /** Has the same `estimate` and `why` as the row above, so the page shows them once for both. */
+  same: boolean;
 }
 
 export interface RoomRow {
@@ -67,7 +69,7 @@ function ownName({ spot, building }: SpotView): string | null {
   return said.some(s => s.toLowerCase().includes(own.toLowerCase())) ? null : own;
 }
 
-function toFloorRow(v: SpotView): FloorRow {
+function toFloorRow(v: SpotView): Omit<FloorRow, 'same'> {
   const { percent, label, status, confidence, why } = v.estimate;
   const closed = status === 'closed';
   return {
@@ -113,27 +115,35 @@ function bestOf(views: readonly SpotView[]): Estimate {
   return views.map(v => v.estimate).reduce((a, b) => (score(b) > score(a) ? b : a));
 }
 
+/** "Closed, opens 5:00 PM", with the reason if there is one. "Probably closed" where the hours themselves are a guess. */
+function closedText(e: Estimate, at: Date): string {
+  const line = hoursLine(e, at, ', ');
+  return e.confidence === 'low' ? line.replace(/^Closed/, 'Probably closed') : phrase([line, ...e.why]);
+}
+
 function toPlace(views: readonly SpotView[], best: Estimate, at: Date, times: ReadonlyMap<number, RoomStatus>): Place {
   const { id, name } = views[0].building;
-  const hours = hoursLine(best, at, ', ');
-  if (best.status === 'closed') return { id, name, hours: phrase([hours, ...best.why]), open: false, best, floors: [], rooms: null };
+  if (best.status === 'closed') return { id, name, hours: closedText(best, at), open: false, best, floors: [], rooms: null };
 
   const level = (v: SpotView): number => floorLevel(v.spot.floor, v.spot.level);
-  const floors = views
+  const rows = views
     .filter(v => !isRoom(v))
-    .sort((a, b) => level(b) - level(a) || (b.estimate.percent ?? -1) - (a.estimate.percent ?? -1));
-  return { id, name, hours, open: true, best, floors: floors.map(toFloorRow), rooms: toRooms(views.filter(isRoom), at, times) };
+    .sort((a, b) => level(b) - level(a) || (b.estimate.percent ?? -1) - (a.estimate.percent ?? -1))
+    .map(toFloorRow);
+  const floors = rows.map((r, i) => ({ ...r, same: i > 0 && r.estimate === rows[i - 1].estimate && r.why === rows[i - 1].why }));
+  return { id, name, hours: hoursLine(best, at, ', '), open: true, best, floors, rooms: toRooms(views.filter(isRoom), at, times) };
 }
 
 /**
- * Every building with its spots, in the phone list's order. Grouped by building first, because the map folds a building
+ * Every building with its spots, ranked as in the phone list. Grouped by building first, because the map folds a building
  * inside another into one place, and here each needs its own hours. `times` are the rooms' free times by LibCal room id.
  */
 export function buildPlaces(views: readonly SpotView[], at: Date, times: ReadonlyMap<number, RoomStatus>): Place[] {
   const buildings = [...Map.groupBy(views, v => v.building.id).values()].map(own => {
     const [summary] = groupByBuilding(own).values();
     const seats = own.filter(v => !isRoom(v));
-    return { ...summary, best: bestOf(seats.length > 0 ? seats : own) };
+    // No short name, so that equal chances sort by the official one, which is what this page shows.
+    return { ...summary, shortName: undefined, best: bestOf(seats.length > 0 ? seats : own) };
   });
   return rankPlaces(buildings).map(b => toPlace(b.views, b.best, at, times));
 }

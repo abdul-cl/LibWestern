@@ -46,10 +46,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
           <>
             {/* A status, so a newly picked time is read out once its numbers are here. */}
             <p className="spots__when" role="status">
-              {`Seat chances ${picked === null ? 'right now,' : 'for'} ${dayFormat.format(at)} at ${formatTime(at.toISOString())}`}
+              {picked === null ? 'Seat chances right now, ' : 'Seat chances for '}
+              <span className="spots__date">{`${dayFormat.format(at)} at ${formatTime(at.toISOString())}`}</span>
             </p>
             {places.some(p => p.open) ? null : (
-              <p className="spots__note">Everything is closed at this time. Pick another time to see seat chances.</p>
+              <p className="spots__note">Nothing looks open at this time. Pick another time to see seat chances.</p>
             )}
             {places.map(p => (
               <PlaceSection key={p.id} place={p} />

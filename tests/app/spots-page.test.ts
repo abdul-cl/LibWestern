@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import Page from '@/app/spots/page';
+import Page, { metadata } from '@/app/spots/page';
 import { BUILDINGS } from '@/data/buildings';
 import { SPOTS } from '@/data/spots';
 import type { GridResult, GridSlot } from '@/lib/libcal/grid';
@@ -80,6 +80,11 @@ describe('/spots', () => {
     expect(text).toContain("LibWestern is a student project and isn't affiliated with Western University.");
   });
 
+  test("shared links and the tab keep the layout's site name and image", () => {
+    expect(metadata.title).toBe('Every study spot');
+    expect(metadata).not.toHaveProperty('openGraph');
+  });
+
   test('has one section per building, each named by its heading', async () => {
     const html = await render();
     const buildings = new Set(SPOTS.map(s => s.buildingId));
@@ -100,6 +105,17 @@ describe('/spots', () => {
       expect(t.match(/<tr\b/g)).toHaveLength((t.match(/role="row"/g) ?? []).length);
     }
     expect(new Set(tables.map(t => /<caption[^>]*>([^<]+)</.exec(t)?.[1])).size).toBe(tables.length);
+  });
+
+  test('every floor keeps its own estimate and reason, also where they are only shown once', async () => {
+    const rows = (await render()).match(/<tr[^>]*class="is-same"[\s\S]*?<\/tr>/g) ?? [];
+    expect(rows.length).toBeGreaterThan(5);
+    for (const row of rows) {
+      const cells = [...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map(m => textOf(m[1]));
+      expect(cells).toHaveLength(3);
+      expect(cells[1]).toMatch(/estimate$/);
+      expect(cells[2]).not.toBe('');
+    }
   });
 
   test('ids are unique', async () => {
@@ -138,9 +154,9 @@ describe('/spots', () => {
     expect(text).not.toMatch(/debug|data check|eyeball|Toronto/i);
   });
 
-  test('says so when everything is closed', async () => {
-    expect(textOf(await render({ at: '2026-12-17T03:00' }))).toContain('Everything is closed at this time. Pick another time to see seat chances.');
-    expect(textOf(await render())).not.toContain('Everything is closed');
+  test('says so when nothing is open', async () => {
+    expect(textOf(await render({ at: '2026-12-17T03:00' }))).toContain('Nothing looks open at this time. Pick another time to see seat chances.');
+    expect(textOf(await render())).not.toContain('Nothing looks open');
   });
 
   describe('the time', () => {

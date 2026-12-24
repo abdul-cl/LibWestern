@@ -2,12 +2,13 @@ import Chance from '@/components/spots/Chance';
 import type { FloorRow } from '@/components/spots/places';
 
 /**
- * A building's floors, or its one spot. The table roles are written out because the styles lay the rows out as grids,
- * and some browsers then stop reading them as a table.
+ * A building's floors, or its one spot. Facts a row shares with the one above stay in its cells but show only once (see
+ * spots.css). The table roles are written out because the styles lay the rows out as grids, and some browsers then stop
+ * reading them as a table.
  */
 export default function FloorsTable({ name, floors }: { name: string; floors: readonly FloorRow[] }) {
   return (
-    <table className="spots-table" role="table">
+    <table className="spots-table spots-table--floors" role="table">
       <caption>{`Floors in ${name}`}</caption>
       <thead role="rowgroup">
         <tr role="row">
@@ -27,7 +28,7 @@ export default function FloorsTable({ name, floors }: { name: string; floors: re
       </thead>
       <tbody role="rowgroup">
         {floors.map(f => (
-          <tr key={f.id} role="row">
+          <tr key={f.id} role="row" className={f.same ? 'is-same' : undefined}>
             <th role="rowheader" scope="row" className="spots-table__name">
               {f.floor}
               {f.spot === null ? null : <span className="spots-table__own">{`, ${f.spot}`}</span>}

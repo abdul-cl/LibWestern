@@ -43,6 +43,7 @@ const closed = (why: string[] = [], opensAt?: string): Partial<Estimate> => ({
   status: 'closed',
   percent: null,
   label: 'Closed',
+  confidence: 'high',
   why,
   closesAt: undefined,
   opensAt,
@@ -87,6 +88,12 @@ describe('buildPlaces', () => {
     expect(order.map(p => p.id)).toEqual(['most', 'some', 'none', 'shut']);
   });
 
+  test('buildings that rank the same go by the name shown here, not the short one', () => {
+    const named = (name: string, shortName: string) => view({ id: shortName, name, shortName }, {}, closed([], OPENS));
+    const order = places([named('D.B. Weldon Library', 'Weldon'), named('Allyn & Betty Taylor Library', 'Taylor'), named('Richard Ivey Building', 'Ivey')]);
+    expect(order.map(p => p.name)).toEqual(['Allyn & Betty Taylor Library', 'D.B. Weldon Library', 'Richard Ivey Building']);
+  });
+
   test('unknown hours are not closed', () => {
     const p = only([view(huron, {}, { status: 'unknown-hours', closesAt: undefined })]);
     expect(p).toMatchObject({ open: true, hours: 'Hours unknown' });
@@ -111,9 +118,12 @@ describe('buildPlaces', () => {
       expect(p).toMatchObject({ open: false, floors: [], rooms: null });
       expect(p.hours).toBe('Closed, opens tomorrow 7:30 AM');
     });
-    test('says when its hours are a guess', () => {
-      const p = only([view(ucc, {}, closed(['Hours approximate'], OPENS))]);
-      expect(p.hours).toBe('Closed, opens tomorrow 7:30 AM, hours approximate');
+    test('says when we can only guess that it is', () => {
+      const guess = { ...closed(['Hours approximate'], OPENS), confidence: 'low' as const };
+      expect(only([view(ucc, {}, guess)]).hours).toBe('Probably closed, opens tomorrow 7:30 AM');
+    });
+    test('gives the reason when there is one', () => {
+      expect(only([view(weldon, {}, closed(['Renovation until January']))]).hours).toBe('Closed, renovation until January');
     });
     test('takes its opening time from whichever spot has one', () => {
       const p = only([view(weldon, { id: 'a' }, closed(['Renovation'])), view(weldon, { id: 'b' }, closed([], OPENS))]);
@@ -155,6 +165,19 @@ describe('floors', () => {
       'Exam season, rooms here 64% booked, usually busy at this hour',
     );
     expect(row({ why: [] }).why).toBe('Neither busy nor quiet at this hour');
+  });
+
+  test('marks a floor that shares its estimate and reasons with the one above', () => {
+    const busy = { why: ['Usually busy at this hour'] };
+    const at = (level: number, e: Partial<Estimate>) => view(weldon, { id: `f${level}`, name: `Weldon Stacks ${level}`, floor: `Stacks ${level}`, level }, e);
+    const p = only([
+      at(5, { ...busy, percent: 90 }),
+      at(4, { ...busy, percent: 20, label: 'Tight' }),
+      at(3, { ...busy, confidence: 'medium' }),
+      at(2, { confidence: 'medium' }),
+      at(1, { confidence: 'medium' }),
+    ]);
+    expect(p.floors.map(f => f.same)).toEqual([false, true, false, false, true]);
   });
 
   test('a closed floor of an open building gives its reason and no estimate', () => {
@@ -212,12 +235,17 @@ describe('with the real catalogue', () => {
   const hours: HoursMap = new Map(BUILDINGS.flatMap(b => (b.hours.source === 'libcal' ? [[b.hours.lid, days] as const] : [])));
   const deps: Deps = { fetchGrid: async () => ({ ok: false, reason: 'down' }), fetchHours: async () => hours, now: () => at };
 
-  test.each(['2026-12-16T20:00:00Z', '2026-12-20T20:00:00Z'])("follows the phone list's order at %s", async iso => {
+  // Equal chances may be in another order: each page sorts them by the names it shows.
+  test.each(['2026-12-16T20:00:00Z', '2026-12-20T20:00:00Z'])("ranks buildings as the phone list does, by the same figures, at %s", async iso => {
     const when = new Date(iso);
     const views = await getSpotsView(when, deps);
-    const list = rankPlaces(groupByBuilding(views).values()).map(s => s.buildingId);
-    const page = buildPlaces(views, when, new Map()).map(p => p.id);
-    expect(page.filter(id => list.includes(id))).toEqual(list);
-    expect([...page].sort()).toEqual([...new Set(views.map(v => v.building.id))].sort());
+    const list = rankPlaces(groupByBuilding(views).values());
+    const page = buildPlaces(views, when, new Map());
+    const figures = new Map(page.map(p => [p.id, p.best.percent]));
+    expect(list.map(s => s.best.percent)).toEqual(list.map(s => figures.get(s.buildingId)));
+
+    const onList = new Set(list.map(s => s.buildingId));
+    expect(page.filter(p => onList.has(p.id)).map(p => p.best.percent)).toEqual(list.map(s => s.best.percent));
+    expect(new Set(page.map(p => p.id))).toEqual(new Set(views.map(v => v.building.id)));
   });
 });
