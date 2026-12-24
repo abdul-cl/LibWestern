@@ -6,8 +6,14 @@ import { createAnchorStore } from '@/lib/map/anchors';
 import type { BuildingSummary } from '@/lib/map/buildings';
 import type { Estimate } from '@/lib/types';
 
-// The sections have their own tests.
-vi.mock('@/components/place/PlaceSections', () => ({ default: () => 'the sections' }));
+// The sections have their own tests: here they only show what they were given.
+const sections = vi.hoisted(() => ({ props: {} as Record<string, unknown> }));
+vi.mock('@/components/place/PlaceSections', () => ({
+  default: (props: Record<string, unknown>) => {
+    sections.props = props;
+    return 'the sections';
+  },
+}));
 
 const open: Estimate = { status: 'open', percent: 62, label: 'Filling up', confidence: 'medium', why: [], closesAt: '2026-12-18T02:00:00Z' };
 const closed: Estimate = { status: 'closed', percent: null, label: 'Closed', confidence: 'high', why: [], opensAt: '2026-12-18T13:00:00Z' };
@@ -98,6 +104,24 @@ describe('the header', () => {
     expect(headText(html)).toBe('D.B. Weldon Library');
     expect(html).toMatch(/role="status"[^>]*>Loading/);
     expect(html).not.toContain('the sections');
+  });
+});
+
+describe('the sections', () => {
+  test('floors start open with a mouse, closed on a touch screen, where the popup has less room', () => {
+    render();
+    expect(sections.props).toMatchObject({ at: '2026-12-17T10:00', floorsOpen: true });
+    render({ coarse: true });
+    expect(sections.props).toMatchObject({ floorsOpen: false });
+  });
+
+  test('can open another place when the page says how, and only then', () => {
+    render();
+    expect(sections.props.onPick).toBeUndefined();
+    const onPick = vi.fn();
+    const canPick = vi.fn();
+    render({ onPick, canPick });
+    expect(sections.props).toMatchObject({ onPick, canPick });
   });
 });
 

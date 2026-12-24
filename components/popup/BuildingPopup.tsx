@@ -86,10 +86,14 @@ interface Props {
   onPointerLeave(): void;
   /** A press anywhere in the popup: it should stay open (a pin). */
   onPress(): void;
+  /** Makes Try instead rows open that building, whose popup then takes this one's place. */
+  onPick?: (buildingId: string) => void;
+  /** Which buildings Try instead may open (the ones on the map). */
+  canPick?: (buildingId: string) => boolean;
 }
 
 /** A card beside a study building: its name, hours and seat chance, then the dropdown sections. */
-export default function BuildingPopup({ buildingId, summary, at, loading, error, pinned, coarse, glideTo, anchors, onClose, onPointerEnter, onPointerLeave, onPress }: Props) {
+export default function BuildingPopup({ buildingId, summary, at, loading, error, pinned, coarse, glideTo, anchors, onClose, onPointerEnter, onPointerLeave, onPress, onPick, canPick }: Props) {
   const layer = useRef<HTMLDivElement>(null);
   const popup = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
@@ -137,7 +141,7 @@ export default function BuildingPopup({ buildingId, summary, at, loading, error,
             </header>
             <div ref={body} className="popup__body">
               {summary ? (
-                <PlaceSections summary={summary} at={at} floorsOpen={!coarse} />
+                <PlaceSections summary={summary} at={at} floorsOpen={!coarse} onPick={onPick} canPick={canPick} />
               ) : (
                 <p className={`pnote popup__note${error ? ' pnote--error' : ''}`} role="status">
                   {liveDataNote(loading, error)}
