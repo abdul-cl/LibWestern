@@ -1,0 +1,57 @@
+# How the map behaves
+
+Notes on the map page for anyone working on it. The [README](../README.md) has the overview.
+
+## On a desktop
+
+Study buildings are coloured by seat chance and the rest of campus is plain. A building with several floors is drawn as a stack with a colour for each floor, and the floors move apart while it is open. Its label and headline figure are those of its best open floor.
+
+Resting the pointer on a building or its label opens a popup. At first this is only a preview. Resting on another building switches it, but only after a longer pause, so crossing buildings on the way to the popup doesn't change it, and it closes shortly after the pointer leaves both the building and the popup. A click on the building, its label or the popup keeps it open until you close it with its button, Esc or a click on empty map. The rules are in [`lib/map/popup.ts`](../lib/map/popup.ts).
+
+The popup opens above its building, or below it where there is too little room above, and follows it as the map moves. If the building goes out of view, the popup waits at the edge of the map. Scrolling or dragging inside the popup never moves the map.
+
+Below the hours and the seat chance, the popup has sections that open and close: Floors (if there are several), Study rooms (at the three libraries that have them), Best time today (or the day you're looking at), What this is based on, Try instead and Good to know. Floors starts open. Choosing a place under Try instead takes the map there and opens it.
+
+Dragging moves the map, dragging with the right button turns it, and the wheel zooms toward the pointer. Reset view goes back to the opening view. Labels and edge pointers are buttons, so the keyboard reaches them. A popup opened from the keyboard takes the focus and gives it back when it closes.
+
+## On a tablet
+
+A touch screen too large for the phone layout gets the desktop one with a few changes. A tap brings the building low on the screen and opens its popup above it, with every section closed. One finger moves the map and two fingers zoom it. The map can't be turned, so a pinch never tilts it by accident.
+
+## On a phone
+
+The phone layout is for windows up to 700 px wide, and for touch screens up to 500 px high, which is a phone turned sideways. In place of the popup, a sheet over the map rests at one of three heights and starts at the middle one. When the phone is sideways, the sheet is a column beside the map.
+
+The sheet lists buildings with the best seat chance first, then those without an estimate, then closed ones. Search matches the start of any word in a building's names, its spots' names and a few nicknames, so "dbw" finds Weldon. It ignores capitals and accents. Starting a search raises the sheet to full height, clear of the keyboard.
+
+Choosing a building in the list or on the map shows its details in the sheet, and moves the map so that the building is in the part still in view. The phone's Back button returns to the list. In browsers that have `CloseWatcher`, Back also lowers a sheet that was raised for a search.
+
+Phones draw the map at a lower resolution to save battery.
+
+## Labels and edge pointers
+
+A label shows the building's name and seat chance, or only the name if it is closed or has no estimate. On phones the name is left out except on the chosen building, so a closed one is only a dot. Labels never cover each other, and on a desktop they also keep clear of the popup, the key and Reset view. Where there isn't room, the less important ones shrink to a coloured dot. The open building comes first, then the one under the pointer, then the better seat chance, then the larger building ([`lib/map/declutter.ts`](../lib/map/declutter.ts)).
+
+Every study building out of view has a pointer at the edge of the map, which takes you there and opens it. Pointers that would overlap merge into one that shows how many buildings it stands for and leads to the nearest. Narrow maps have fewer pointers and leave out the names ([`lib/map/edges.ts`](../lib/map/edges.ts)).
+
+## Looking at another time
+
+The chip in the top bar shows "Now" or the picked time, such as "Fri 3 PM", always in Toronto time. It offers now, in an hour, in three hours and tomorrow at 10 AM (this morning, before 6 AM), and a date field that takes any time from the start of yesterday to 30 days ahead.
+
+While a new time loads, the old figures stay up, dimmed, until the new ones arrive. If the new ones can't be loaded, the old ones are taken away. Study rooms are only listed from now to 7 days ahead, and for any other time the section says so.
+
+## Opening hours
+
+Library hours come from the libraries' own feed. Where hours are approximate, What this is based on says "Hours are approximate", and a closed building reads "Probably closed". Where they aren't known, the hours line says "Hours unknown" and the estimate assumes the building is open.
+
+## Loading and failing
+
+Estimates refresh every minute while the page is visible, and as soon as you come back to it. Until the first ones arrive, buildings are plain and their labels have no percentage. If a refresh fails, the last estimates stay, with a line that says "Couldn't load seat estimates".
+
+If the campus file doesn't load, the map area says "Couldn't load the campus map. Reload to try again." If the browser can't run WebGL, a card there links to All spots instead. On phones the list works either way.
+
+## The opening
+
+The server sends the top bar and an empty map area, so there is something to see at once. When the scene has been drawn for the first time, the map fades in while the camera moves a little closer, and the labels and controls follow. A press, a scroll or a key skips to the end. It plays once per page load, so going to All spots and back doesn't repeat it. The phone sheet doesn't wait for the map, because its list is useful without it. A slow load adds the line "Loading the campus map".
+
+With reduced motion set, the map and its labels share one short fade, and from then on the map cuts to a place rather than gliding there.
