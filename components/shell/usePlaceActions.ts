@@ -1,11 +1,12 @@
 'use client';
 
-import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
+import { type RefObject, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { CampusHandle } from '@/components/map/CampusCanvas';
 import type { PhoneSheetHandle } from '@/components/mobile/PhoneSheet';
 import type { PlaceBrowserHandle } from '@/components/mobile/PlaceBrowser';
 import type { PopupEvent, PopupState } from '@/lib/map/popup';
 import { visibleFocusY } from '@/lib/mobile/layout';
+import { useSheetBeside } from '@/lib/mobile/usePhoneLayout';
 import { usePlaceFocus } from './usePlaceFocus';
 import { usePlaceHistory } from './usePlaceHistory';
 
@@ -61,53 +62,42 @@ export function usePlaceActions({ phone, popup, openId, pinnedId, browser, send 
     },
     [send, phone],
   );
-  // On a phone the chosen place is the pinned one: the sheet rises to half and the building glides into the middle of
-  // the map left above it.
-  const showPlace = useCallback(
+  // Glides a building into the middle of the map the sheet leaves free at half. The sheet measures itself when asked, so
+  // this is right at once after a rotation, too.
+  const frame = useCallback((id: string) => {
+    const stageH = mapArea.current?.clientHeight ?? 0;
+    if (!sheet.current || stageH <= 0) return;
+    map.current?.focusBuilding(id, { screenY: visibleFocusY(stageH, stageH - sheet.current.stops().half) });
+  }, []);
+  // On a phone the chosen place is the pinned one, shown in the sheet at half.
+  const choosePlace = useCallback(
     (id: string) => {
       send({ type: 'pin', id });
       setGlide(null);
-      const handle = sheet.current;
-      const stageH = mapArea.current?.clientHeight ?? 0;
-      if (!handle || stageH <= 0) return;
-      const stops = handle.stops();
-      handle.snapTo('half');
-      map.current?.focusBuilding(id, { screenY: visibleFocusY(stageH, stageH - stops.half) });
+      sheet.current?.snapTo('half');
+      frame(id);
     },
-    [send],
+    [send, frame],
   );
-  const { choosePlace, closePlace } = usePlaceHistory({ phone, openId, pinnedId, send, showPlace });
+  const closePlace = useCallback(() => send({ type: 'close' }), [send]);
+  usePlaceHistory({
+    phone,
+    place: pinnedId,
+    onOpen: id => (phone ? choosePlace(id) : send({ type: 'pin', id })),
+    onClose: closePlace,
+  });
   usePlaceFocus(openId, phone, browser);
-  // Crossing into the phone layout: a hover preview closes (nothing on a phone can end it), and a pinned place stays open,
-  // brought to half and framed in the visible map once the sheet has measured itself.
-  const popupRef = useRef(popup);
-  useEffect(() => {
-    popupRef.current = popup;
+  // The phone layout has just come in, or its sheet has moved between under the map and beside it (a rotation). A pinned
+  // place stays open, framed in the map that is free now. A hover preview, open or about to be, closes: nothing on a
+  // phone could end it.
+  const beside = useSheetBeside();
+  const onPhoneLayout = useEffectEvent(() => {
+    if (popup.mode !== 'pinned') closePlace();
+    else if (pinnedId !== null) frame(pinnedId);
   });
   useEffect(() => {
-    if (!phone) return;
-    const now = popupRef.current;
-    if (now.mode === 'preview') {
-      send({ type: 'close' });
-      return;
-    }
-    if (now.mode !== 'pinned' || now.id === null) return;
-    const id = now.id;
-    let raf = 0;
-    let tries = 0;
-    const frame = () => {
-      const handle = sheet.current;
-      const stageH = mapArea.current?.clientHeight ?? 0;
-      if (!handle || stageH <= 0 || handle.stops().full <= 0) {
-        if (++tries < 60) raf = requestAnimationFrame(frame);
-        return;
-      }
-      handle.snapTo('half');
-      map.current?.focusBuilding(id, { screenY: visibleFocusY(stageH, stageH - handle.stops().half) });
-    };
-    raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
-  }, [phone, send]);
+    if (phone) onPhoneLayout();
+  }, [phone, beside]);
   const onSelect = useCallback(
     (id: string | null, touch: boolean) => {
       if (id === null) {
