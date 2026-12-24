@@ -83,8 +83,7 @@ export function hoursLine(e: Pick<Estimate, 'status' | 'opensAt' | 'closesAt'>, 
 
 /** The line shown in place of live data when a building has no summary yet. */
 export function liveDataNote(loading: boolean, error: string | null): string {
-  if (error === null) return loading ? 'Loading live data…' : 'Live data unavailable — try again in a minute.';
-  return error === 'Live data unavailable' || error === 'Live data timed out' ? 'Live data unavailable — try again in a minute.' : error;
+  return error ?? (loading ? 'Loading seat estimates' : "Couldn't load seat estimates");
 }
 
 const LOCAL_AT = /^(\d{4}-\d{2}-\d{2})[T ]\d{2}:\d{2}(?::\d{2})?$/;
