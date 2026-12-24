@@ -36,6 +36,10 @@
   color: var(--muted);
 }
 
+.link[aria-current='page'] {
+  color: var(--text);
+}
+
 .link:hover {
   color: var(--accent);
 }
