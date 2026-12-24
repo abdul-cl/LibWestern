@@ -24,10 +24,6 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.psec__btn:hover {
-  background: color-mix(in srgb, var(--text) 4%, transparent);
-}
-
 .psec__btn:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
@@ -338,8 +334,16 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.rec__btn:is(:hover, :active) {
+.rec__btn:active {
   background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+
+/* Not on a touch screen, where a row would keep it after a tap. */
+@media (hover: hover) {
+  .psec__btn:hover,
+  .rec__btn:hover {
+    background: color-mix(in srgb, var(--text) 4%, transparent);
+  }
 }
 
 .rec__btn:focus-visible {

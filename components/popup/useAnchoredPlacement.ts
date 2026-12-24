@@ -1,7 +1,7 @@
 'use client';
 
 import { type RefObject, useLayoutEffect } from 'react';
-import type { Anchor, AnchorStore } from '@/lib/map/anchors';
+import { type Anchor, type AnchorStore, onPixel } from '@/lib/map/anchors';
 import { type Placement, placePopup, type PopupSide } from '@/lib/map/popup';
 
 interface Parts {
@@ -63,8 +63,8 @@ export function useAnchoredPlacement({ layerRef, popupRef, headRef, bodyRef }: P
     const place = () => {
       placePopup(locate(anchors.getAnchor(id)), size, view, side, placed);
       side = placed.side;
-      const x = placed.left - view.left;
-      const y = placed.top - view.top;
+      const x = onPixel(placed.left - view.left);
+      const y = onPixel(placed.top - view.top);
       if (x !== written.x || y !== written.y) {
         el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
         written.x = x;

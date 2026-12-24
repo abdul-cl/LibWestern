@@ -125,28 +125,30 @@ export default function BuildingPopup({ buildingId, summary, at, loading, error,
           }}
         >
           <div className="popup__card">
-            <header ref={head} className="popup__head">
-              <div className="popup__titlerow">
-                <h2 ref={title} id={titleId} className="popup__title" tabIndex={-1}>
-                  {name}
-                </h2>
-                {/* Always laid out, so pinning a preview (which shows it) never shifts the content under the pointer. */}
-                <button type="button" className={coarse || pinned ? 'popup__close' : 'popup__close is-hidden'} onClick={onClose} aria-label="Close">
-                  <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
-                    <path d="m2 2 8 8M10 2l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-                  </svg>
-                </button>
+            <div className="popup__contents">
+              <header ref={head} className="popup__head">
+                <div className="popup__titlerow">
+                  <h2 ref={title} id={titleId} className="popup__title" tabIndex={-1}>
+                    {name}
+                  </h2>
+                  {/* Always laid out, so pinning a preview (which shows it) never shifts the content under the pointer. */}
+                  <button type="button" className={coarse || pinned ? 'popup__close' : 'popup__close is-hidden'} onClick={onClose} aria-label="Close">
+                    <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+                      <path d="m2 2 8 8M10 2l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+                    </svg>
+                  </button>
+                </div>
+                {summary ? <Facts best={summary.best} at={at} /> : null}
+              </header>
+              <div ref={body} className="popup__body">
+                {summary ? (
+                  <PlaceSections summary={summary} at={at} floorsOpen={!coarse} onPick={onPick} canPick={canPick} />
+                ) : (
+                  <p className={`pnote popup__note${error ? ' pnote--error' : ''}`} role="status">
+                    {liveDataNote(loading, error)}
+                  </p>
+                )}
               </div>
-              {summary ? <Facts best={summary.best} at={at} /> : null}
-            </header>
-            <div ref={body} className="popup__body">
-              {summary ? (
-                <PlaceSections summary={summary} at={at} floorsOpen={!coarse} onPick={onPick} canPick={canPick} />
-              ) : (
-                <p className={`pnote popup__note${error ? ' pnote--error' : ''}`} role="status">
-                  {liveDataNote(loading, error)}
-                </p>
-              )}
             </div>
           </div>
           <svg className="popup__tail" viewBox="0 0 18 9" width="18" height="9" aria-hidden="true">
