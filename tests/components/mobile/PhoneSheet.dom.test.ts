@@ -181,6 +181,21 @@ describe('what the sheet shows can scroll at full only', () => {
   });
 });
 
+describe('the header, lowered', () => {
+  test('raises the sheet to half when tapped, except on its buttons', () => {
+    const { handle } = open();
+    const back = () => screen.getByRole('button', { name: 'Back' });
+    fireEvent.click(document.querySelector('.psheet__header')!);
+    expect(gliding).toBeNull(); // at half a tap on it does nothing
+    act(() => handle().snapTo('peek', { instant: true }));
+    fireEvent.click(back());
+    expect(gliding).toBeNull();
+    fireEvent.click(screen.getByText('Study spots'));
+    arrive();
+    expect(visible()).toBe(418);
+  });
+});
+
 describe('what the reader opens or tabs to is brought into sight', () => {
   /** A section: its button and, right under it, what that opens. */
   const section = (top: number) =>

@@ -1,6 +1,6 @@
 'use client';
 
-import { type ReactNode, type Ref, useCallback, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type MouseEvent, type ReactNode, type Ref, useCallback, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
   handleTarget,
@@ -228,6 +228,11 @@ export default function PhoneSheet({ view, header, children, onStateChange, ref 
     if (scroller.current) return watchUnfolding(part(scroller.current, 'body'), (button, content) => follow(button, content));
   }, [view]);
 
+  /** Lowered, all of the header is a handle, but for the controls in it. */
+  const raiseFromPeek = (e: MouseEvent) => {
+    if (shown === 'peek' && !size?.beside && !(e.target as Element).closest('a, button, input')) snapTo('half');
+  };
+
   useImperativeHandle(
     ref,
     () => ({
@@ -255,7 +260,7 @@ export default function PhoneSheet({ view, header, children, onStateChange, ref 
       <div className="psheet__inset" aria-hidden="true" />
       <div className="psheet__spacer" style={{ height: stops ? stops.full - stops.peek : 0 }} aria-hidden="true" />
       {stops ? STATES.map(s => <div key={s} className="psheet__snap" style={{ top: scrollTopFor(s, stops) }} aria-hidden="true" />) : null}
-      <section className="psheet__card" aria-label="Study spots">
+      <section className="psheet__card" aria-label="Study spots" onClick={raiseFromPeek}>
         {/* A new page for each view, as an element keeps its scroll position, even through a time when it cannot scroll. */}
         <div className="psheet__page" key={view ?? ''}>
           {/* The handle sits in the header, so on iOS a drag that starts on it moves the sheet too (see the iOS rules). */}
