@@ -8,7 +8,7 @@ import type { HoursMap } from '@/lib/libcal/hours';
 import { type Deps, getRooms, getSpotsView } from '@/lib/service';
 import type { DayHours } from '@/lib/types';
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }), usePathname: () => '/spots' }));
 vi.mock('@/lib/service', async importOriginal => {
   const real = await importOriginal<typeof import('@/lib/service')>();
   return { ...real, getSpotsView: vi.fn(real.getSpotsView), getRooms: vi.fn(real.getRooms) };
@@ -75,6 +75,7 @@ describe('/spots', () => {
     const html = await render();
     const text = textOf(html);
     expect(html).toMatch(/<h1[^>]*>Every study spot<\/h1>/);
+    expect(html).toMatch(/<a[^>]*aria-current="page"[^>]*>\s*All spots/);
     expect(text).toContain('Each percentage is an estimate of how likely you are to find a seat, not a count of empty chairs.');
     expect(text).toContain('Seat chances right now, Wednesday, December 16 at 3:00 PM');
     expect(text).toContain("LibWestern is a student project and isn't affiliated with Western University.");

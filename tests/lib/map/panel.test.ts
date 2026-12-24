@@ -64,19 +64,19 @@ describe('hoursLine', () => {
   test('a close two days out names the date even before 6 AM', () =>
     expect(hoursLine({ status: 'open', closesAt: '2026-12-19T06:00:00Z' }, now)).toBe('Open until Sat, Dec 19, 1:00 AM'));
   test('closed, opening later the same day', () =>
-    expect(hoursLine({ status: 'closed', opensAt: '2026-12-17T22:00:00Z' }, now)).toBe('Closed · opens 5:00 PM'));
+    expect(hoursLine({ status: 'closed', opensAt: '2026-12-17T22:00:00Z' }, now)).toBe('Closed, opens 5:00 PM'));
   test('closed, opening the next day', () =>
-    expect(hoursLine({ status: 'closed', opensAt: '2026-12-18T12:30:00Z' }, now)).toBe('Closed · opens tomorrow 7:30 AM'));
+    expect(hoursLine({ status: 'closed', opensAt: '2026-12-18T12:30:00Z' }, now)).toBe('Closed, opens tomorrow 7:30 AM'));
   test('closed, opening three days ahead', () =>
-    expect(hoursLine({ status: 'closed', opensAt: '2026-12-21T12:30:00Z' }, now)).toBe('Closed · opens Mon, Dec 21, 7:30 AM'));
+    expect(hoursLine({ status: 'closed', opensAt: '2026-12-21T12:30:00Z' }, now)).toBe('Closed, opens Mon, Dec 21, 7:30 AM'));
   test('uses the Toronto date of the viewed time (late evening)', () => {
     const lateEvening = new Date('2026-12-18T03:30:00Z'); // 10:30 PM Thu in Toronto
-    expect(hoursLine({ status: 'closed', opensAt: '2026-12-18T12:30:00Z' }, lateEvening)).toBe('Closed · opens tomorrow 7:30 AM');
+    expect(hoursLine({ status: 'closed', opensAt: '2026-12-18T12:30:00Z' }, lateEvening)).toBe('Closed, opens tomorrow 7:30 AM');
   });
   test('across the March DST change', () => {
     const sat = new Date('2027-03-13T20:00:00Z'); // Sat 3:00 PM EST
-    expect(hoursLine({ status: 'closed', opensAt: '2027-03-14T12:00:00Z' }, sat)).toBe('Closed · opens tomorrow 8:00 AM');
-    expect(hoursLine({ status: 'closed', opensAt: '2027-03-15T12:00:00Z' }, sat)).toBe('Closed · opens Mon, Mar 15, 8:00 AM');
+    expect(hoursLine({ status: 'closed', opensAt: '2027-03-14T12:00:00Z' }, sat)).toBe('Closed, opens tomorrow 8:00 AM');
+    expect(hoursLine({ status: 'closed', opensAt: '2027-03-15T12:00:00Z' }, sat)).toBe('Closed, opens Mon, Mar 15, 8:00 AM');
   });
   test('closed with no known opening', () => expect(hoursLine({ status: 'closed' }, now)).toBe('Closed'));
   test('unknown hours', () => expect(hoursLine({ status: 'unknown-hours' }, now)).toBe('Hours unknown'));
