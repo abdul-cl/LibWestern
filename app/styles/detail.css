@@ -88,17 +88,12 @@
 }
 
 .pdetail .psec__btn {
-  min-height: 44px;
-  padding-left: 0;
-  padding-right: 0;
-  font-size: var(--t-section);
-  letter-spacing: 0;
-  text-transform: none;
+  min-height: 40px;
 }
 
-.pdetail .psec__inner,
-.pdetail .is-open > .psec__body > .psec__inner {
-  padding-inline: 0;
+/* As wide as the sheet, for the strip a pressed row in it lights up as. Its padding keeps the text in line. */
+.pdetail .psec__inner {
+  margin-inline: -16px;
 }
 
 /* The small links (Book, Retry, the booking page) keep their look; a transparent box centred on each makes it 44 px to

@@ -185,6 +185,29 @@
   }
 }
 
+/* A row that can be pressed lights up as a strip a little wider than its text, clear of the rules above and below it, as in
+   the popup. It still takes a tap right up to those rules and to the edges of the sheet. */
+.prow,
+.pdetail :is(.psec__btn, .rec__btn) {
+  position: relative;
+  width: calc(100% + 16px);
+  margin: 2px -8px;
+  padding: 6px 8px;
+  border-radius: var(--r-control);
+}
+
+.prow::before,
+.pdetail :is(.psec__btn, .rec__btn)::before {
+  content: '';
+  position: absolute;
+  inset: -3px -8px;
+}
+
+.prow:active,
+.pdetail :is(.psec__btn, .rec__btn):active {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+
 .psheet__empty {
   font-size: var(--t-section);
   color: var(--muted);

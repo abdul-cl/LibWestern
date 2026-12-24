@@ -48,25 +48,29 @@
   list-style: none;
 }
 
+.plist__rows > li {
+  border-bottom: 1px solid var(--border);
+}
+
 .prow {
   display: flex;
   align-items: center;
   gap: 12px;
-  width: 100%;
-  min-height: 60px;
-  padding: 8px 0;
+  min-height: 55px;
   font: inherit;
   text-align: left;
   color: var(--text);
   background: none;
   border: 0;
-  border-bottom: 1px solid var(--border);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 
-.prow:active {
-  background: color-mix(in srgb, var(--text) 4%, transparent);
+/* Not on a touch screen, where a row would keep it after a tap. A pressed row's own colour wins over it. */
+@media (hover: hover) {
+  .prow:where(:hover) {
+    background: color-mix(in srgb, var(--text) 4%, transparent);
+  }
 }
 
 .prow:focus-visible,
