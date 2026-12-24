@@ -12,7 +12,7 @@ The popup opens above its building, or below it where there is too little room a
 
 Below the hours and the seat chance, the popup has sections that open and close: Floors (if there are several), Study rooms (at the three libraries that have them), Best time today (or the day you're looking at), What this is based on, Try instead and Good to know. Floors starts open. Choosing a place under Try instead takes the map there and opens it.
 
-Dragging moves the map, dragging with the right button turns it, and the wheel zooms toward the pointer. Reset view goes back to where the map started. Labels and edge pointers are buttons, so the keyboard reaches them. A popup opened from the keyboard takes the focus and gives it back when it closes.
+Dragging moves the map, dragging with the right button turns it, and the wheel zooms toward the pointer. Reset view goes back to the opening view. Labels and edge pointers are buttons, so the keyboard reaches them. A popup opened from the keyboard takes the focus and gives it back when it closes.
 
 ## On a tablet
 
@@ -30,7 +30,7 @@ Phones draw the map at a lower resolution to save battery.
 
 ## Labels and edge pointers
 
-A label shows the building's name and seat chance, or only the name if it is closed or has no estimate. On phones the name is left out except on the chosen building, so a closed one is only a dot. Labels never cover each other: where there isn't room, the less important ones shrink to a coloured dot. The open building comes first, then the one under the pointer, then the better seat chance, then the larger building ([`lib/map/declutter.ts`](../lib/map/declutter.ts)).
+A label shows the building's name and seat chance, or only the name if it is closed or has no estimate. On phones the name is left out except on the chosen building, so a closed one is only a dot. Labels never cover each other, and on a desktop they also keep clear of the popup, the key and Reset view. Where there isn't room, the less important ones shrink to a coloured dot. The open building comes first, then the one under the pointer, then the better seat chance, then the larger building ([`lib/map/declutter.ts`](../lib/map/declutter.ts)).
 
 Every study building out of view has a pointer at the edge of the map, which takes you there and opens it. Pointers that would overlap merge into one that shows how many buildings it stands for and leads to the nearest. Narrow maps have fewer pointers and leave out the names ([`lib/map/edges.ts`](../lib/map/edges.ts)).
 
@@ -38,11 +38,11 @@ Every study building out of view has a pointer at the edge of the map, which tak
 
 The chip in the top bar shows "Now" or the picked time, such as "Fri 3 PM", always in Toronto time. It offers now, in an hour, in three hours and tomorrow at 10 AM (this morning, before 6 AM), and a date field that takes any time from the start of yesterday to 30 days ahead.
 
-While a new time loads, the old figures stay in the popup, the list and the details, dimmed, until the new ones arrive. If the new ones can't be loaded, the old ones are taken away. Study rooms are only listed from now to 7 days ahead, and for any other time the section says so.
+While a new time loads, the old figures stay up, dimmed, until the new ones arrive. If the new ones can't be loaded, the old ones are taken away. Study rooms are only listed from now to 7 days ahead, and for any other time the section says so.
 
 ## Opening hours
 
-Library hours come from the libraries' own feed. Where hours are approximate, What this is based on says "Hours are approximate", and a closed building reads "Probably closed" on the All spots page. Where they aren't known, the hours line says "Hours unknown" and the estimate assumes the building is open.
+Library hours come from the libraries' own feed. Where hours are approximate, What this is based on says "Hours are approximate", and a closed building reads "Probably closed". Where they aren't known, the hours line says "Hours unknown" and the estimate assumes the building is open.
 
 ## Loading and failing
 

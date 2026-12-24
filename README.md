@@ -41,7 +41,7 @@ On phones, the list of buildings and the details of the chosen one sit in a shee
 
 ## What it doesn't know
 
-Every percentage is an estimate, and some of what goes into it is approximate. Hours for Western Libraries' branches come from their own feed, which covers this week and next; later dates show as unknown. Every other building has a weekly schedule written by hand. All of these except the University Community Centre's are approximate, and their estimates say so. They close those buildings from December 23, 2026 to January 3, 2027, the university's winter break, because dates for individual buildings hadn't been published. They know about no other holidays, so on Good Friday they show their usual hours.
+Every percentage is an estimate, and some of what goes into it is approximate. Hours for Western Libraries' branches come from their own feed, read far enough ahead to cover every day you can pick. A day the feed has no hours for shows as unknown. Every other building has a weekly schedule written by hand. All of these except the University Community Centre's are approximate, and their estimates say so. They close those buildings from December 23, 2026 to January 3, 2027, the university's winter break, because dates for individual buildings hadn't been published. They know about no other holidays, so on Good Friday they show their usual hours.
 
 The term dates and holidays in [`data/calendar.ts`](data/calendar.ts) run from September 2026 to August 2027 and have to be updated each year. Midterm weeks are approximate. Walking times are straight-line distances with 30% added, so they can be off where there is no direct path.
 
