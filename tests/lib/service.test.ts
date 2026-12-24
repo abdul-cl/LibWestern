@@ -7,13 +7,18 @@ import {
   type Deps,
 } from '@/lib/service';
 import { phaseAt } from '@/lib/phase';
-import type { GridResult, GridSlot } from '@/lib/libcal/grid';
+import { bookedRatio, type GridResult, type GridSlot } from '@/lib/libcal/grid';
 import type { HoursMap } from '@/lib/libcal/hours';
 import type { Building, DayHours, LibcalRoom, Spot } from '@/lib/types';
 
 vi.mock('@/lib/phase', async importOriginal => {
   const real = await importOriginal<typeof import('@/lib/phase')>();
   return { ...real, phaseAt: vi.fn(real.phaseAt) };
+});
+
+vi.mock('@/lib/libcal/grid', async importOriginal => {
+  const real = await importOriginal<typeof import('@/lib/libcal/grid')>();
+  return { ...real, bookedRatio: vi.fn(real.bookedRatio) };
 });
 
 const now = new Date('2026-12-16T15:30:00Z'); // Wed 10:30 Toronto
@@ -366,5 +371,19 @@ describe('per-request work', () => {
     expect(detail?.forecast.length).toBeGreaterThan(20);
     const dates = vi.mocked(phaseAt).mock.calls.map(c => c[0]);
     expect(new Set(dates).size).toBe(dates.length);
+  });
+
+  test('booking pressure is worked out once per library and instant, not once per floor', async () => {
+    const floors = [spot('a', 'lib'), spot('b', 'lib'), spot('c', 'lib')];
+    vi.mocked(bookedRatio).mockClear();
+    const views = await getSpotsView(now, deps({ spots: floors }));
+    expect(bookedRatio).toHaveBeenCalledTimes(1);
+    expect(new Set(views.map(v => v.estimate.percent)).size).toBe(1);
+
+    vi.mocked(bookedRatio).mockClear();
+    await getSpotDetail('b', now, deps({ spots: floors }));
+    const instants = vi.mocked(bookedRatio).mock.calls.map(c => c[1].getTime());
+    expect(instants.length).toBeGreaterThan(20);
+    expect(new Set(instants).size).toBe(instants.length);
   });
 });

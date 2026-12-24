@@ -105,13 +105,25 @@ export function fetchGrid(lid: number, dateISO: string, fetchImpl?: typeof fetch
   });
 }
 
+// Reading a wall time costs two Intl lookups, and a cached grid is read for every floor and forecast point.
+const slotTimes = new WeakMap<GridSlot, { start: number; end: number }>();
+
+function timesOf(s: GridSlot): { start: number; end: number } {
+  let t = slotTimes.get(s);
+  if (!t) {
+    t = { start: fromTorontoLocal(s.start).getTime(), end: fromTorontoLocal(s.end).getTime() };
+    slotTimes.set(s, t);
+  }
+  return t;
+}
+
 /** One status per room passed, in input order. The caller passes only that lid's rooms. */
 export function summarizeRooms(slots: GridSlot[], rooms: readonly LibcalRoom[], at: Date): RoomStatus[] {
   const atMs = at.getTime();
   const byRoom = new Map<number, { start: number; end: number; booked: boolean }[]>();
   for (const s of slots) {
     const list = byRoom.get(s.itemId) ?? [];
-    list.push({ start: fromTorontoLocal(s.start).getTime(), end: fromTorontoLocal(s.end).getTime(), booked: s.booked });
+    list.push({ ...timesOf(s), booked: s.booked });
     byRoom.set(s.itemId, list);
   }
 
@@ -153,7 +165,7 @@ export function bookedRatio(slots: GridSlot[], at: Date, windowMinutes = 120): n
   let total = 0;
   let booked = 0;
   for (const s of slots) {
-    const t = fromTorontoLocal(s.start).getTime();
+    const t = timesOf(s).start;
     if (t < from || t >= to) continue;
     total++;
     if (s.booked) booked++;

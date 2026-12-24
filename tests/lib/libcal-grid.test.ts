@@ -14,6 +14,11 @@ import {
 import type { LibcalRoom } from '@/lib/types';
 import { fromTorontoLocal } from '@/lib/time';
 
+vi.mock('@/lib/time', async importOriginal => {
+  const real = await importOriginal<typeof import('@/lib/time')>();
+  return { ...real, fromTorontoLocal: vi.fn(real.fromTorontoLocal) };
+});
+
 const slot = (start: string, end: string, itemId: number, booked: boolean): GridSlot => ({
   start,
   end,
@@ -272,5 +277,18 @@ describe('fetch timeout', () => {
     expect(timeout).toHaveBeenCalledWith(8000);
     timeout.mockRestore();
     warn.mockRestore();
+  });
+});
+
+describe('slot time parsing', () => {
+  // Reading a Toronto wall time costs two Intl lookups, and the cached grid is read on every request.
+  test('each slot time is read once, however often the grid is summarised', () => {
+    const slots = [slot('2026-12-16 10:00:00', '2026-12-16 10:30:00', 1, false), slot('2026-12-16 10:30:00', '2026-12-16 11:00:00', 1, true)];
+    const now = at('2026-12-16 10:00');
+    vi.mocked(fromTorontoLocal).mockClear();
+    const first = [bookedRatio(slots, now), summarizeRooms(slots, [room(1)], now)];
+    const again = [bookedRatio(slots, now), summarizeRooms(slots, [room(1)], now)];
+    expect(again).toEqual(first);
+    expect(fromTorontoLocal).toHaveBeenCalledTimes(4);
   });
 });
