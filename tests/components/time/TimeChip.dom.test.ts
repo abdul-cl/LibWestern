@@ -92,6 +92,15 @@ describe('the time panel', () => {
     expect(chip().textContent).toBe('Fri 3 PM');
   });
 
+  test('on Now the field starts from the current time, so picking just another day is enough', async () => {
+    const { user, picked } = show(TopBar);
+    await user.click(chip());
+    expect(field().value).toBe('2026-12-16T10:37');
+    expect(picked).not.toHaveBeenCalled();
+    fireEvent.change(field(), { target: { value: '2026-12-18T10:37' } });
+    expect(picked).toHaveBeenLastCalledWith('2026-12-18T10:37');
+  });
+
   test('a time out of range is explained, not applied, and the field goes back on leaving it', async () => {
     const { user, picked } = show(TopBar);
     await user.click(chip());
@@ -100,7 +109,7 @@ describe('the time panel', () => {
     expect(screen.getByText('Pick a time from yesterday to 30 days ahead.')).toBeTruthy();
     expect(field().getAttribute('aria-invalid')).toBe('true');
     fireEvent.blur(field());
-    expect(field().value).toBe('');
+    expect(field().value).toBe('2026-12-16T10:37');
   });
 
   test('a year half typed is left alone and not called wrong', async () => {

@@ -1,7 +1,7 @@
 'use client';
 
 import { type FocusEvent, useCallback, useEffect, useId, useRef, useState } from 'react';
-import { atBounds, typedTime, wallValue } from '@/lib/map/time';
+import { atBounds, typedTime, wallText, wallValue } from '@/lib/map/time';
 import { type TimePreset, timeChipLabel, timePresets } from '@/lib/mobile/time';
 
 interface Props {
@@ -10,6 +10,8 @@ interface Props {
 }
 
 interface Choices {
+  /** When the panel opened, as the date field writes it. */
+  now: string;
   bounds: { min: string; max: string };
   picks: TimePreset[];
 }
@@ -32,7 +34,7 @@ export default function TimeChip({ at, onAt }: Props) {
     const now = new Date();
     const bounds = atBounds(now);
     setOutside(false);
-    setChoices({ bounds, picks: timePresets(now, bounds) });
+    setChoices({ now: wallText(now), bounds, picks: timePresets(now, bounds) });
   };
   const close = useCallback(() => {
     setChoices(null);
@@ -100,11 +102,12 @@ export default function TimeChip({ at, onAt }: Props) {
             </div>
             <label className="time-panel__field">
               <span>Pick a date and time</span>
-              {/* Uncontrolled: writing state back into a half-typed field would wipe it. */}
+              {/* Uncontrolled: writing state back into a half-typed field would wipe it. On Now it starts from the current
+                  time, so that picking just another day is enough. */}
               <input
                 type="datetime-local"
                 className="time-input"
-                defaultValue={value}
+                defaultValue={value || choices.now}
                 min={choices.bounds.min}
                 max={choices.bounds.max}
                 aria-invalid={outside}
@@ -116,7 +119,7 @@ export default function TimeChip({ at, onAt }: Props) {
                 }}
                 onBlur={e => {
                   // A cleared, unfinished or out-of-range field goes back to the time still being shown.
-                  if (typedTime(e.target.value, choices.bounds) !== 'ok') e.target.value = value;
+                  if (typedTime(e.target.value, choices.bounds) !== 'ok') e.target.value = value || choices.now;
                 }}
               />
             </label>

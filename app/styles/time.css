@@ -37,9 +37,10 @@
   z-index: 39;
 }
 
+/* Hangs just below the bar: the chip, the bar's padding and its line, then a gap. */
 .time-panel {
   position: absolute;
-  top: calc(100% + 6px);
+  top: calc(100% + 8px + 1px + 6px);
   right: 0;
   z-index: 40;
   display: flex;
@@ -50,6 +51,8 @@
   max-height: calc(100vh - 72px - env(safe-area-inset-top));
   max-height: calc(100dvh - 72px - env(safe-area-inset-top));
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--muted) 40%, var(--panel)) transparent;
   padding: 14px;
   background: var(--panel);
   border: 1px solid var(--border);
@@ -97,6 +100,13 @@
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 
+@media (hover: hover) {
+  .time-chip:hover,
+  .time-pick:hover {
+    background: color-mix(in srgb, var(--text) 6%, var(--bg));
+  }
+}
+
 .time-panel__field {
   display: flex;
   flex-direction: column;
@@ -114,6 +124,17 @@
 
 .time-input[aria-invalid='true'] {
   border-color: var(--accent);
+}
+
+/* The part being typed, which the browser marks in blue. Chrome matches these on :focus-within, not on :focus. */
+.time-input::-webkit-datetime-edit-year-field:focus-within,
+.time-input::-webkit-datetime-edit-month-field:focus-within,
+.time-input::-webkit-datetime-edit-day-field:focus-within,
+.time-input::-webkit-datetime-edit-hour-field:focus-within,
+.time-input::-webkit-datetime-edit-minute-field:focus-within,
+.time-input::-webkit-datetime-edit-ampm-field:focus-within {
+  color: var(--bg);
+  background: var(--accent);
 }
 
 .time-panel__hint {
@@ -153,6 +174,7 @@
   }
 
   .time-panel {
+    top: calc(100% + 6px);
     right: calc(10px + env(safe-area-inset-right));
     left: calc(10px + env(safe-area-inset-left));
     width: auto;
