@@ -1,14 +1,36 @@
-/* Spot markers: pills over the 3D map, one per spot building, their stem pointing at its roof. The scene moves each
-   pin (a zero-size point at the stem tip) every frame; pins stay hidden until it has placed them. */
-.spot-markers {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  overflow: clip; /* not a scroll container: focusing a pill must never scroll the layer out of line with the map */
-  pointer-events: none;
+/* Place names on the map: a label over every study building, and round the rim an edge pointer for each one out of view.
+   Both are the same small plate. The scene moves their pins (zero-size points) every frame and decides which labels show
+   in full (lib/map/declutter); its layout counts on the sizes named here (lib/map/anchors and edges).
+
+   Layers: edge pointers < labels (own stacking context) < popup < key, Reset view, attribution. The popup's layer keeps
+   out of the strip the key and Reset view sit in. */
+.spot-markers,
+.edge-pointers {
+  --plate: color-mix(in srgb, var(--panel) 92%, transparent);
+  --plate-lit: color-mix(in srgb, var(--text) 10%, var(--panel));
+  --plate-shadow: 0 1px 2px color-mix(in srgb, var(--bg) 80%, transparent), 0 3px 8px color-mix(in srgb, var(--bg) 40%, transparent);
+  --plate-height: 24px;
+  --stem: 9px;
+  --dot: 8px;
+  --ring: 2px;
+  /* The least room a label or pointer gives a finger, without growing. */
+  --tap: 0px;
 }
 
-.spot-pin {
+.app.is-phone :is(.spot-markers, .edge-pointers) {
+  --tap: 44px;
+}
+
+@media (pointer: coarse) {
+  .spot-markers,
+  .edge-pointers {
+    --tap: 44px;
+  }
+}
+
+/* Pins stay hidden until the scene has placed them. */
+.spot-pin,
+.edge-pin {
   position: absolute;
   top: 0;
   left: 0;
@@ -16,38 +38,193 @@
   will-change: transform;
 }
 
-.spot-pin.is-active {
-  z-index: 1;
-}
-
-.spot-marker {
-  position: absolute;
-  left: 0;
-  bottom: 0;
+/* The plate. */
+.spot-marker__plate,
+.edge-chip {
   display: flex;
   align-items: center;
-  gap: 6px;
-  max-width: 170px;
-  padding: 3px 9px 3px 7px;
-  font: 500 11px/1.45 var(--font-ui);
+  height: var(--plate-height);
+  font: 600 var(--t-label) / 1 var(--font-ui);
+  font-stretch: 82%;
   color: var(--text);
   white-space: nowrap;
+  background: var(--plate);
+  border: 0;
+  border-radius: var(--r-plate);
+  box-shadow: var(--plate-shadow);
+}
+
+.spot-marker__dot,
+.edge-chip__dot {
+  flex: none;
+  width: var(--dot);
+  height: var(--dot);
+  background: var(--status);
+  border-radius: 50%;
+}
+
+.spot-marker,
+.edge-chip {
+  position: absolute;
+  left: 0;
   cursor: pointer;
   user-select: none;
   pointer-events: auto;
-  background: color-mix(in srgb, var(--panel) 90%, transparent);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  box-shadow: 0 4px 14px rgb(0 0 0 / 0.4);
-  transform: translate(-50%, -9px);
-  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease, opacity 160ms ease;
 }
 
-/* The open building's popup carries the same facts: its pill fades out. A hover preview's pill stays where it was (the
+/* Where a finger may land. */
+.spot-marker::before,
+.edge-chip::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(100%, var(--tap));
+  height: max(100%, var(--tap));
+  transform: translate(-50%, -50%);
+}
+
+.spot-marker:focus-visible,
+.edge-chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Labels */
+.spot-markers {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  overflow: clip; /* not a scroll container: focusing a label must never scroll the layer out of line with the map */
+  isolation: isolate;
+  pointer-events: none;
+}
+
+/* Full labels lie over the dots, so near a dot a finger's tap goes to the plate it can see. */
+.spot-pin {
+  z-index: 1;
+}
+
+.spot-pin:is([data-form='dot'], [data-form='hidden']) {
+  z-index: 0;
+}
+
+.spot-pin.is-active {
+  z-index: 2;
+}
+
+/* The dot that is left when there is no room for the plate (behind it, else), and the stem from the building's roof up to
+   the label. Both are drawn on the pin, so they are always on whole pixels. */
+.spot-pin::before,
+.spot-pin::after {
+  content: '';
+  position: absolute;
+  transition: opacity 140ms ease-out;
+}
+
+.spot-pin::before {
+  left: calc(var(--dot) / -2);
+  bottom: calc(var(--stem) + var(--ring));
+  width: var(--dot);
+  height: var(--dot);
+  background: var(--status);
+  border-radius: 50%;
+  box-shadow: 0 0 0 var(--ring) var(--panel), 0 2px 6px var(--ring) color-mix(in srgb, var(--bg) 60%, transparent);
+  opacity: 0;
+}
+
+.spot-pin::after {
+  left: -1px;
+  bottom: 0;
+  width: 2px;
+  height: var(--stem);
+  background: var(--plate);
+}
+
+.spot-marker {
+  bottom: var(--stem);
+  background: none;
+  border: 0;
+  border-radius: var(--r-plate);
+  transform: translateX(-50%);
+  transition: opacity 160ms;
+}
+
+.spot-marker__plate {
+  gap: 6px;
+  width: max-content;
+  padding: 0 8px 0 7px;
+  transition: opacity 140ms ease-out, background-color 120ms;
+}
+
+/* The figure keeps to its status colour, lightened to read at this size. */
+.spot-marker__pct {
+  font-weight: var(--w-strong);
+  font-stretch: 90%;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--status) 65%, var(--text));
+}
+
+/* Closed, or no estimate: the name, quieter. */
+.spot-marker__plate[data-empty] {
+  color: var(--muted);
+}
+
+/* No room for the plate: its dot alone, on the same stem. The plate goes at once and fades back in, so two labels never
+   show in one place. It keeps its size meanwhile (the scene measures it), and the button stays inside the room the plate
+   takes, so pointing at a dot opens the label under the pointer rather than beside it. */
+.spot-pin[data-form='dot']::before {
+  opacity: 1;
+  transition: none;
+}
+
+.spot-pin:is([data-form='dot'], [data-form='hidden']) > .spot-marker {
+  width: 22px;
+  height: var(--plate-height);
+}
+
+.spot-pin:is([data-form='dot'], [data-form='hidden']) .spot-marker__plate {
+  position: absolute;
+  visibility: hidden;
+  opacity: 0;
+  transition: none;
+}
+
+/* Not even its dot has room. */
+.spot-pin[data-form='hidden']::before,
+.spot-pin[data-form='hidden']::after {
+  opacity: 0;
+  transition: none;
+}
+
+.spot-pin[data-form='hidden'] > .spot-marker {
+  pointer-events: none;
+}
+
+.spot-pin.is-active .spot-marker__plate {
+  background: var(--plate-lit);
+}
+
+.spot-pin.is-active[data-form='dot']::before {
+  box-shadow: 0 0 0 var(--ring) var(--text);
+}
+
+/* The chosen building. */
+.spot-pin.is-open .spot-marker__plate {
+  outline: 1px solid var(--accent);
+}
+
+.spot-pin.is-open::after {
+  background: var(--accent);
+}
+
+/* The open building's popup carries the same facts: its label fades out. A hover preview's label stays where it was (the
    scene leaves it there) and still takes the pointer, so a pointer resting on it keeps the preview open. A pinned
-   popup's pill follows its building out of sight and lets the pointer through, so a tap where it was reaches the map.
-   A pill with keyboard focus stays visible, and clickable. */
-.spot-pin.is-covered > .spot-marker:not(:focus-visible) {
+   popup's label follows its building out of sight and lets the pointer through, so a tap where it was reaches the map.
+   A label with keyboard focus stays visible, and clickable. */
+.spot-pin.is-covered > .spot-marker:not(:focus-visible),
+.spot-pin.is-covered:not(:has(:focus-visible))::after {
   opacity: 0;
 }
 
@@ -55,55 +232,9 @@
   pointer-events: none;
 }
 
-.spot-marker::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 100%;
-  width: 1px;
-  height: 9px;
-  background: linear-gradient(var(--border), transparent);
-}
-
-.spot-marker:hover,
-.is-active > .spot-marker {
-  border-color: var(--accent);
-  box-shadow: 0 4px 18px rgb(212 163 115 / 0.28);
-  transform: translate(-50%, -11px);
-}
-
-.is-active > .spot-marker::after {
-  background: linear-gradient(var(--accent), transparent);
-}
-
-.spot-marker:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.spot-marker__dot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-}
-
-.spot-marker__name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.spot-marker__pct {
-  flex: none;
-  color: var(--accent);
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-}
-
-/* Edge pointers: small chips round the rim of the map for study buildings that are out of view. Their layer is the view
-   they stay in: the stage minus the safe areas and the strip at the bottom where the key and the reset button sit (the
-   top bar is above the stage). The scene moves each pin (a point on the rim) and sets --ex/--ey (cos, sin of the way it
-   points) so the chip sits inside the rim with its arrow end on the point. */
+/* Edge pointers. Their layer is the view they stay in: the stage minus the safe areas and the strip at the bottom where
+   the key and Reset view sit (the top bar is above the stage). The scene puts each pin on the rim and sets --ex and --ey
+   (cos and sin of the way it points), so the chip sits inside the rim with its arrow end on the point. */
 .edge-pointers {
   position: absolute;
   top: 0;
@@ -114,95 +245,60 @@
   pointer-events: none;
 }
 
-.edge-pin {
-  position: absolute;
-  top: 0;
-  left: 0;
-  visibility: hidden;
-  will-change: transform;
-}
-
 .edge-chip {
-  position: absolute;
-  left: 0;
   top: 0;
-  display: flex;
-  align-items: center;
   gap: 5px;
-  padding: 3px 8px 3px 6px;
-  font: 500 11px/1.45 var(--font-ui);
+  padding: 0 8px 0 6px;
   color: var(--muted);
-  white-space: nowrap;
-  cursor: pointer;
-  user-select: none;
-  pointer-events: auto;
-  background: color-mix(in srgb, var(--panel) 82%, transparent);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.3);
   transform: translate(calc(-50% - 50% * var(--ex, 0)), calc(-50% - 50% * var(--ey, 0)));
-  transition: color 150ms, border-color 150ms;
+  transition: color 120ms, background-color 120ms;
 }
 
-.edge-chip:hover,
 .edge-chip:focus-visible {
   color: var(--text);
-  border-color: var(--accent);
 }
 
-.edge-chip:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.edge-pointers.is-compact .edge-chip__name[data-single='1'] {
-  display: none;
-}
-
-.edge-pointers.is-compact .edge-chip {
-  padding-right: 7px;
+@media (hover: hover) {
+  .edge-chip:hover {
+    color: var(--text);
+    background: var(--plate-lit);
+  }
 }
 
 .edge-chip__arrow {
   flex: none;
-  color: var(--accent);
 }
 
-.edge-chip__dot {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
+.edge-chip[data-merged] {
+  font-variant-numeric: tabular-nums;
 }
 
-/* Layers: edge pointers < markers (own stacking context) < popup < key, reset button, attribution. A pill a chip
-   overlaps stays on top, so a tap there opens the building under the finger. The popup's layer keeps it out of the
-   strip the key and the reset button sit in; above it, the key's open list and the attribution still show over a popup. */
-.spot-markers {
-  isolation: isolate;
-  z-index: 2;
+/* On a small stage a single building's chip is just its arrow and dot; a merged one keeps its "+N". */
+.edge-pointers.is-compact .edge-chip {
+  padding-right: 7px;
 }
 
-/* A calmer map: pills show their dot and percent; the chosen building's pill adds its name. Every pill and chip keeps
-   a 44 x 44 hit area (a transparent ::before centred on it) without growing. */
-.app.is-phone .spot-pin:not(.is-open) .spot-marker__name {
+.edge-pointers.is-compact .edge-chip:not([data-merged]) .edge-chip__name {
   display: none;
 }
 
-/* No estimate: the dot alone (no dash), also on the open pill, which then shows dot and name. */
-.app.is-phone .spot-marker__pct[data-empty='1'] {
+/* A calmer map: on phones a label is its dot and percent, and the chosen building's adds the name. Without an estimate
+   there is no plate, only the dot. */
+.app.is-phone .spot-marker__plate {
+  gap: 5px;
+  padding: 0 7px 0 6px;
+}
+
+.app.is-phone .spot-pin:not(.is-open) :is(.spot-marker__name, .spot-marker__plate[data-empty]) {
   display: none;
 }
 
-.app.is-phone .spot-marker::before,
-.app.is-phone .edge-chip::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 44px;
-  height: 44px;
-  min-width: 100%;
-  min-height: 100%;
-  transform: translate(-50%, -50%);
+@media (prefers-reduced-motion: reduce) {
+  .spot-pin::before,
+  .spot-pin::after,
+  .spot-marker,
+  .spot-marker__plate,
+  .edge-chip {
+    transition: none;
+  }
 }
