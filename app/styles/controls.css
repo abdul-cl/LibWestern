@@ -162,6 +162,13 @@
   outline-offset: 2px;
 }
 
+@media (pointer: coarse) {
+  .reset-view {
+    width: 44px;
+    height: 44px;
+  }
+}
+
 /* Beside the button, not above it, so it stays clear of a popup. */
 .reset-view__tip {
   position: absolute;
