@@ -72,7 +72,7 @@
 }
 
 /* Hangs under the bar's right side, over the map, so it never moves or covers a control. */
-.stale {
+.topbar-note {
   position: absolute;
   top: 100%;
   right: calc(16px + env(safe-area-inset-right));
@@ -89,7 +89,7 @@
 }
 
 /* The region stays in the page so a new message is announced; empty, it draws nothing. */
-.stale:empty {
+.topbar-note:empty {
   padding: 0;
   border: 0;
   box-shadow: none;

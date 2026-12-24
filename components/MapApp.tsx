@@ -9,6 +9,7 @@ import PhoneShell from '@/components/shell/PhoneShell';
 import { usePlaceActions } from '@/components/shell/usePlaceActions';
 import TopBar, { PhoneTopBar } from '@/components/TopBar';
 import { createAnchorStore } from '@/lib/map/anchors';
+import { ALL_CLOSED_NOTE, allClosed } from '@/lib/map/buildings';
 import { useCampus } from '@/lib/map/useCampus';
 import { usePreventPageZoom } from '@/lib/map/usePreventPageZoom';
 import { useSpots } from '@/lib/map/useSpots';
@@ -37,11 +38,12 @@ export default function MapApp() {
   const pinnedId = popup.mode === 'pinned' ? openId : null;
   const { map, mapArea, sheet, glideTo, onHover, onSelect, onGoTo, choosePlace, closePlace } = usePlaceActions({ phone, popup, openId, pinnedId, browser, send });
   const sceneError = useCallback(() => setSceneFailed(true), []);
+  const note = spots.error ?? (!spots.stale && allClosed(spots.summaries) ? ALL_CLOSED_NOTE : null);
   const resetView = campus && !sceneFailed ? () => map.current?.resetView() : null;
 
   return (
     <div className={`app${phone ? ` is-phone${sheetState === 'full' ? ' sheet-full' : ''}` : ''}`} data-stale={spots.stale || undefined}>
-      {phone ? <PhoneTopBar at={at} onAt={setAt} /> : <TopBar at={at} onAt={setAt} error={spots.error} />}
+      {phone ? <PhoneTopBar at={at} onAt={setAt} /> : <TopBar at={at} onAt={setAt} note={note} />}
       <main className="map-wrap">
         <h1 className="sr-only">Study seats on a map of Western</h1>
         <MapArea

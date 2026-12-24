@@ -36,9 +36,14 @@ export function timePresets(now: Date, bounds: { min: string; max: string } = at
 }
 
 const chipDay = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Toronto', weekday: 'short' });
+const chipDate = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Toronto', month: 'short', day: 'numeric' });
 
-/** "Now", or the picked time as "Fri 3 PM". */
-export function timeChipLabel(at: string | null): string {
+/** "Now", or the picked time as "Fri 3 PM". Yesterday, or a week or more ahead, where a weekday could mean two days: "Jan 12, 3 PM". */
+export function timeChipLabel(at: string | null, now: Date = new Date()): string {
   const d = at === null ? null : parseAtText(at);
-  return d ? `${chipDay.format(d)} ${formatTime(d.toISOString())}` : 'Now';
+  if (!d) return 'Now';
+  const day = torontoParts(d).dateISO;
+  const today = torontoParts(now).dateISO;
+  const time = formatTime(d.toISOString());
+  return day >= today && day < addDaysISO(today, 7) ? `${chipDay.format(d)} ${time}` : `${chipDate.format(d)}, ${time}`;
 }

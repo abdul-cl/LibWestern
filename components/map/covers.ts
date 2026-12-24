@@ -1,6 +1,6 @@
 import type { AnchorStore, Box } from '@/lib/map/anchors';
 
-// What lies over the map: the open building's popup, the key, Reset view, the map credit and the stale-data line. The
+// What lies over the map: the open building's popup, the key, Reset view, the map credit and the top bar's note. The
 // labels and the edge pointers make way for all of it, so that none ever shows half under something else.
 
 export interface Covers {
@@ -44,8 +44,8 @@ export function coversOf(anchors: AnchorStore): Covers {
   return covers;
 }
 
-/** What the desktop layout keeps over the map. The line about stale data has no size while it says nothing. */
-const CONTROLS = '.legend, .reset-view, .attribution, .stale';
+/** What the desktop layout keeps over the map. The top bar's note has no size while it says nothing. */
+const CONTROLS = '.legend, .reset-view, .attribution, .topbar-note';
 
 /** Keeps `covers` up to date with where the controls lie over `stage`. Returns the undo. */
 export function coverControls(stage: HTMLElement, covers: Covers): () => void {
