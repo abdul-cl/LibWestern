@@ -3,6 +3,7 @@
 @import './styles/base.css';
 @import './styles/intro.css';
 @import './styles/topbar.css';
+@import './styles/brand.css';
 @import './styles/time.css';
 @import './styles/stage.css';
 @import './styles/labels.css';

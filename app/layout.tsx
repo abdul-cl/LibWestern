@@ -12,8 +12,11 @@ const archivo = Archivo({
 });
 
 export const metadata: Metadata = {
-  title: "LibWestern",
-  description: "Estimates of where to find a study seat at Western University right now.",
+  title: { default: "LibWestern", template: "%s | LibWestern" },
+  description: "See where you're likely to find a study seat at Western University right now, on a 3D map of campus.",
+  // Next fills in each page's own title and description, and the image from app/opengraph-image.png.
+  openGraph: { type: "website", siteName: "LibWestern", locale: "en_CA" },
+  twitter: { card: "summary_large_image" },
 };
 
 // Every page can be pinch-zoomed (the /check data table is the map's accessible alternative); the map page alone turns
