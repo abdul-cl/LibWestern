@@ -23,8 +23,8 @@
   overscroll-behavior: none;
 }
 
-/* With no 3D map there is no view to reset and nothing for the key to explain. */
-.map-wrap:has(.map-fallback) :is(.reset-view, .legend) {
+/* With no 3D map there is no view to reset, nothing for the key to explain and no map data to credit. */
+.map-wrap:has(.map-fallback) :is(.reset-view, .legend, .attribution) {
   display: none;
 }
 
