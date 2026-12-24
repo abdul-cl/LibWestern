@@ -41,8 +41,9 @@ describe('sheetStops beside the map (a phone turned sideways)', () => {
 describe('the layout queries', () => {
   // The stylesheet cannot import them, and the two must agree.
   it('sheet.css puts the sheet beside the map exactly when the code does', () => {
-    const css = readFileSync('app/styles/sheet.css', 'utf8');
-    expect(css.split(`@media ${SHEET_BESIDE_QUERY} {`)).toHaveLength(2);
+    const css = readFileSync('app/styles/sheet.css', 'utf8').replace(/\s+/g, ' ');
+    expect(css).toContain(`@media ${PHONE_QUERY} { @media ${SHEET_BESIDE_QUERY} {`);
+    expect(css.match(/@media/g)).toHaveLength(2);
   });
 
   /** Whether a query matches a window (only the features these two use). */
