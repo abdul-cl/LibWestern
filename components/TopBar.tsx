@@ -1,4 +1,7 @@
+'use client';
+
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import Brand from '@/components/brand/Brand';
 import TimeChip from '@/components/time/TimeChip';
 
@@ -10,12 +13,13 @@ interface Props {
 }
 
 export default function TopBar({ at, onAt, error }: Props) {
+  const pathname = usePathname();
   return (
     <header className="topbar">
       <Brand link />
       <div className="topbar-right">
         <TimeChip at={at} onAt={onAt} />
-        <Link href="/spots" className="link">
+        <Link href="/spots" className="link" aria-current={pathname === '/spots' ? 'page' : undefined}>
           All spots
         </Link>
       </div>

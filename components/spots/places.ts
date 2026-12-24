@@ -118,7 +118,7 @@ function bestOf(views: readonly SpotView[]): Estimate {
 
 /** "Closed, opens 5:00 PM", with the reason if there is one. "Probably closed" where the hours themselves are a guess. */
 function closedText(e: Estimate, at: Date): string {
-  const line = hoursLine(e, at, ', ');
+  const line = hoursLine(e, at);
   return e.confidence === 'low' ? line.replace(/^Closed/, 'Probably closed') : phrase([line, ...e.why]);
 }
 
@@ -132,7 +132,7 @@ function toPlace(views: readonly SpotView[], best: Estimate, at: Date, times: Re
     .sort((a, b) => level(b) - level(a) || (b.estimate.percent ?? -1) - (a.estimate.percent ?? -1))
     .map(toFloorRow);
   const floors = rows.map((r, i) => ({ ...r, same: i > 0 && r.estimate === rows[i - 1].estimate && r.why === rows[i - 1].why }));
-  return { id, name, hours: hoursLine(best, at, ', '), open: true, best, floors, rooms: toRooms(views.filter(isRoom), at, times) };
+  return { id, name, hours: hoursLine(best, at), open: true, best, floors, rooms: toRooms(views.filter(isRoom), at, times) };
 }
 
 /**

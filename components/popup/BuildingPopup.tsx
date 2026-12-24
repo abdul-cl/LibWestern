@@ -43,7 +43,7 @@ export function PopupFallback({ onClose }: { onClose(): void }) {
 
 /** The header's facts, all from one estimate so they never disagree: the hours, the seat chance, and how sure it is. */
 function Facts({ best, at }: { best: Estimate; at: string | null }) {
-  const hours = hoursLine(best, viewedAt(at, new Date()), ', ');
+  const hours = hoursLine(best, viewedAt(at, new Date()));
   // The hours already say that it is closed, and there is no chance to give.
   if (best.status === 'closed') return <p className="popup__hours popup__hours--closed">{hours}</p>;
   return (

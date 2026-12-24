@@ -58,15 +58,11 @@ describe('listSubtitle', () => {
   });
 });
 
-describe('hoursLine separator', () => {
-  const now = new Date('2026-12-17T15:00:00Z');
-  const closed = { status: 'closed' as const, opensAt: '2026-12-17T22:00:00Z' };
-  test('phone rows pass a comma and get no dot', () => {
-    const s = hoursLine(closed, now, ', ');
-    expect(s).toBe('Closed, opens 5:00 PM');
-    expect(s).not.toContain('·');
+describe('hoursLine', () => {
+  test('joins closed and the opening time with a comma', () => {
+    const now = new Date('2026-12-17T15:00:00Z');
+    expect(hoursLine({ status: 'closed', opensAt: '2026-12-17T22:00:00Z' }, now)).toBe('Closed, opens 5:00 PM');
   });
-  test('the default is unchanged', () => expect(hoursLine(closed, now)).toBe('Closed · opens 5:00 PM'));
 });
 
 /** A summary with the fields a row reads; `extra` overrides them. */
