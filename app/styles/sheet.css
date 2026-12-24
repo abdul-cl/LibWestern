@@ -197,15 +197,17 @@
   color: var(--accent);
 }
 
-/* Reset view and the attribution ride just above the sheet, and hide when it is full. */
+/* Reset view and the attribution ride just above the sheet, and hide when it is full. In a quick swipe they can be a frame
+   behind it: they pass under its edge. */
+.app.is-phone .reset-view,
+.app.is-phone .attribution {
+  bottom: calc(var(--sheet-visible, 136px) + 10px);
+  z-index: 5;
+}
+
 .app.is-phone .reset-view {
   width: 44px;
   height: 44px;
-  bottom: calc(var(--sheet-visible, 136px) + 10px);
-}
-
-.app.is-phone .attribution {
-  bottom: calc(var(--sheet-visible, 136px) + 10px);
 }
 
 /* The pointers' view ends a strip above the sheet, clear of Reset view and the attribution (EdgePointers sets its bottom
