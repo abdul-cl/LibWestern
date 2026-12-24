@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { MAP_ALIASES, UNMATCHED_OK } from '@/data/campus-overrides';
 import { BUILDINGS } from '@/data/buildings';
 import { SPOTS } from '@/data/spots';
-import { project } from '@/lib/map/geo';
+import { centroid, project } from '@/lib/map/geo';
 import { BBOX, missingFootprints } from '@/scripts/fetch-campus';
 import type { CampusData } from '@/lib/map/types';
 
@@ -35,6 +35,16 @@ describe('public/campus.json', () => {
     const matched = campus.buildings.map((b) => b.buildingId);
     expect(matched).toContain('business');
     expect(matched).not.toContain('ivey');
+  });
+
+  test('every building stands where its outline does, so walking times are right', () => {
+    for (const b of campus.buildings) {
+      const place = BUILDINGS.find((p) => p.id === b.buildingId);
+      if (!place) continue;
+      const [x, z] = project(place.coords.lat, place.coords.lng);
+      const [cx, cz] = centroid(b.ring);
+      expect(Math.hypot(x - cx, z - cz), `metres from ${place.id} to its outline's centre`).toBeLessThan(100);
+    }
   });
 
   test('a footprint is claimed by at most one building', () => {

@@ -3,7 +3,7 @@ import { addDaysISO } from '@/lib/time';
 
 // Hand-written schedules for non-library buildings (library hours come from LibCal).
 
-const weekdays = (from: string, to: string) => [{ from, to }];
+const span = (from: string, to: string) => [{ from, to }];
 
 // Winter-break closure: every date from Dec 23, 2026 through Jan 3, 2027 inclusive (covers Dec 25, Dec 26 and Jan 1).
 // Source: Western Academic Calendar Sessional Dates 2026/27: 'Winter Break - All Years' Dec 23, 2026 - Jan 3, 2027
@@ -25,13 +25,13 @@ export const STATIC_SCHEDULES: Record<string, StaticSchedule> = {
   ucc: {
     id: 'ucc',
     weekly: {
-      0: weekdays('08:00', '17:00'),
-      1: weekdays('06:00', '20:00'),
-      2: weekdays('06:00', '20:00'),
-      3: weekdays('06:00', '20:00'),
-      4: weekdays('06:00', '20:00'),
-      5: weekdays('06:00', '20:00'),
-      6: weekdays('08:00', '17:00'),
+      0: span('08:00', '17:00'),
+      1: span('06:00', '20:00'),
+      2: span('06:00', '20:00'),
+      3: span('06:00', '20:00'),
+      4: span('06:00', '20:00'),
+      5: span('06:00', '20:00'),
+      6: span('08:00', '17:00'),
     },
     overrides: WINTER_BREAK,
   },
@@ -42,12 +42,12 @@ export const STATIC_SCHEDULES: Record<string, StaticSchedule> = {
     approximate: true,
     weekly: {
       0: null,
-      1: weekdays('07:30', '22:00'),
-      2: weekdays('07:30', '22:00'),
-      3: weekdays('07:30', '22:00'),
-      4: weekdays('07:30', '22:00'),
-      5: weekdays('07:30', '18:00'),
-      6: weekdays('09:00', '17:00'),
+      1: span('07:30', '22:00'),
+      2: span('07:30', '22:00'),
+      3: span('07:30', '22:00'),
+      4: span('07:30', '22:00'),
+      5: span('07:30', '18:00'),
+      6: span('09:00', '17:00'),
     },
     overrides: WINTER_BREAK,
   },
@@ -61,11 +61,11 @@ export const STATIC_SCHEDULES: Record<string, StaticSchedule> = {
     approximate: true,
     weekly: {
       0: null,
-      1: weekdays('08:00', '18:00'),
-      2: weekdays('08:00', '18:00'),
-      3: weekdays('08:00', '18:00'),
-      4: weekdays('08:00', '18:00'),
-      5: weekdays('08:00', '18:00'),
+      1: span('08:00', '18:00'),
+      2: span('08:00', '18:00'),
+      3: span('08:00', '18:00'),
+      4: span('08:00', '18:00'),
+      5: span('08:00', '18:00'),
       6: null,
     },
     overrides: WINTER_BREAK,
@@ -78,13 +78,13 @@ export const STATIC_SCHEDULES: Record<string, StaticSchedule> = {
     id: 'kings-library',
     approximate: true,
     weekly: {
-      0: weekdays('08:00', '20:00'),
-      1: weekdays('08:00', '22:00'),
-      2: weekdays('08:00', '22:00'),
-      3: weekdays('08:00', '22:00'),
-      4: weekdays('08:00', '22:00'),
-      5: weekdays('08:00', '22:00'),
-      6: weekdays('08:00', '20:00'),
+      0: span('08:00', '20:00'),
+      1: span('08:00', '22:00'),
+      2: span('08:00', '22:00'),
+      3: span('08:00', '22:00'),
+      4: span('08:00', '22:00'),
+      5: span('08:00', '22:00'),
+      6: span('08:00', '20:00'),
     },
     overrides: WINTER_BREAK,
   },

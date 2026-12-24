@@ -1,10 +1,8 @@
-// Hand-maintained links from LibWestern building ids to OpenStreetMap footprints.
-// Needed where a building's hand-placed coordinate (see data/buildings.ts, "approx") falls outside its footprint
-// or nearer to a neighbour. Each id was checked against the footprint's name tag in OpenStreetMap (2026-12-17).
+// Hand-maintained links from LibWestern building ids to OpenStreetMap footprints, each checked against the footprint's
+// name tag (2026-12-17). Without a link, a building takes the footprint its coordinate falls in or is nearest to.
 
 /** LibWestern building id -> OSM object id ("way/123" or "relation/123"). */
 export const CAMPUS_OVERRIDES: Record<string, string> = {
-  // These two follow OpenStreetMap's names, not our approximate coordinates in data/buildings.ts.
   ucc: 'way/141710486', // "University Community Center" (building:levels=4)
   ssc: 'way/141710484', // "Social Science Center"
   pab: 'way/142286122', // "Physics Building"
