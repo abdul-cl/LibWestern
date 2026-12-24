@@ -28,7 +28,7 @@ export function roomStatusAt(room: RoomStatus, at: Date): RoomAt {
   return { free: false, until: null, next };
 }
 
-/** "3 of 12 free" (or "... free at 3:00 PM" when a time is picked), counted over the fetched list. */
+/** "3 of 12 free" (or "... free at 3 PM" when a time is picked), counted over the fetched list. */
 export function roomsHint(rooms: readonly RoomStatus[], at: Date, picked: boolean): string {
   const free = rooms.filter(r => roomStatusAt(r, at).free).length;
   const base = `${free} of ${rooms.length} free`;

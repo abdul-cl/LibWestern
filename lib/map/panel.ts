@@ -35,7 +35,7 @@ function dayPrefix(iso: string, viewedAt: Date): string {
   return `${asciiSpaces(dayFormat.format(d))}, `;
 }
 
-/** "Open until 9:00 PM", "Closed, opens tomorrow 7:30 AM" or "Hours unknown", from a spot's estimate, as seen at `viewedAt`. */
+/** "Open until 9 PM", "Closed, opens tomorrow 7:30 AM" or "Hours unknown", from a spot's estimate, as seen at `viewedAt`. */
 export function hoursLine(e: Pick<Estimate, 'status' | 'opensAt' | 'closesAt'>, viewedAt: Date): string {
   if (e.status === 'unknown-hours') return 'Hours unknown';
   if (e.status === 'open') {

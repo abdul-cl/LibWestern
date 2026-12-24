@@ -1,5 +1,6 @@
 import { OVERNIGHT_UNTIL_MIN } from '@/lib/map/panel';
 import { atBounds, parseAtText, wallText } from '@/lib/map/time';
+import { formatTime } from '@/lib/recommend';
 import { addDaysISO, torontoParts } from '@/lib/time';
 
 const MINUTE_MS = 60_000;
@@ -34,15 +35,10 @@ export function timePresets(now: Date, bounds: { min: string; max: string } = at
   return all.filter(p => p.at >= bounds.min && p.at <= bounds.max);
 }
 
-const chipFormat = new Intl.DateTimeFormat('en-US', {
-  timeZone: 'America/Toronto',
-  weekday: 'short',
-  hour: 'numeric',
-  minute: '2-digit',
-});
+const chipDay = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Toronto', weekday: 'short' });
 
-/** "Now", or the picked time as "Fri 3:00 PM". */
+/** "Now", or the picked time as "Fri 3 PM". */
 export function timeChipLabel(at: string | null): string {
   const d = at === null ? null : parseAtText(at);
-  return d ? chipFormat.format(d).replace(/[\u202f\u00a0]/g, ' ').replace(',', '') : 'Now';
+  return d ? `${chipDay.format(d)} ${formatTime(d.toISOString())}` : 'Now';
 }
