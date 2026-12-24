@@ -16,10 +16,10 @@ export default function LoadState({ res, what }: Props) {
       ) : (
         <>
           <p className="pnote pnote--error">
-            Couldn&apos;t load {what} ({res.message}).
+            Couldn&apos;t load {what}. {res.message}
           </p>
           <button type="button" className="plink" onClick={res.retry}>
-            Retry
+            Try again
           </button>
         </>
       )}

@@ -49,9 +49,9 @@ function Places({ summary, at, open, ...choice }: { summary: BuildingSummary; at
   const url = `/api/recommend?from=${encodeURIComponent(spot.id)}&elsewhere=true&limit=${SHOWN + 1}${at ? `&at=${encodeURIComponent(at)}` : ''}`;
   const fetched = useSectionData(given ? null : url, parseRecommendations, open);
   const res: Lazy<Recommendation[]> = given ? { status: 'ready', data: given } : fetched;
-  if (res.status !== 'ready') return <LoadState res={res} what="other places" />;
+  if (res.status !== 'ready') return <LoadState res={res} what="other spots" />;
   const recs = res.data.filter(r => onMap(r.buildingId) !== summary.buildingId).slice(0, SHOWN);
-  if (recs.length === 0) return <p className="pnote">Nowhere else looks free at this time.</p>;
+  if (recs.length === 0) return <p className="pnote">Nowhere else has much space at this time.</p>;
   return (
     <ul className="recs">
       {recs.map(rec => (

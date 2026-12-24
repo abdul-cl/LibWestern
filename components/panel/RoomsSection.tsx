@@ -17,7 +17,7 @@ import { useSectionData } from './useSectionData';
 const BOOKING_PAGE = 'https://calendar.lib.uwo.ca/allspaces';
 
 const NOT_LISTED = {
-  past: 'Room times that have already passed are not listed.',
+  past: "Past room times aren't listed.",
   far: `Room times are listed up to ${ROOM_WINDOW_DAYS} days ahead.`,
 };
 
@@ -70,7 +70,7 @@ function Rooms({ res, at, building }: { res: Lazy<Answer>; at: Date; building: B
     <div className="pload">
       <p className="pnote">Live room times aren&apos;t available right now.</p>
       <a className="plink" href={BOOKING_PAGE} target="_blank" rel="noreferrer">
-        See the library&apos;s booking page
+        Book a room on the Western Libraries site
       </a>
     </div>
   );

@@ -37,8 +37,8 @@ export function PlaceListHeader({ titleRef, subtitle, error, query, onQuery, onS
         autoComplete="off"
         autoCorrect="off"
         spellCheck={false}
-        placeholder="Search libraries and spots"
-        aria-label="Search libraries and spots"
+        placeholder="Search study spots"
+        aria-label="Search study spots"
         value={query}
         onChange={e => onQuery(e.target.value)}
         onFocus={onSearchStart}
@@ -81,7 +81,7 @@ export function PlaceList({ rows, loading, query, onPick, ref }: ListProps) {
         </p>
       ) : shown.length === 0 ? (
         <p className="psheet__empty" role="status">
-          {`No places match "${query.trim()}". Try a building name, like Weldon.`}
+          {`No study spots match "${query.trim()}". Try a building name, like Weldon.`}
         </p>
       ) : (
         <ul className="plist__rows">

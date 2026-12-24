@@ -19,7 +19,7 @@ export default function FloorsTable({ name, floors }: { name: string; floors: re
             Seat chance
           </th>
           <th role="columnheader" scope="col">
-            Estimate
+            How sure
           </th>
           <th role="columnheader" scope="col">
             Why

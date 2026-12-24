@@ -46,7 +46,7 @@ describe('timePresets', () => {
   });
 
   it('keeps to Toronto wall time on the day the clocks go forward', () => {
-    // Sunday 14 March 2027: 2:00 AM EST becomes 3:00 AM EDT. 01:30 EST is 06:30Z.
+    // Sunday 14 March 2027: 2 AM EST becomes 3 AM EDT. 01:30 EST is 06:30Z.
     expect(timePresets(new Date('2027-03-14T06:30:00Z'))).toEqual([
       { label: 'In 1 hour', at: '2027-03-14T03:30' },
       { label: 'In 3 hours', at: '2027-03-14T05:30' },
@@ -79,9 +79,9 @@ describe('timeChipLabel', () => {
   });
 
   it('shows the weekday and 12-hour time', () => {
-    expect(timeChipLabel('2026-12-18T15:00')).toBe('Fri 3:00 PM');
+    expect(timeChipLabel('2026-12-18T15:00')).toBe('Fri 3 PM');
     expect(timeChipLabel('2026-12-19T00:05')).toBe('Sat 12:05 AM');
-    expect(timeChipLabel('2026-12-19T10:00')).toBe('Sat 10:00 AM');
+    expect(timeChipLabel('2026-12-19T10:00')).toBe('Sat 10 AM');
   });
 
   it('falls back to Now for text that is not a time', () => {
@@ -91,7 +91,7 @@ describe('timeChipLabel', () => {
 
 describe('timeChipLabel with a zone', () => {
   it('shows the Toronto time of an instant', () => {
-    expect(timeChipLabel('2026-12-18T20:00:00Z')).toBe('Fri 3:00 PM');
-    expect(timeChipLabel('2026-12-18T15:00-05:00')).toBe('Fri 3:00 PM');
+    expect(timeChipLabel('2026-12-18T20:00:00Z')).toBe('Fri 3 PM');
+    expect(timeChipLabel('2026-12-18T15:00-05:00')).toBe('Fri 3 PM');
   });
 });

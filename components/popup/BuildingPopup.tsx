@@ -32,7 +32,7 @@ export function PopupFallback({ onClose }: { onClose(): void }) {
   return (
     <PopupLayer>
       <div className="popup-error" role="alert">
-        <p className="pnote pnote--error">Something went wrong showing this building.</p>
+        <p className="pnote pnote--error">This building&apos;s details couldn&apos;t be shown. Close this and open it again.</p>
         <button type="button" className="btn" onClick={onClose}>
           Close
         </button>

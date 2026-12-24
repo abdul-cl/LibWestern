@@ -315,7 +315,7 @@ describe('closed libraries and approximate hours', () => {
     expect((await getSpotsView(now, deps({ spots: expired })))[0].estimate.label).toBe('Lots of space');
   });
 
-  test('approximate static hours: hoursConfidence low and an "Hours approximate" why; libcal hours are high', async () => {
+  test('approximate static hours: hoursConfidence low and an "Hours are approximate" why; libcal hours are high', async () => {
     const withStatic: Building[] = [
       ...buildings,
       { id: 'dept', name: 'Dept', coords: { lat: 43.001, lng: -81.001 }, hours: { source: 'static', scheduleId: 'default-academic' }, isLibrary: false },
@@ -328,10 +328,10 @@ describe('closed libraries and approximate hours', () => {
     const dept = byId(views, 'dept-lounge');
     expect(dept.estimate.status).toBe('open');
     expect(dept.hoursConfidence).toBe('low');
-    expect(dept.estimate.why).toContain('Hours approximate');
+    expect(dept.estimate.why).toContain('Hours are approximate');
     expect(dept.estimate.confidence).toBe('low'); // medium lowered one step
     expect(byId(views, 'hall-lots').hoursConfidence).toBe('high');
-    expect(byId(views, 'hall-lots').estimate.why).not.toContain('Hours approximate');
+    expect(byId(views, 'hall-lots').estimate.why).not.toContain('Hours are approximate');
     // Approximate hours also carry through the forecast.
     const detail = await getSpotDetail('dept-lounge', now, deps({ buildings: withStatic, spots: sp }));
     expect(detail?.hoursConfidence).toBe('low');
@@ -345,7 +345,7 @@ describe('closed libraries and approximate hours', () => {
     const xmas = new Date('2026-12-24T15:00:00Z');
     const v = (await getSpotsView(xmas, deps({ buildings: withStatic, spots: sp })))[0];
     expect(v.estimate).toMatchObject({ status: 'closed', confidence: 'low' });
-    expect(v.estimate.why).toContain('Hours approximate');
+    expect(v.estimate.why).toContain('Hours are approximate');
     expect(v.hoursConfidence).toBe('low');
   });
 
