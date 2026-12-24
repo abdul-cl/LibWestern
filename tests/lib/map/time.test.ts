@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { atBounds, bestTimeTitle, parseAtText, typedTime, viewedAt, wallValue } from '@/lib/map/time';
+import { atBounds, parseAtText, typedTime, viewedAt, wallValue } from '@/lib/map/time';
 
 describe('atBounds', () => {
   test('start of yesterday to now + 30 days, in Toronto wall time', () => {
@@ -16,15 +16,6 @@ describe('atBounds', () => {
     // 2027-02-12 12:00 UTC = 07:00 EST; +30 days lands after the change: 12:00 UTC = 08:00 EDT
     expect(atBounds(new Date('2027-02-12T12:00:00Z'))).toEqual({ min: '2027-02-11T00:00', max: '2027-03-14T08:00' });
   });
-});
-
-describe('bestTimeTitle', () => {
-  test('today when no time is picked', () => expect(bestTimeTitle(null)).toBe('Best time today'));
-  test('weekday and date of a picked wall time', () => {
-    expect(bestTimeTitle('2027-01-04T07:30')).toBe('Best time · Mon, Jan 4');
-    expect(bestTimeTitle('2026-12-17T23:59')).toBe('Best time · Thu, Dec 17');
-  });
-  test('an instant is read in Toronto', () => expect(bestTimeTitle('2027-01-05T03:00:00Z')).toBe('Best time · Mon, Jan 4'));
 });
 
 describe('viewedAt', () => {

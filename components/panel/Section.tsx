@@ -4,10 +4,10 @@ import { type ReactNode, useId, useState } from 'react';
 
 interface Props {
   title: string;
-  /** Short text on the right of the title (e.g. "3 of 12 free"). */
+  /** The section's answer in short, shown beside its title (e.g. "3 of 12 free"). */
   hint?: string;
   defaultOpen?: boolean;
-  /** Children get `open`, so lazy sections fetch only once opened. */
+  /** Given `open`, so a section can fetch only once opened. They stay mounted, so the body closes with its content in it. */
   children: (open: boolean) => ReactNode;
 }
 

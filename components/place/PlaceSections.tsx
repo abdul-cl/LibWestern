@@ -19,7 +19,7 @@ interface Props {
   canPick?: (buildingId: string) => boolean;
 }
 
-/** A place's dropdown sections, shared by the desktop popup and the phone sheet: Floors, Rooms, Best time, Why, Try instead, Spot info. */
+/** Everything about an open place below its header, as dropdown sections shared by the desktop popup and the phone sheet. */
 export default function PlaceSections({ summary, at, floorsOpen, onPick, canPick }: Props) {
   return (
     <>

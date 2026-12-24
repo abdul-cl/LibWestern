@@ -72,6 +72,8 @@ export const recommendQuerySchema = z
     outlets: boolString.optional(),
     food: boolString.optional(),
     noLibraries: boolString.optional(),
+    /** With a spot id as `from`: leave out that spot's own building. */
+    elsewhere: boolString.optional(),
     limit: intString.optional(),
     at: z.string().optional(),
   })
