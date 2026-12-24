@@ -49,6 +49,25 @@
   pointer-events: auto;
 }
 
+/* Over a home indicator the peek reaches past the header. What would show there, cut off, stays covered until the sheet
+   is raised. */
+.psheet__card::after {
+  content: '';
+  position: sticky;
+  bottom: 0;
+  display: block;
+  height: env(safe-area-inset-bottom, 0px);
+  margin-top: calc(-1 * env(safe-area-inset-bottom, 0px));
+  background: var(--panel);
+  opacity: 0;
+  transition: opacity 120ms ease;
+  pointer-events: none;
+}
+
+.psheet[data-sheet='peek'] .psheet__card::after {
+  opacity: 1;
+}
+
 /* What the sheet shows: a header, and a body under it that scrolls at full. */
 .psheet__page {
   display: flex;
@@ -56,7 +75,7 @@
   height: 100%;
 }
 
-/* The top padding is where the handle's bar is drawn: 12px of air under it. With its header the list fills the peek. */
+/* The top padding is where the handle's bar is drawn: 12px of air under it. The peek is as tall as the header. */
 .psheet__header {
   position: relative;
   flex: none;
@@ -226,7 +245,8 @@
 
     .psheet__spacer,
     .psheet__snap,
-    .psheet__handle {
+    .psheet__handle,
+    .psheet__card::after {
       display: none;
     }
 

@@ -2,7 +2,7 @@
 
 import { type ReactNode, type Ref, useCallback, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { handleTarget, scrollTopFor, settleSheet, SHEET_BESIDE_QUERY, type SheetAim, type SheetState, type SheetStops, sheetStateAt, sheetStops } from '@/lib/mobile/layout';
+import { handleTarget, isResting, scrollTopFor, settleSheet, SHEET_BESIDE_QUERY, type SheetAim, type SheetState, type SheetStops, sheetStateAt, sheetStops } from '@/lib/mobile/layout';
 
 export interface PhoneSheetHandle {
   /** Takes the sheet to a stop: smoothly, unless `instant` or the user prefers reduced motion. */
@@ -31,13 +31,24 @@ interface Size {
   inset: number;
   /** The stylesheet has put the sheet beside the map. */
   beside: boolean;
+  /** From the card's edge to the end of its header. */
+  header: number;
 }
 
-function measure(scroller: HTMLElement, inset: HTMLElement): Size {
-  return { height: scroller.clientHeight, inset: inset.getBoundingClientRect().height, beside: window.matchMedia(SHEET_BESIDE_QUERY).matches };
+/** One of the sheet's own elements. Some are new with each view. */
+const part = (sheet: HTMLElement, name: 'inset' | 'card' | 'header') => sheet.querySelector<HTMLElement>(`.psheet__${name}`)!;
+
+function measure(sheet: HTMLElement): Size {
+  return {
+    height: sheet.clientHeight,
+    inset: part(sheet, 'inset').getBoundingClientRect().height,
+    beside: window.matchMedia(SHEET_BESIDE_QUERY).matches,
+    header: Math.ceil(part(sheet, 'header').getBoundingClientRect().bottom - part(sheet, 'card').getBoundingClientRect().top),
+  };
 }
 
-const stopsOf = (size: Size): SheetStops => sheetStops(size.height, size.inset, size.beside);
+const sameSize = (a: Size, b: Size) => a.height === b.height && a.inset === b.inset && a.beside === b.beside && a.header === b.header;
+const stopsOf = (size: Size): SheetStops => sheetStops(size.height, size.inset, size.beside, size.header);
 
 /**
  * The swipe-up sheet. It is a native scroll container with CSS scroll-snap stops, so momentum and accessibility come from the
@@ -48,32 +59,38 @@ const stopsOf = (size: Size): SheetStops => sheetStops(size.height, size.inset, 
  */
 export default function PhoneSheet({ view, header, children, onStateChange, ref }: Props) {
   const scroller = useRef<HTMLDivElement>(null);
-  const insetProbe = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<Size | null>(null);
   const stops = useMemo(() => (size ? stopsOf(size) : null), [size]);
+  /** The size the stops are for. */
+  const laid = useRef<Size | null>(null);
   // It starts at half.
   const aim = useRef<SheetAim>({ stop: 'half', gliding: false });
   // The stop nearest the sheet right now, for the handle button's label.
   const [shown, setShown] = useState<SheetState>('half');
 
+  /** Reads the layout. New stops would cut a glide or a drag short, so another height of the header waits until the sheet rests. */
+  const read = useCallback(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const last = laid.current;
+    const next = measure(el);
+    if (last && (aim.current.gliding || !isResting(el.scrollTop, stopsOf(last)))) next.header = last.header;
+    if (last && sameSize(last, next)) return;
+    laid.current = next;
+    setSize(next);
+  }, []);
   useLayoutEffect(() => {
     const el = scroller.current;
-    const inset = insetProbe.current;
-    if (!el || !inset) return;
-    const read = () => {
-      const next = measure(el, inset);
-      setSize(last => (last && last.height === next.height && last.inset === next.inset && last.beside === next.beside ? last : next));
-    };
+    if (!el) return;
     read();
     // The observer runs after layout and before paint. Laying the sheet out again right there means a resize or a rotation
     // never shows it at the old size's stop.
     const observer = new ResizeObserver(() => flushSync(read));
-    observer.observe(el);
-    observer.observe(inset);
+    for (const box of [el, part(el, 'inset'), part(el, 'header')]) observer.observe(box);
     return () => observer.disconnect();
-  }, []);
+  }, [read, view]);
 
-  // With each set of stops (the first, and a new one after a resize or a rotation) the sheet goes to the stop it belongs at,
+  // With each set of stops (the first, and a new one when a size changes) the sheet goes to the stop it belongs at,
   // and is followed from there: how much of the map it covers, on the app root, and the stop it is nearest, on the scroller.
   useLayoutEffect(() => {
     const el = scroller.current;
@@ -108,6 +125,7 @@ export default function PhoneSheet({ view, header, children, onStateChange, ref 
         frame = 0;
         aim.current = settleSheet(aim.current, el.scrollTop, stops);
         publish();
+        if (!aim.current.gliding && isResting(el.scrollTop, stops)) read();
       });
     };
     const onTakeOver = () => {
@@ -134,7 +152,7 @@ export default function PhoneSheet({ view, header, children, onStateChange, ref 
       window.removeEventListener('pageshow', onPageShow);
       app?.style.removeProperty('--sheet-visible');
     };
-  }, [stops, onStateChange]);
+  }, [stops, onStateChange, read]);
 
   const snapTo = useCallback(
     (stop: SheetState, options?: { instant?: boolean }) => {
@@ -153,14 +171,14 @@ export default function PhoneSheet({ view, header, children, onStateChange, ref 
     () => ({
       snapTo,
       state: () => (scroller.current && stops ? sheetStateAt(scroller.current.scrollTop, stops) : aim.current.stop),
-      stops: () => (scroller.current && insetProbe.current ? stopsOf(measure(scroller.current, insetProbe.current)) : sheetStops(0)),
+      stops: () => (scroller.current ? stopsOf(measure(scroller.current)) : sheetStops(0)),
     }),
     [snapTo, stops],
   );
 
   return (
     <div className="psheet" ref={scroller} data-sheet="half">
-      <div className="psheet__inset" ref={insetProbe} aria-hidden="true" />
+      <div className="psheet__inset" aria-hidden="true" />
       <div className="psheet__spacer" style={{ height: stops ? stops.full - stops.peek : 0 }} aria-hidden="true" />
       {stops ? STATES.map(s => <div key={s} className="psheet__snap" style={{ top: scrollTopFor(s, stops) }} aria-hidden="true" />) : null}
       <section className="psheet__card" aria-label="Study spots">

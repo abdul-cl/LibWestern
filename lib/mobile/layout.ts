@@ -7,7 +7,7 @@ export const PHONE_QUERY = '(max-width: 700px), (max-height: 500px) and (pointer
  */
 export const SHEET_BESIDE_QUERY = '(min-width: 560px) and (max-height: 500px)';
 
-/** The sheet's peek height, in px, and the most of a short stage it may cover. */
+/** The sheet's peek height, in px, before its header has been measured, and the most of a short stage it may cover. */
 export const PEEK_PX = 136;
 export const PEEK_MAX_RATIO = 0.4;
 /** How much of the stage the sheet covers at half. */
@@ -29,16 +29,17 @@ export interface SheetStops {
 const ORDER: readonly SheetState[] = ['peek', 'half', 'full'];
 
 /**
- * The stops for a sheet scroller `height` px tall. `bottomInset` (the safe area under the home indicator, in px) is added to
- * the peek, so the same header still shows above the indicator; the peek never exceeds the full height. A sheet `beside`
- * the map covers only the strip under the indicator, whatever its stop, and so has nothing to scroll between.
+ * The stops for a sheet scroller `height` px tall. The peek shows the sheet's header, `header` px. `bottomInset` (the safe area
+ * under the home indicator, in px) is added to it, so the same header still shows above the indicator; the peek never exceeds
+ * the full height. A sheet `beside` the map covers only the strip under the indicator, whatever its stop, and so has nothing
+ * to scroll between.
  */
-export function sheetStops(height: number, bottomInset = 0, beside = false): SheetStops {
+export function sheetStops(height: number, bottomInset = 0, beside = false, header = PEEK_PX): SheetStops {
   if (beside) {
     const strip = Math.round(bottomInset);
     return { peek: strip, half: strip, full: strip };
   }
-  const peek = Math.min(height, Math.round(Math.min(PEEK_PX, height * PEEK_MAX_RATIO) + bottomInset));
+  const peek = Math.min(height, Math.round(Math.min(header, height * PEEK_MAX_RATIO) + bottomInset));
   const half = Math.max(peek, Math.round(height * HALF_RATIO));
   return { peek, half, full: height };
 }
@@ -58,6 +59,11 @@ export function sheetStateAt(scrollTop: number, stops: SheetStops): SheetState {
   return best;
 }
 
+/** Whether the sheet is at a stop, and not on its way between two. */
+export function isResting(scrollTop: number, stops: SheetStops): boolean {
+  return Math.abs(scrollTop - scrollTopFor(sheetStateAt(scrollTop, stops), stops)) < 1;
+}
+
 /** The stop the sheet belongs at, which a resize returns it to, and whether it is still gliding there. */
 export interface SheetAim {
   readonly stop: SheetState;
@@ -72,8 +78,7 @@ export interface SheetAim {
 export function settleSheet(aim: SheetAim, scrollTop: number, stops: SheetStops): SheetAim {
   if (stops.full === stops.peek) return aim;
   const at = sheetStateAt(scrollTop, stops);
-  const resting = Math.abs(scrollTop - scrollTopFor(at, stops)) < 1;
-  if (!resting || (aim.gliding ? at !== aim.stop : at === aim.stop)) return aim;
+  if (!isResting(scrollTop, stops) || (aim.gliding ? at !== aim.stop : at === aim.stop)) return aim;
   return { stop: at, gliding: false };
 }
 
