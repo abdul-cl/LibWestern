@@ -85,10 +85,10 @@ interface RequestContext {
   hoursMap: HoursMap | null;
   /** Phase and day type of a Toronto date, looked up once per request. */
   dayInfo: (parts: TorontoParts) => DayInfo;
-  /** Grids by spaces lid; empty when `at` is in the past or beyond the room window. */
-  grids: ReadonlyMap<number, GridResult>;
   roomsByLid: (lid: number) => readonly LibcalRoom[];
   statusesByLid: (lid: number) => RoomStatus[] | null;
+  /** Booked share of that lid's grid from `t`, shared by every floor of the library. */
+  ratioAt: (lid: number, t: Date) => number | null;
 }
 
 function hoursLookupFor(b: Building, hoursMap: HoursMap | null): HoursLookup {
@@ -158,7 +158,18 @@ async function buildContext(at: Date, deps: Deps): Promise<RequestContext> {
     }
     return info;
   };
-  return { at, now, spots, buildings, hoursMap, dayInfo, grids, roomsByLid, statusesByLid };
+  const ratios = new Map<string, number | null>();
+  const ratioAt = (lid: number, t: Date): number | null => {
+    const key = `${lid}:${t.getTime()}`;
+    let ratio = ratios.get(key);
+    if (ratio === undefined) {
+      const g = grids.get(lid);
+      ratio = g?.ok ? bookedRatio(g.slots, t) : null;
+      ratios.set(key, ratio);
+    }
+    return ratio;
+  };
+  return { at, now, spots, buildings, hoursMap, dayInfo, roomsByLid, statusesByLid, ratioAt };
 }
 
 /** The estimate context for one spot's building at instant `t`. */
@@ -166,9 +177,8 @@ function contextAt(rc: RequestContext, spot: Spot, building: Building, t: Date):
   const parts = torontoParts(t);
   const open: OpenState = openState(hoursLookupFor(building, rc.hoursMap), t);
   let signal: LiveSignal | undefined;
-  const grid = building.spacesLid !== undefined ? rc.grids.get(building.spacesLid) : undefined;
-  if (spot.kind === 'library-floor' && grid?.ok) {
-    const ratio = bookedRatio(grid.slots, t);
+  if (spot.kind === 'library-floor' && building.spacesLid !== undefined) {
+    const ratio = rc.ratioAt(building.spacesLid, t);
     if (ratio !== null) {
       signal = {
         bookedRatio: ratio,
