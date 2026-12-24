@@ -126,17 +126,25 @@ export interface CameraStart {
   target: [number, number, number];
 }
 
+/** The map camera's vertical field of view (degrees). */
+export const CAMERA_FOV = 40;
 const START_DISTANCE = 900;
 const START_ELEVATION = Math.PI / 4;
 
-/** Opening view: looking at Weldon (the origin, kept inside the bounds) from the south-east, 45 degrees up, 900 m away. */
-export function cameraStart(bounds: CampusData['bounds']): CameraStart {
-  const tx = Math.min(bounds.maxX, Math.max(bounds.minX, 0));
-  const tz = Math.min(bounds.maxZ, Math.max(bounds.minZ, 0));
+/**
+ * Opening view: from the south-east, 45 degrees up, 900 m from what is in the middle, with Weldon (the origin, kept inside the
+ * bounds) `screenY` down the screen, a fraction of the stage height.
+ */
+export function cameraStart(bounds: CampusData['bounds'], screenY = 0.5): CameraStart {
+  const x = Math.min(bounds.maxX, Math.max(bounds.minX, 0));
+  const z = Math.min(bounds.maxZ, Math.max(bounds.minZ, 0));
   const ground = START_DISTANCE * Math.cos(START_ELEVATION);
-  const diagonal = ground * Math.SQRT1_2; // equal parts east (+x) and south (+z)
+  // The line of sight to Weldon is this much flatter than the one to the middle, so Weldon is this much farther away.
+  const flatter = Math.atan((1 - 2 * screenY) * Math.tan((CAMERA_FOV * Math.PI) / 360));
+  const farther = ground * (Math.tan(START_ELEVATION) / Math.tan(START_ELEVATION - flatter) - 1);
+  const diagonal = (d: number) => d * Math.SQRT1_2; // equal parts east (+x) and south (+z)
   return {
-    position: [tx + diagonal, START_DISTANCE * Math.sin(START_ELEVATION), tz + diagonal],
-    target: [tx, 0, tz],
+    position: [x + diagonal(ground + farther), START_DISTANCE * Math.sin(START_ELEVATION), z + diagonal(ground + farther)],
+    target: [x + diagonal(farther), 0, z + diagonal(farther)],
   };
 }

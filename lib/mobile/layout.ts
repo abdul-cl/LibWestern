@@ -12,6 +12,8 @@ export const PEEK_PX = 136;
 export const PEEK_MAX_RATIO = 0.4;
 /** How much of the stage the sheet covers at half. */
 export const HALF_RATIO = 0.55;
+/** The middle of the map left above it, down the stage as a fraction of its height. */
+export const HALF_MAP_Y = (1 - HALF_RATIO) / 2;
 /** The strip just above the sheet where Reset view and the attribution ride (10 px up, 44 px tall): edge chips stay above it. */
 export const CONTROLS_STRIP_PX = 56;
 

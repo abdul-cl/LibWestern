@@ -1,12 +1,12 @@
 'use client';
 
 import { useFrame, useThree } from '@react-three/fiber';
-import { type Ref, useCallback, useImperativeHandle, useLayoutEffect, useMemo, useRef } from 'react';
+import { type Ref, useCallback, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { anchorHeight } from '@/lib/map/anchors';
 import { controlSettings } from '@/lib/map/controls';
 import { focusShift } from '@/lib/map/focus';
-import { type CameraStart, cameraStart } from '@/lib/map/geometry';
+import { CAMERA_FOV, type CameraStart, cameraStart } from '@/lib/map/geometry';
 import type { CampusData } from '@/lib/map/types';
 import { CAMERA_EASE_MS, easeStep, opening, stepBack } from '@/lib/opening';
 import MapControls, { type MapControlsImpl } from './MapControls';
@@ -34,14 +34,20 @@ const FOCUS_RATE = 10;
 const CUT_RATE = 1e6;
 const glideRate = (rate: number): number => (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? CUT_RATE : rate);
 
-/** The opening view: where the camera starts and Reset view returns to, and the Canvas's camera placed there. */
-export function useOpeningView(bounds: Bounds) {
-  const start = useMemo(() => cameraStart(bounds), [bounds]);
-  const camera = useMemo(() => ({ position: start.position, fov: 40, near: 3, far: 9000 }), [start]);
-  return { start, camera };
+/**
+ * The opening view, with Weldon `screenY` (a fraction of the stage height) down: `start` is where Reset view returns to, and the
+ * Canvas's camera is placed there with its `target`. They are placed once. If `screenY` changes (a phone is turned), only
+ * `start` follows, so the view does not jump.
+ */
+export function useOpeningView(bounds: Bounds, screenY: number) {
+  const start = useMemo(() => cameraStart(bounds, screenY), [bounds, screenY]);
+  const [first] = useState(start);
+  const camera = useMemo(() => ({ position: first.position, fov: CAMERA_FOV, near: 3, far: 9000 }), [first]);
+  return { start, camera, target: first.target };
 }
 
 interface ControlsProps {
+  /** Where the camera looks at first. */
   target: [number, number, number];
   bounds: Bounds;
   coarse: boolean;
@@ -122,10 +128,11 @@ export default function CameraRig({ handle, start, bounds, places }: RigProps) {
 
   // The opening starts from a little farther back. Nobody sees the step: the map is not shown until it has been drawn once.
   useLayoutEffect(() => {
-    if (!opening.willEase()) return;
+    if (!controls || !opening.willEase()) return;
     camera.position.set(...stepBack(start));
+    controls.target.set(...start.target);
     glide.current.motion = 'waiting';
-  }, [camera, start]);
+  }, [camera, controls, start]);
 
   useImperativeHandle(
     handle,

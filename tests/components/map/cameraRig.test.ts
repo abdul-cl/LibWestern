@@ -1,6 +1,6 @@
 import { createRoot } from '@react-three/fiber';
 import { act, createElement, createRef, Fragment } from 'react';
-import { PerspectiveCamera, type WebGLRenderer } from 'three';
+import { PerspectiveCamera, Vector3, type WebGLRenderer } from 'three';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { CampusHandle } from '@/components/map/CameraRig';
 import type { Place } from '@/components/map/useStudyBuildings';
@@ -13,6 +13,9 @@ const FRAME_MS = 10;
 const FIRST_DRAW_MS = 400;
 const bounds = { minX: -900, maxX: 900, minZ: -900, maxZ: 900 };
 const start = cameraStart(bounds);
+/** The opening view on a phone held upright, where the sheet covers the lower half: everything sits higher up. */
+const UPRIGHT_Y = 0.225;
+const upright = cameraStart(bounds, UPRIGHT_Y);
 /** Metres from the camera to its target: in the opening view, and while it waits for the opening. */
 const HOME = 900;
 const BACK = 954;
@@ -27,10 +30,10 @@ const phase = () => html.dataset.opening;
 /** Lets `ms` go by, frame by frame. */
 const run = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
 
-/** The map page appears and its campus mounts; nothing is drawn until time moves. */
-async function openMap() {
+/** The map page appears, Weldon `screenY` down it, and its campus mounts; nothing is drawn until time moves. */
+async function openMap(screenY = 0.5) {
   const { opening } = await import('@/lib/opening');
-  const { default: CameraRig, CameraControls } = await import('@/components/map/CameraRig');
+  const { default: CameraRig, CameraControls, useOpeningView } = await import('@/components/map/CameraRig');
   opening.begin();
 
   const stage = Object.assign(new EventTarget(), {
@@ -43,8 +46,10 @@ async function openMap() {
     releasePointerCapture() {},
   }) as unknown as HTMLElement;
   const camera = new PerspectiveCamera(40, 1.6, 3, 9000);
-  camera.position.set(...start.position);
-  camera.lookAt(0, 0, 0); // as R3F does with the camera it makes
+  camera.position.set(...cameraStart(bounds, screenY).position);
+  camera.lookAt(...cameraStart(bounds, screenY).target);
+  /** The options for the Canvas's camera at each render. A new object would have R3F make a new camera. */
+  const cameras = new Set<object>();
   /** What each drawn frame showed. */
   const frames: { distance: number; phase: string | undefined }[] = [];
   const clock = performance.now.bind(performance);
@@ -59,6 +64,18 @@ async function openMap() {
   } as unknown as WebGLRenderer;
   const handle = createRef<CampusHandle>();
   const root = createRoot({} as HTMLCanvasElement);
+  const Scene = ({ screenY }: { screenY: number }) => {
+    const view = useOpeningView(bounds, screenY);
+    cameras.add(view.camera);
+    return createElement(
+      Fragment,
+      null,
+      createElement(CameraRig, { handle, start: view.start, bounds, places }),
+      createElement(CameraControls, { target: view.target, bounds, coarse: false, onStart() {}, onEnd() {} }),
+    );
+  };
+  /** Shows the scene, or turns the phone: the same scene with Weldon elsewhere on the screen. */
+  const show = (screenY: number) => root.render(createElement(Scene, { screenY }));
   act(() => {
     void root.configure({
       gl,
@@ -68,14 +85,7 @@ async function openMap() {
       size: { width: 1280, height: 800, top: 0, left: 0 },
       events: () => ({ enabled: true, priority: 1, connected: stage }),
     });
-    root.render(
-      createElement(
-        Fragment,
-        null,
-        createElement(CameraRig, { handle, start, bounds, places }),
-        createElement(CameraControls, { target: start.target, bounds, coarse: false, onStart() {}, onEnd() {} }),
-      ),
-    );
+    show(screenY);
   });
 
   const distance = () => camera.position.length();
@@ -89,7 +99,7 @@ async function openMap() {
     run(FRAME_MS * 5);
     close = () => {};
   };
-  return { camera, distance, frames, handle, press };
+  return { camera, cameras, distance, frames, handle, press, turn: (y: number) => act(() => void show(y)) };
 }
 
 beforeEach(() => {
@@ -203,6 +213,31 @@ describe('the opening, seen from the camera', () => {
     run(2000);
     expect(phase()).toBe('done');
     for (const f of frames) expect(f.distance).toBeCloseTo(HOME, 6);
+  });
+
+  test('turning the phone moves nothing by itself; Reset view then goes to the new opening view', async () => {
+    const { camera, cameras, handle, turn } = await openMap(UPRIGHT_Y);
+    run(2000);
+    camera.position.toArray().forEach((v, i) => expect(v).toBeCloseTo(upright.position[i], 6));
+    turn(0.5);
+    run(2000);
+    camera.position.toArray().forEach((v, i) => expect(v).toBeCloseTo(upright.position[i], 6));
+    expect(cameras.size).toBe(1);
+    act(() => handle.current?.resetView());
+    run(3000);
+    camera.position.toArray().forEach((v, i) => expect(v).toBeCloseTo(start.position[i], 6));
+  });
+
+  test('a phone turned while the map loads opens in the view for how it is held now, looking the same way all along', async () => {
+    const { camera, turn } = await openMap(UPRIGHT_Y);
+    const ahead = camera.getWorldDirection(new Vector3());
+    turn(0.5);
+    for (let ms = 0; ms < 1200; ms += FRAME_MS) {
+      run(FRAME_MS);
+      expect(camera.getWorldDirection(new Vector3()).angleTo(ahead)).toBeLessThan(1e-6);
+    }
+    expect(phase()).toBe('done');
+    camera.position.toArray().forEach((v, i) => expect(v).toBeCloseTo(start.position[i], 6));
   });
 
   test('with reduced motion Reset view and a chosen place jump there, with no glide', async () => {

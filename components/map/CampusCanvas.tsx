@@ -8,7 +8,9 @@ import type { BuildingSummary } from '@/lib/map/buildings';
 import { THEME } from '@/lib/map/theme';
 import type { CampusData } from '@/lib/map/types';
 import { useCoarsePointer } from '@/lib/map/useCoarsePointer';
+import { HALF_MAP_Y } from '@/lib/mobile/layout';
 import { renderBudget } from '@/lib/mobile/render';
+import { useSheetBeside } from '@/lib/mobile/usePhoneLayout';
 import AnchorTracker, { pillCover } from './AnchorTracker';
 import CameraRig, { CameraControls, type CampusHandle, useOpeningView } from './CameraRig';
 import EdgePointers from './EdgePointers';
@@ -54,7 +56,9 @@ const CANVAS_STYLE: CSSProperties = { position: 'absolute', inset: 0 };
 
 /** The 3D campus: ground, scenery, spot buildings with floor stacks and markers, lights and the map camera. */
 export default function CampusCanvas({ campus, summaries, anchors, hoveredId, selectedId, pinned, phone, onHover, onSelect, onGoTo, ref }: CampusCanvasProps) {
-  const { start, camera } = useOpeningView(campus.bounds);
+  // On a phone held upright the half-open sheet hides the middle of the map, so the campus opens in the part above it.
+  const beside = useSheetBeside();
+  const { start, camera, target } = useOpeningView(campus.bounds, phone && !beside ? HALF_MAP_Y : 0.5);
   const { spots, markers, labels, places, placeById } = useStudyBuildings(campus, summaries);
   const pins = useRef(new Map<string, HTMLElement>());
   const motions = useRef(new Map<string, SpotMotion>());
@@ -84,7 +88,7 @@ export default function CampusCanvas({ campus, summaries, anchors, hoveredId, se
         <Fog />
         <Sun shadowMapSize={budget.shadowMapSize} />
         <CameraRig handle={ref} start={start} bounds={campus.bounds} places={placeById} />
-        <CameraControls target={start.target} bounds={campus.bounds} coarse={coarse} onStart={router.dragStart} onEnd={router.dragEnd} />
+        <CameraControls target={target} bounds={campus.bounds} coarse={coarse} onStart={router.dragStart} onEnd={router.dragEnd} />
         <Ground campus={campus} onClick={router.groundClick} />
         <SceneryBuildings buildings={campus.buildings} bounds={campus.bounds} onClick={router.groundClick} />
         <StudyBuildings
