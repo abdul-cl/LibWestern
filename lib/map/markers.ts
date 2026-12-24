@@ -1,18 +1,48 @@
 import { BUILDINGS } from '@/data/buildings';
 import type { BuildingSummary } from '@/lib/map/buildings';
 import { statusColor } from '@/lib/map/theme';
+import { displayName } from '@/lib/names';
 
+/** What a building's label on the map says, and what ranks it when there is no room for them all (lib/map/declutter). */
 export interface MarkerLabel {
+  /** What people call the building. */
   name: string;
-  percent: string;
+  /** "82%"; null when it is closed or there is no estimate. */
+  percent: string | null;
+  /** Its status colour. */
   color: string;
+  /** Seat chance 0-100, or -1 without one. */
+  chance: number;
+  /** Seats in the whole building. */
+  seats: number;
+  /** The label read aloud. */
+  spoken: string;
 }
 
-/** What a building's pill shows: live data when there is a summary, else its catalogue name and a dash. */
+/** The most characters a label shows. Short names have at most 18; this is for an official name standing in for one. */
+const NAME_MAX = 22;
+
+/** A name that fits a label: one that is too long is cut after a whole word. */
+export function labelName(name: string): string {
+  if (name.length <= NAME_MAX) return name;
+  const end = name.lastIndexOf(' ', NAME_MAX);
+  return `${name.slice(0, end > 0 ? end : NAME_MAX)}…`;
+}
+
+/** A building's label: live data when there is a summary, else just its catalogue name. */
 export function markerLabel(buildingId: string, summary: BuildingSummary | undefined): MarkerLabel {
-  if (summary) {
-    const { percent, label } = summary.best;
-    return { name: summary.name, percent: percent === null ? '—' : `${percent}%`, color: statusColor(label) };
-  }
-  return { name: BUILDINGS.find(b => b.id === buildingId)?.name ?? buildingId, percent: '—', color: statusColor('Unknown') };
+  const building = summary ?? BUILDINGS.find(b => b.id === buildingId);
+  const name = building ? labelName(displayName(building)) : buildingId;
+  const chance = summary?.best.percent ?? null;
+  const percent = chance === null ? null : `${chance}%`;
+  const status = summary?.best.label ?? 'Unknown';
+  const spoken = percent ? `${percent} seat chance` : status === 'Closed' ? 'closed' : 'no seat estimate';
+  return {
+    name,
+    percent,
+    color: statusColor(status),
+    chance: chance ?? -1,
+    seats: summary?.views.reduce((sum, v) => sum + v.spot.seats, 0) ?? 0,
+    spoken: `${name}, ${spoken}`,
+  };
 }
