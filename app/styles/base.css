@@ -35,6 +35,16 @@ a {
   text-decoration: none;
 }
 
+/* For screen readers only. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* Map shell */
 /* The map page is one fixed full-height screen: no page scroll, bounce or pull-to-refresh. (/spots has no .app, so it
    scrolls normally.) */
