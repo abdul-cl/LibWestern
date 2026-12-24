@@ -23,10 +23,6 @@
   overscroll-behavior: none;
 }
 
-.placeholder {
-  color: var(--muted);
-}
-
 /* With no 3D map there is no view to reset and nothing for the key to explain. */
 .map-wrap:has(.map-fallback) :is(.reset-view, .legend) {
   display: none;
