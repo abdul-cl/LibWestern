@@ -1,5 +1,5 @@
 // The building popup: which building it shows and when (a hover-intent state machine), and where it goes on screen.
-// Pure: MapApp runs the timers this asks for, and BuildingPopup writes the placement to the DOM.
+// Pure: usePopupState runs the timers this asks for, and useAnchoredPlacement writes the placement to the DOM.
 
 /** Hover intent (ms): rest this long on a building to open its preview, on another to switch, off both to close. */
 export const POPUP_TIMING = { openMs: 120, switchMs: 300, closeMs: 250 } as const;
@@ -106,83 +106,88 @@ export function popupStep(s: PopupState, e: PopupEvent): PopupStep {
   }
 }
 
-/** Where the popup goes, in stage pixels: its top-left corner, which side of the anchor, and the tail's x inside it. */
+export type PopupSide = 'above' | 'below';
+
+/** The popup's size (px): its width, its height with nothing cut off, and its header's share of that height. */
+export interface PopupSize {
+  w: number;
+  h: number;
+  head: number;
+}
+
+/** Where the popup goes, in whole stage pixels. */
 export interface Placement {
   left: number;
   top: number;
-  side: 'above' | 'below';
-  /** Null: no tail (the anchor is off screen, or the popup had to be pushed away from it). */
+  side: PopupSide;
+  /** The tail's x inside the popup. Null: no tail (the building is off screen, or there is no room beside it). */
   tailX: number | null;
+  /** How tall the popup may be; its contents scroll for the rest. */
+  maxHeight: number;
+  /** Cut so short that little would show under the header if it stayed in place: it scrolls away with the rest. */
+  tight: boolean;
 }
 
-/** The tail stays at least this far (px) from the popup's left and right edges, clear of the rounded corners. */
-const TAIL_INSET = 18;
-const DEFAULT_GAP = 14;
+/**
+ * Heights (px). `above`: with at least this much room above its building the popup opens there. `min`: with less room
+ * than this on either side it covers the building instead (it is only ever shorter in an area shorter than this).
+ */
+export const POPUP_HEIGHT = { min: 220, above: 280, max: 640 } as const;
+
+/** Between the popup and its building's anchor (px): room for the tail. */
+const GAP = 14;
+/** The tail stays this far (px) from the popup's left and right edges, clear of the rounded corners. */
+const TAIL_INSET = 20;
+/** An open popup changes sides only once the other is this much (px) better. */
+const SIDE_LEAN = 24;
+/** The least (px) worth showing under a header that stays in place. */
+const UNDER_HEAD_MIN = 120;
 
 /** `n` limited to [lo, hi]; `lo` wins when the range is empty. */
 const clamp = (n: number, lo: number, hi: number): number => Math.max(lo, Math.min(n, hi));
 
-/** With at least this much room (px) above its building, the popup opens above it, its body scrolling if need be. */
-export const POPUP_MIN_ABOVE = 280;
-
 /**
- * The tallest the popup may be (px) for a building whose anchor is at `anchorY`: all the room above it when that is at
- * least POPUP_MIN_ABOVE, else the room on the roomier side, less `slack`. A popup no taller than this fits beside its
- * building with its tail (placePopup never has to clamp it over the building) even after the building moves up to
- * `slack` px up or down, and opens above it whenever there is a comfortable amount of room there. An anchor outside the
- * view counts as at its edge.
+ * Above when there is a comfortable amount of room there, else the roomier side; an open popup leans to the side it is
+ * on (`last`), so it does not flicker as the map moves. What is in the popup plays no part: opening a section must not
+ * send it to the other side.
  */
-export function popupMaxHeight(anchorY: number, view: { top: number; bottom: number }, gap: number = DEFAULT_GAP, slack = 0): number {
-  const y = clamp(anchorY, view.top, view.bottom);
-  const above = y - gap - view.top;
-  const below = view.bottom - y - gap;
-  return (above >= POPUP_MIN_ABOVE ? above : Math.max(above, below)) - slack;
-}
-
-/** A fitted popup is fitted again once its building has moved this far (px) up or down; fits leave this much slack. */
-export const REFIT_MOVE_PX = 24;
-
-/** What the popup's height was last fitted for: its building's anchor y (stage px), and the side the popup then took. */
-export interface PopupFit {
-  anchorY: number;
-  side: Placement['side'];
+function pickSide(above: number, below: number, last: PopupSide | null): PopupSide {
+  const lean = last === null ? 0 : last === 'above' ? SIDE_LEAN : -SIDE_LEAN;
+  return above + lean >= Math.min(POPUP_HEIGHT.above, below) ? 'above' : 'below';
 }
 
 /**
- * Whether to fit the popup's height again (popupMaxHeight): it has changed sides, or its building has moved more than
- * REFIT_MOVE_PX up or down since its last fit (a pan or zoom), so the room beside the building has changed.
- */
-export function needsRefit(last: Readonly<PopupFit>, placement: Pick<Placement, 'side'>, anchorY: number): boolean {
-  return placement.side !== last.side || Math.abs(anchorY - last.anchorY) > REFIT_MOVE_PX;
-}
-
-/**
- * Places a `size` popup `gap` px above `anchor` (or below it when there is no room above), fully inside `view`. Without
- * room on either side it takes the side with more room and is clamped into the view. An off-screen anchor is first
- * clamped into the view. The tail points at the anchor unless the anchor is off screen or the popup was clamped away
- * from it. Fills `out` when given one (so a per-frame caller allocates nothing).
+ * Places the popup beside its building's `anchor`, fully inside `view`, and says how tall it may be there: as tall as
+ * the room on its side, so it never covers the building while there is usable room beside it. An off-screen building
+ * counts as at the edge of the view nearest it, so where it is out there makes no difference. `last` is the side the
+ * popup is on now (null: it is just opening). Fills `out` when given one, so a per-frame caller allocates nothing.
  */
 export function placePopup(
   anchor: { x: number; y: number; onScreen: boolean },
-  size: { w: number; h: number },
+  size: Readonly<PopupSize>,
   view: { top: number; right: number; bottom: number; left: number },
-  gap: number = DEFAULT_GAP,
-  out: Placement = { left: 0, top: 0, side: 'above', tailX: null },
+  last: PopupSide | null = null,
+  out: Placement = { left: 0, top: 0, side: 'above', tailX: null, maxHeight: 0, tight: false },
 ): Placement {
-  const { w, h } = size;
-  const x = anchor.onScreen ? anchor.x : clamp(anchor.x, view.left, view.right);
-  const y = anchor.onScreen ? anchor.y : clamp(anchor.y, view.top, view.bottom);
-  const above = y - gap - h;
-  const below = y + gap;
-  let side: Placement['side'];
-  if (above >= view.top) side = 'above';
-  else if (below + h <= view.bottom) side = 'below';
-  else side = y - view.top >= view.bottom - y ? 'above' : 'below';
-  const ideal = side === 'above' ? above : below;
-  const top = clamp(ideal, view.top, view.bottom - h);
-  out.left = clamp(x - w / 2, view.left, view.right - w);
+  const x = Math.round(anchor.onScreen ? anchor.x : clamp(anchor.x, view.left, view.right));
+  const y = Math.round(anchor.onScreen ? anchor.y : clamp(anchor.y, view.top, view.bottom));
+  // Where the popup would end above the building, and start below it.
+  const end = Math.min(y - GAP, view.bottom);
+  const start = Math.max(y + GAP, view.top);
+  const above = end - view.top;
+  const below = view.bottom - start;
+  const side = pickSide(above, below, last);
+  const usable = Math.min(POPUP_HEIGHT.min, view.bottom - view.top);
+  const maxHeight = clamp(side === 'above' ? above : below, usable, POPUP_HEIGHT.max);
+  const h = Math.min(size.h, maxHeight);
+  const top = clamp(side === 'above' ? end - h : start, view.top, view.bottom - h);
+  const left = clamp(Math.round(x - size.w / 2), view.left, view.right - size.w);
+  const beside = side === 'above' ? top + h === y - GAP : top === y + GAP;
+  out.left = left;
   out.top = top;
   out.side = side;
-  out.tailX = anchor.onScreen && top === ideal ? clamp(x - out.left, TAIL_INSET, w - TAIL_INSET) : null;
+  out.tailX = anchor.onScreen && beside ? clamp(x - left, TAIL_INSET, size.w - TAIL_INSET) : null;
+  out.maxHeight = maxHeight;
+  out.tight = h < size.h && h - size.head < UNDER_HEAD_MIN;
   return out;
 }
