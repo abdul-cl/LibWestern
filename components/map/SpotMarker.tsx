@@ -150,6 +150,7 @@ export default function SpotMarker({ id, label, active, open, covered, handlers,
         className="spot-marker"
         data-building={id}
         aria-label={label.spoken}
+        aria-current={open ? 'true' : undefined}
         onPointerEnter={e => {
           if (e.pointerType === 'touch') return;
           over.current = true;

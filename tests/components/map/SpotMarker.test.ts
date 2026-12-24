@@ -105,5 +105,10 @@ describe('SpotMarker', () => {
     expect(render({ active: true, open: true })).toContain('class="spot-pin is-active is-open"');
   });
 
+  test('says which building is the chosen one, not by its outline alone', () => {
+    expect(render({ open: true })).toContain('aria-current="true"');
+    expect(render()).not.toContain('aria-current');
+  });
+
   test('can be found by its building, for an edge pointer to hand the focus to', () => expect(render()).toContain('data-building="weldon"'));
 });

@@ -72,15 +72,25 @@ export function PlaceList({ rows, loading, query, onPick, ref }: ListProps) {
   const keyId = useId();
   const [keyOpen, setKeyOpen] = useState(false);
   const shown = rows.filter(r => matchesWords(r.words, query));
+  const found =
+    query.trim() === '' || rows.length === 0
+      ? ''
+      : shown.length === 0
+        ? 'No study spots match'
+        : `${shown.length} ${shown.length === 1 ? 'study spot matches' : 'study spots match'}`;
 
   return (
     <div className="plist" ref={ref}>
+      {/* Always here, so that each change is read out. */}
+      <p className="sr-only" role="status">
+        {found}
+      </p>
       {rows.length === 0 ? (
         <p className={`psheet__empty${loading ? ' plist__loading' : ''}`} role="status">
           {loading ? 'Loading seat estimates' : 'No seat estimates yet'}
         </p>
       ) : shown.length === 0 ? (
-        <p className="psheet__empty" role="status">
+        <p className="psheet__empty">
           {`No study spots match "${query.trim()}". Try a building name, like Weldon.`}
         </p>
       ) : (

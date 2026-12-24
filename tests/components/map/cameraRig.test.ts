@@ -205,6 +205,20 @@ describe('the opening, seen from the camera', () => {
     for (const f of frames) expect(f.distance).toBeCloseTo(HOME, 6);
   });
 
+  test('with reduced motion Reset view and a chosen place jump there, with no glide', async () => {
+    page = Object.assign(page, { matchMedia: (q: string) => ({ matches: q === '(prefers-reduced-motion: reduce)' }) });
+    const { camera, handle } = await openMap();
+    run(1000);
+    act(() => handle.current?.focusBuilding('weldon'));
+    run(2 * FRAME_MS);
+    const seen = camera.position.clone().set(200, 24, -100).project(camera);
+    expect(seen.x).toBeCloseTo(0, 3);
+    expect(seen.y).toBeCloseTo(0, 3);
+    act(() => handle.current?.resetView());
+    run(2 * FRAME_MS);
+    camera.position.toArray().forEach((v, i) => expect(v).toBeCloseTo(start.position[i], 6));
+  });
+
   test('with reduced motion the camera never moves', async () => {
     page = Object.assign(page, { matchMedia: (q: string) => ({ matches: q === '(prefers-reduced-motion: reduce)' }) });
     const { frames } = await openMap();

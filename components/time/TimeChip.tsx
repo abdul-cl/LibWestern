@@ -22,6 +22,7 @@ export default function TimeChip({ at, onAt }: Props) {
   const open = choices !== null;
   const panelId = useId();
   const hintId = useId();
+  const titleId = useId();
   const chip = useRef<HTMLButtonElement>(null);
   const first = useRef<HTMLButtonElement>(null);
   const label = timeChipLabel(at);
@@ -81,10 +82,12 @@ export default function TimeChip({ at, onAt }: Props) {
         </svg>
       </button>
       {open ? <div className="time-backdrop" onClick={close} aria-hidden="true" /> : null}
-      <div id={panelId} className="time-panel" role="dialog" aria-label="Show seats for" hidden={!open}>
+      <div id={panelId} className="time-panel" role="dialog" aria-labelledby={titleId} hidden={!open}>
         {choices ? (
           <>
-            <h2 className="time-panel__title">Show seats for</h2>
+            <p id={titleId} className="time-panel__title">
+              Show seats for
+            </p>
             <div className="time-panel__picks">
               <button ref={first} type="button" className="time-pick" aria-pressed={at === null} onClick={() => pick(null)}>
                 Now
