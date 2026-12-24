@@ -15,7 +15,7 @@ export default function Legend() {
         <ul className="legend__steps">
           {SCALE.map(l => (
             <li key={l} title={l} style={{ background: STATUS_COLORS[l] }}>
-              <span className="legend__name">{l}</span>
+              <span className="sr-only">{l}</span>
             </li>
           ))}
         </ul>

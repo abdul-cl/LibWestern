@@ -21,7 +21,7 @@ export default function PlaceSection({ place }: { place: Place }) {
         </h2>
         {open ? (
           <p className="spots-line__best">
-            <span className="spots-hidden">Best seat chance </span>
+            <span className="sr-only">Best seat chance </span>
             <Chance percent={best.percent} label={best.label} />
           </p>
         ) : null}

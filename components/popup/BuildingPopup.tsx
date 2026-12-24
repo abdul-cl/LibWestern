@@ -55,7 +55,7 @@ function Facts({ best, at }: { best: Estimate; at: string | null }) {
       ) : (
         <p className="popup__chance" style={{ '--status': statusColor(best.label) } as CSSProperties}>
           <span className="popup__figure">{best.percent}%</span>
-          <span className="popup__unseen"> seat chance, </span>
+          <span className="sr-only"> seat chance, </span>
           <span className="popup__word">{best.label}</span>
           <span className="popup__sure">{confidenceText(best.confidence)}</span>
         </p>

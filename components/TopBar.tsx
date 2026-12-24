@@ -38,7 +38,7 @@ export default function TopBar({ at, onAt, error }: Props) {
  */
 export function PhoneTopBar({ at, onAt }: Pick<Props, 'at' | 'onAt'>) {
   return (
-    <header className="topbar topbar--phone">
+    <header className="topbar">
       <Brand />
       <TimeChip at={at} onAt={onAt} />
     </header>

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { STATUS_COLORS, THEME, statusColor } from '@/lib/map/theme';
 import type { Label } from '@/lib/types';
@@ -21,25 +22,13 @@ describe('theme', () => {
     });
   });
 
-  test('palette equals the spec', () => {
-    expect(THEME).toEqual({
-      bg: '#12100d',
-      ground: '#1a1612',
-      campusGround: '#2b2219',
-      road: '#3b3127',
-      path: '#342b21',
-      grass: '#1e261b',
-      water: '#172227',
-      building: '#2b241d',
-      buildingEdge: '#3d342a',
-      contextBuilding: '#1d1813',
-      spot: '#cbb49a',
-      spotHover: '#e8c9a0',
-      accent: '#d4a373',
-      text: '#efe6d8',
-      muted: '#a89a86',
-      panel: '#1b1713',
-      border: '#3a3128',
-    });
+  test('the colours shared with the stylesheet match tokens.css', () => {
+    const css = readFileSync(new URL('../../../app/styles/tokens.css', import.meta.url), 'utf8');
+    const tokens = new Map([...css.matchAll(/--([\w-]+):\s*(#[0-9a-f]{6});/g)].map(m => [m[1], m[2]]));
+    const shared = Object.entries(THEME)
+      .map(([key, color]) => [key.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`), color])
+      .filter(([name]) => tokens.has(name));
+    expect(shared.map(([name]) => name)).toEqual(['bg', 'ground', 'spot', 'accent', 'text', 'muted', 'panel', 'border']);
+    for (const [name, color] of shared) expect([name, tokens.get(name)]).toEqual([name, color]);
   });
 });

@@ -25,8 +25,6 @@ export function formatDay(dateISO: string): string {
   return dayFormat.format(new Date(Date.UTC(y, m - 1, d)));
 }
 
-/** Title of the forecast section: "Best time today", or the picked Toronto day. */
-
 const ZONE_SUFFIX = /(Z|[+-]\d{2}:?\d{2})$/i;
 
 /** The instant an `at` string names: an instant as written, else Toronto wall time. Null when it is not a time. */
