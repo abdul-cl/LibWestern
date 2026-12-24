@@ -1,0 +1,604 @@
+/* The All spots page (/spots). One set of columns runs down the whole page: each building's line, its floors and its
+   study rooms all use --spots-cols, so every seat chance stands in the same place and reads straight down. Below 760px
+   there are two columns, what a row is and its seat chance; above it the other facts get their own, and from 960px a
+   building's line fits on one baseline. */
+.spots,
+.spots-foot {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding-right: calc(16px + env(safe-area-inset-right));
+  padding-left: calc(16px + env(safe-area-inset-left));
+}
+
+.spots {
+  --spots-cols: minmax(0, 1fr) 136px;
+  --spots-gap: 12px;
+  --spots-rule: color-mix(in srgb, var(--border) 65%, transparent);
+  padding-top: 24px;
+}
+
+.spots__title {
+  font-size: var(--t-figure);
+  font-weight: var(--w-strong);
+  line-height: 1.15;
+}
+
+.spots__lead {
+  margin-top: 8px;
+  color: var(--muted);
+}
+
+.spots__when {
+  margin: 20px 0 14px;
+  font-size: var(--t-section);
+  font-weight: var(--w-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Wraps to its own line whole. */
+.spots__date {
+  display: inline-block;
+}
+
+.spots__note {
+  max-width: 60ch;
+  margin: 16px 0;
+}
+
+/* While the numbers for a newly picked time are on their way. The delay keeps a quick answer from flickering. */
+.spots__when,
+.spots-place {
+  transition: opacity 160ms;
+}
+
+[aria-busy='true'] > .spots :is(.spots__when, .spots-place) {
+  opacity: 0.45;
+  transition-delay: 150ms;
+}
+
+/* A building: its line, then its floors and study rooms. */
+.spots-place {
+  padding: 14px 0 20px;
+  border-top: 1px solid var(--border);
+  scroll-margin-top: 12px;
+}
+
+.spots-place:last-child {
+  border-bottom: 1px solid var(--border);
+}
+
+.spots-line {
+  display: grid;
+  grid-template-columns: var(--spots-cols);
+  column-gap: var(--spots-gap);
+}
+
+.spots-line__name {
+  grid-area: name;
+  font-size: var(--t-name);
+  font-weight: var(--w-strong);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.spots-line__best {
+  position: relative;
+  grid-area: best;
+}
+
+.spots-line__hours {
+  grid-area: hours;
+  font-size: var(--t-section);
+  color: var(--muted);
+}
+
+/* Closed buildings come last, one quiet line each. */
+.spots-place.is-closed {
+  padding: 12px 0;
+}
+
+.is-closed .spots-line__name {
+  font-size: var(--t-lead);
+  font-weight: var(--w-medium);
+  color: var(--muted);
+}
+
+/* A seat chance: the figure, then its status in words. The building's own is the large one. */
+.spots-chance {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  color: color-mix(in srgb, var(--status) 88%, var(--text));
+}
+
+/* The closed and unknown greys are too dim to read as text. */
+.spots-chance:is([data-status='Closed'], [data-status='Unknown']) {
+  color: var(--muted);
+}
+
+.spots-chance__figure {
+  font-weight: var(--w-strong);
+  font-stretch: 90%;
+  font-variant-numeric: tabular-nums;
+}
+
+.spots-line .spots-chance__figure {
+  font-size: var(--t-figure);
+  line-height: 1;
+}
+
+.spots-line .spots-chance__word {
+  font-weight: var(--w-medium);
+}
+
+/* As wide as "100%", so the words line up too. */
+.spots-table .spots-chance__figure {
+  flex: 0 0 2.6em;
+  color: var(--text);
+}
+
+/* Floors and study rooms. Each row draws the rule above it, so the rule can stop where a shared fact begins. */
+.spots-table {
+  position: relative;
+  display: block;
+}
+
+.spots-table :is(thead, tbody) {
+  display: block;
+}
+
+.spots-table tr {
+  display: grid;
+  grid-template-columns: var(--spots-cols);
+  column-gap: var(--spots-gap);
+  align-items: baseline;
+}
+
+.spots-table tbody tr {
+  padding-bottom: 8px;
+}
+
+.spots-table tbody tr::before {
+  grid-area: rule;
+  height: 1px;
+  margin-bottom: 8px;
+  content: '';
+  background: var(--spots-rule);
+}
+
+.spots-table th {
+  font-weight: inherit;
+  text-align: left;
+}
+
+.spots-table td {
+  color: var(--muted);
+}
+
+.spots-table__name {
+  grid-area: name;
+  line-height: 22px;
+}
+
+.spots-table__own {
+  color: var(--muted);
+}
+
+.spots-table__chance {
+  grid-area: chance;
+}
+
+.spots-table__estimate {
+  grid-area: estimate;
+}
+
+.spots-table__why {
+  grid-area: why;
+}
+
+.spots-table__status {
+  grid-area: status;
+  font-size: var(--t-section);
+}
+
+.spots-table__hours {
+  grid-area: hours;
+  font-variant-numeric: tabular-nums;
+}
+
+.spots-table__seats {
+  grid-area: seats;
+}
+
+/* One spot: its chance is already on the line above, so the row only adds where it is, how sure we are and why. */
+.is-single .spots-table tbody tr {
+  padding: 0;
+}
+
+.is-single .spots-table tbody tr::before {
+  display: none;
+}
+
+/* Study rooms, folded away under how many are free. */
+.spots-rooms {
+  border-top: 1px solid var(--spots-rule);
+}
+
+.spots-rooms summary {
+  display: block;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.spots-rooms summary::-webkit-details-marker {
+  display: none;
+}
+
+.spots-rooms__line {
+  display: grid;
+  grid-template-columns: var(--spots-cols);
+  column-gap: var(--spots-gap);
+  align-items: center;
+  min-height: 44px;
+  font-weight: var(--w-medium);
+}
+
+.spots-rooms__count {
+  font-size: var(--t-section);
+  font-variant-numeric: tabular-nums;
+}
+
+.spots-rooms__chevron {
+  margin-left: 8px;
+  color: var(--muted);
+  transition: transform 200ms var(--ease-out);
+}
+
+.spots-rooms summary:hover .spots-rooms__chevron {
+  color: var(--text);
+}
+
+.spots-rooms[open] .spots-rooms__chevron {
+  transform: rotate(180deg);
+}
+
+.spots-rooms__note {
+  margin: 4px 0 10px;
+  font-size: var(--t-small);
+  color: var(--muted);
+}
+
+/* For screen readers only: every row says all its facts, also those shown once for several floors. */
+.spots-hidden,
+.spots-table caption,
+.spots-table .is-same :is(.spots-table__estimate, .spots-table__why),
+.is-single .spots-table :is(thead, .spots-table__chance) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Without JavaScript, this form stands in for the top bar's time chip, which can't open. */
+.spots-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  max-width: 420px;
+  margin-top: 20px;
+}
+
+.spots-form label {
+  flex: 0 0 100%;
+  font-size: var(--t-small);
+  color: var(--muted);
+}
+
+.spots-form :is(input, button, a) {
+  min-height: 44px;
+  font: inherit;
+  color: var(--text);
+  border-radius: var(--r-control);
+}
+
+.spots-form :is(input, button) {
+  background: var(--panel);
+  border: 1px solid var(--border);
+}
+
+.spots-form input {
+  flex: 1 1 210px;
+  min-width: 0;
+  padding: 0 10px;
+  font-size: 16px; /* below 16px, iOS zooms the page when the field takes focus */
+  font-variant-numeric: tabular-nums;
+}
+
+.spots-form button {
+  padding: 0 16px;
+  font-weight: var(--w-medium);
+  cursor: pointer;
+}
+
+.spots-form a {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 10px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (scripting: none) {
+  body:has(.spots) .time {
+    display: none;
+  }
+}
+
+.spots-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-top: 18px;
+  padding-bottom: calc(32px + env(safe-area-inset-bottom));
+  font-size: var(--t-small);
+  color: var(--muted);
+}
+
+.spots-link {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--muted);
+  text-underline-offset: 3px;
+}
+
+.spots-link:hover {
+  text-decoration-color: currentColor;
+}
+
+.spots-link:focus-visible,
+.spots-rooms summary:focus-visible,
+.spots-form :is(input, button, a):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.spots-link:focus-visible,
+.spots-rooms summary:focus-visible {
+  border-radius: var(--r-plate);
+}
+
+/* A finger-sized target around small links, without moving the text. */
+@media (pointer: coarse) {
+  .spots-link {
+    padding-block: 13px;
+  }
+}
+
+@media (max-width: 759.98px) {
+  .spots-line {
+    grid-template-areas:
+      'name name'
+      'hours best';
+  }
+
+  .is-closed .spots-line {
+    grid-template-areas:
+      'name name'
+      'hours hours';
+  }
+
+  .spots-line__hours {
+    margin-top: 3px;
+  }
+
+  .spots-line__best {
+    margin-top: 4px;
+  }
+
+  .spots-line .spots-chance {
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .spots-chance__word {
+    font-size: var(--t-small);
+    line-height: 18px;
+  }
+
+  /* The facts explain themselves here, so the column headings are for screen readers only. */
+  .spots-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .spots-table :is(.spots-table__estimate, .spots-table__why, .spots-table__hours, .spots-table__seats) {
+    font-size: var(--t-small);
+    line-height: 18px;
+  }
+
+  /* How sure we are and why stand once, as a caption over the floors they are true for. */
+  .spots-table--floors {
+    margin-top: 12px;
+  }
+
+  .spots-table--floors tbody tr {
+    grid-template-areas:
+      'estimate estimate'
+      'why why'
+      'rule rule'
+      'name chance';
+  }
+
+  .spots-table--floors tbody tr:not(.is-same)::before {
+    margin-top: 8px;
+  }
+
+  .spots-table--floors tbody tr:not(.is-same, :first-child) {
+    padding-top: 10px;
+  }
+
+  .spots-table--floors tbody tr.is-same {
+    grid-template-areas:
+      'rule rule'
+      'name chance';
+  }
+
+  .spots-table--rooms tbody tr {
+    grid-template-areas:
+      'rule rule'
+      'name status'
+      'seats hours';
+  }
+
+  .spots-table--rooms.is-unbooked tbody tr {
+    grid-template-areas:
+      'rule rule'
+      'name seats';
+  }
+
+  /* The one spot's facts sit beside the tall figure, not under it. */
+  .spots-place.is-single {
+    display: grid;
+    grid-template-areas:
+      'name name'
+      'hours best'
+      'spot best';
+    grid-template-rows: auto auto 1fr;
+    grid-template-columns: var(--spots-cols);
+    column-gap: var(--spots-gap);
+    padding-bottom: 14px;
+  }
+
+  .is-single .spots-line {
+    display: contents;
+  }
+
+  .is-single .spots-table {
+    grid-area: spot;
+    margin-top: 2px;
+  }
+
+  .is-single .spots-table tbody tr {
+    display: block;
+  }
+}
+
+@media (min-width: 760px) {
+  .spots,
+  .spots-foot {
+    padding-right: calc(24px + env(safe-area-inset-right));
+    padding-left: calc(24px + env(safe-area-inset-left));
+  }
+
+  .spots {
+    --spots-cols: minmax(0, 1.35fr) 180px 124px minmax(0, 1.25fr);
+    --spots-gap: clamp(16px, 2.4vw, 28px);
+    padding-top: 36px;
+  }
+
+  .spots-place {
+    padding: 16px 0 26px;
+  }
+
+  .spots-place.is-single {
+    padding-bottom: 16px;
+  }
+
+  .spots-line {
+    grid-template-areas:
+      'name name name name'
+      'hours best . .';
+    align-items: baseline;
+  }
+
+  .is-closed .spots-line {
+    grid-template-areas:
+      'name name name name'
+      'hours hours hours hours';
+  }
+
+  .spots-chance__word {
+    font-size: var(--t-section);
+  }
+
+  .spots-table thead th {
+    padding: 2px 0 7px;
+    font-size: var(--t-label);
+    color: var(--muted);
+  }
+
+  .spots-table :is(.spots-table__estimate, .spots-table__why, .spots-table__hours, .spots-table__seats) {
+    font-size: var(--t-section);
+    line-height: 22px;
+  }
+
+  .spots-table--floors {
+    margin-top: 10px;
+  }
+
+  .is-single .spots-table--floors {
+    margin-top: 6px;
+  }
+
+  .spots-table--floors tbody tr {
+    grid-template-areas:
+      'rule rule rule rule'
+      'name chance estimate why';
+  }
+
+  /* Facts shared with the floor above read as one tall cell: nothing is repeated, and no rule cuts through it. */
+  .spots-table--floors tbody tr.is-same {
+    grid-template-areas:
+      'rule rule . .'
+      'name chance . .';
+  }
+
+  /* A longer reason hangs beside the floors that share it instead of stretching the first one. */
+  .spots-table--floors tr:has(+ .is-same) .spots-table__why {
+    margin-bottom: -22px;
+  }
+
+  .spots-table--floors tr:has(+ .is-same + .is-same) .spots-table__why {
+    margin-bottom: -66px;
+  }
+
+  .spots-table--rooms tbody tr {
+    grid-template-areas:
+      'rule rule rule rule'
+      'name status hours seats';
+  }
+
+  .spots-table--rooms.is-unbooked tbody tr {
+    grid-template-areas:
+      'rule rule rule rule'
+      'name seats . .';
+  }
+}
+
+@media (min-width: 960px) {
+  .spots-line {
+    grid-template-areas: 'name best hours hours';
+  }
+
+  .is-closed .spots-line {
+    grid-template-areas: 'name hours hours hours';
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spots__when,
+  .spots-place,
+  .spots-rooms__chevron {
+    transition: none;
+  }
+}
