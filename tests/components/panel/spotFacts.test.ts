@@ -74,7 +74,14 @@ describe('goodToKnow', () => {
 
   test('a spot named after its whole building needs no name', () => {
     expect(goodToKnow(spotsOf('law'), building('law'))[0].name).toBeNull();
-    expect(goodToKnow(spotsOf('education'), building('education'))[0].name).toBe('Education Resource Centre');
+  });
+
+  test.each(['huron', 'education'])("a name that only repeats the building's gives no heading (%s)", id => {
+    expect(goodToKnow(spotsOf(id), building(id)).map(e => e.name)).toEqual([null]);
+  });
+
+  test('floors of one library keep their headings', () => {
+    expect(goodToKnow(spotsOf('business'), building('business')).map(e => e.name)).toEqual(['Main Floor', 'Mezzanine']);
   });
 
   test('every spot is told, in plain words, exactly once', () => {
