@@ -1,0 +1,58 @@
+/* The mark and wordmark (components/brand). topbar.css places them in the bar. */
+
+.brand {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--t-lead);
+  font-weight: var(--w-strong);
+  font-stretch: 90%;
+  /* With the mark centred in a 24px line, the points of its W sit on the word's baseline. */
+  line-height: 24px;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+/* A 44px target around the 24px line. */
+a.brand::after {
+  position: absolute;
+  inset: -10px -8px;
+  content: '';
+}
+
+.mark {
+  flex: none;
+  margin-right: 9px;
+}
+
+/* scripts/make-icons.mjs mixes the same colours for the icon files. */
+.mark__pages {
+  fill: var(--text);
+}
+
+.mark__pages-shade {
+  fill: color-mix(in srgb, var(--text) 45%, var(--spot));
+}
+
+.mark__ribbon {
+  fill: var(--accent);
+}
+
+.mark__ribbon-shade {
+  fill: color-mix(in srgb, var(--accent) 45%, var(--panel));
+}
+
+/* The fine drawing shows the edges of the pages. Their gap is thinner than a pixel on ordinary screens and only blurs. */
+.mark__fine {
+  display: none;
+}
+
+@media (min-resolution: 1.5dppx) {
+  .mark__plain {
+    display: none;
+  }
+
+  .mark__fine {
+    display: inline;
+  }
+}
