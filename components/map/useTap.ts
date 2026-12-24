@@ -1,7 +1,7 @@
 'use client';
 
-import { type PointerEvent as ReactPointerEvent, useCallback, useEffect, useRef } from 'react';
-import { isTap } from '@/lib/map/tap';
+import { type PointerEvent as ReactPointerEvent, type RefObject, useCallback, useEffect, useRef } from 'react';
+import { isTap, nearestBox } from '@/lib/map/tap';
 
 /** The click that follows a tap is looked for this long (ms) before giving up. */
 const ECHO_WINDOW_MS = 500;
@@ -37,20 +37,43 @@ function swallowNextClick(): void {
   window.addEventListener('click', stop, true);
 }
 
+type OnTap = (pointerType: string) => void;
+
+/** What a tap does on each control that is on the map now. */
+const controls = new Map<Element, OnTap>();
+
 /**
- * Tap detection for DOM controls that sit inside the map stage (pills, edge pointers). The map controls (three's
+ * What a finger's tap at (x, y) does. A control's tap area is larger than what is drawn (labels.css), so neighbours'
+ * areas overlap: the tap belongs to the one drawn nearest the finger, not to the one that happens to be on top.
+ */
+function touched(x: number, y: number): OnTap | undefined {
+  const under = document.elementsFromPoint(x, y).filter(el => controls.has(el));
+  const nearest = nearestBox(x, y, under.map(el => el.getBoundingClientRect()));
+  return nearest < 0 ? undefined : controls.get(under[nearest]);
+}
+
+/**
+ * Tap detection for DOM controls that sit inside the map stage (labels, edge pointers). The map controls (three's
  * MapControls) capture the pointer on the stage at pointerdown, so these elements never get their own `pointerup`, and
  * their `click` cannot be relied on; the tap is detected here instead: pointerdown on the element, then a pointerup
  * (listened for on the window, which the captured events still bubble to) within the tap slop and time limit
  * (lib/map/tap). After a tap, swallowNextClick keeps its click from reaching the 3D scene. The pointerdown still
  * bubbles to the stage, so a drag that starts on the element pans the map as usual.
- * `onTap` gets the tap's pointer type ('touch', 'mouse' or 'pen'). Returns the `onPointerDown` to put on the element.
+ * `onTap` gets the tap's pointer type ('touch', 'mouse' or 'pen'). Returns the `onPointerDown` to put on `control`.
  */
-export function useTap(onTap: (pointerType: string) => void): (e: ReactPointerEvent<HTMLElement>) => void {
+export function useTap(control: RefObject<HTMLElement | null>, onTap: OnTap): (e: ReactPointerEvent<HTMLElement>) => void {
   const latest = useRef(onTap);
   useEffect(() => {
     latest.current = onTap;
   });
+  useEffect(() => {
+    const el = control.current;
+    if (!el) return;
+    controls.set(el, pointerType => latest.current(pointerType));
+    return () => {
+      controls.delete(el);
+    };
+  }, [control]);
   const press = useRef<Press | null>(null);
   const cleanup = useRef<(() => void) | null>(null);
   useEffect(() => () => cleanup.current?.(), []);
@@ -73,7 +96,9 @@ export function useTap(onTap: (pointerType: string) => void): (e: ReactPointerEv
       stop();
       if (!tapped) return;
       swallowNextClick();
-      latest.current(p.type);
+      const act = p.type === 'touch' ? touched(p.x, p.y) : undefined;
+      if (act) act(p.type);
+      else latest.current(p.type);
     };
     const cancel = (ev: PointerEvent) => {
       if (ev.pointerId === press.current?.pointerId) stop();

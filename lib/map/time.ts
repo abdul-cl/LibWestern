@@ -1,4 +1,3 @@
-import { roomsDate } from '@/lib/map/panel';
 import { addDaysISO, fromTorontoLocal, torontoParts } from '@/lib/time';
 
 const DAY_MS = 86_400_000;
@@ -27,9 +26,6 @@ export function formatDay(dateISO: string): string {
 }
 
 /** Title of the forecast section: "Best time today", or the picked Toronto day. */
-export function bestTimeTitle(at: string | null): string {
-  return at === null ? 'Best time today' : `Best time · ${formatDay(roomsDate(at))}`;
-}
 
 const ZONE_SUFFIX = /(Z|[+-]\d{2}:?\d{2})$/i;
 

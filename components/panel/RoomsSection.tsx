@@ -3,105 +3,97 @@
 import type { RoomStatus } from '@/lib/libcal/grid';
 import type { BuildingSummary } from '@/lib/map/buildings';
 import { formatTime, roomsDate } from '@/lib/map/panel';
-import { roomsHint, roomStatusAt, roomTimesAvailable } from '@/lib/map/rooms';
+import { arrangeRooms, type RoomLine, roomsHint, roomTimesAt } from '@/lib/map/rooms';
 import { viewedAt } from '@/lib/map/time';
-import { type Lazy, useLazy } from '@/lib/map/useLazy';
+import type { Lazy } from '@/lib/map/useLazy';
+import { parseRooms } from '@/lib/map/validate';
+import { nameWithin } from '@/lib/names';
+import { ROOM_WINDOW_DAYS } from '@/lib/roomWindow';
+import LoadState from './LoadState';
 import Section from './Section';
-
-interface RoomsBody {
-  liveAvailable: boolean;
-  rooms: RoomStatus[];
-}
-
-function parseRooms(body: unknown): RoomsBody | null {
-  const b = body as { rooms?: unknown; liveAvailable?: unknown } | null;
-  if (!Array.isArray(b?.rooms)) return null;
-  return { rooms: b.rooms as RoomStatus[], liveAvailable: b.liveAvailable !== false };
-}
+import { useMinute } from './useMinute';
+import { useSectionData } from './useSectionData';
 
 const BOOKING_PAGE = 'https://calendar.lib.uwo.ca/allspaces';
 
-function roomLine(r: RoomStatus, at: Date): string {
-  const s = roomStatusAt(r, at);
-  if (s.free) return s.until ? `Free until ${formatTime(s.until)}` : 'Free now';
-  return s.next ? `Next free ${formatTime(s.next)}` : 'Booked';
+const NOT_LISTED = {
+  past: 'Room times that have already passed are not listed.',
+  far: `Room times are listed up to ${ROOM_WINDOW_DAYS} days ahead.`,
+};
+
+type Answer = NonNullable<ReturnType<typeof parseRooms>>;
+
+function Room({ line: { room, time }, building, free }: { line: RoomLine; building: BuildingSummary; free: boolean }) {
+  const name = nameWithin(room.name, building);
+  return (
+    <li className={free ? 'room' : 'room room--later'}>
+      <span className="room__name">
+        {name} <span className="room__seats">{room.capacity} seats</span>
+      </span>
+      <span className="room__time">
+        <span className="room__spoken">free </span>
+        {free ? 'until' : 'from'} {formatTime(time)}
+      </span>
+      <a className="room__book" href={room.bookUrl} target="_blank" rel="noreferrer" aria-label={`Book ${name}`}>
+        Book
+      </a>
+    </li>
+  );
 }
 
-function RoomList({ res, at, statusKnown }: { res: Lazy<RoomsBody>; at: Date; statusKnown: boolean }) {
-  if (res.status === 'loading' || res.status === 'idle') return <p className="pnote">Loading rooms…</p>;
-  if (res.status === 'error') {
-    if (res.httpStatus === 400) return <p className="pnote">Room times aren&apos;t available for that date</p>;
-    return (
-      <p className="pnote pnote--error">
-        Couldn&apos;t load rooms ({res.message}).{' '}
-        <button type="button" className="plink" onClick={res.retry}>
-          Retry
-        </button>
-      </p>
-    );
-  }
-  if (!res.data.liveAvailable) {
-    return (
-      <p className="pnote">
-        Live room availability is down right now.{' '}
-        <a className="plink" href={BOOKING_PAGE} target="_blank" rel="noreferrer">
-          Check the library booking page
-        </a>
-      </p>
-    );
-  }
-  if (res.data.rooms.length === 0) return <p className="pnote">No rooms listed</p>;
+function RoomList({ rooms, at, building }: { rooms: readonly RoomStatus[]; at: Date; building: BuildingSummary }) {
+  const { free, later, booked } = arrangeRooms(rooms, at);
+  if (free.length + later.length === 0) return <p className="pnote">No rooms are free for the rest of the day.</p>;
   return (
     <>
-      {!statusKnown && <p className="pnote">Room times for earlier today aren&apos;t available.</p>}
       <ul className="rooms">
-        {res.data.rooms.map(r => {
-          const free = statusKnown && roomStatusAt(r, at).free;
-          return (
-            <li key={r.eid} className="room">
-              <div className="room__main">
-                <span className="room__name">{r.name}</span>
-                <span className="room__meta">
-                  {r.capacity} seats
-                  {statusKnown && (
-                    <>
-                      {' · '}
-                      <span className={free ? 'room__free' : undefined}>{roomLine(r, at)}</span>
-                    </>
-                  )}
-                </span>
-              </div>
-              <a className="room__book" href={r.bookUrl} target="_blank" rel="noreferrer">
-                Book
-              </a>
-            </li>
-          );
-        })}
+        {free.map(line => (
+          <Room key={line.room.eid} line={line} building={building} free />
+        ))}
+        {later.map(line => (
+          <Room key={line.room.eid} line={line} building={building} free={false} />
+        ))}
       </ul>
+      {booked > 0 ? (
+        <p className="pnote">
+          {booked} more {booked === 1 ? 'is' : 'are'} booked for the rest of the day.
+        </p>
+      ) : null}
     </>
   );
 }
 
-/** Bookable study rooms: the summary count right away, the list (statuses at the picked time) fetched when first opened. */
+function Rooms({ res, at, building }: { res: Lazy<Answer>; at: Date; building: BuildingSummary }) {
+  if (res.status !== 'ready') return <LoadState res={res} what="study rooms" />;
+  if (res.data.liveAvailable) return <RoomList rooms={res.data.rooms} at={at} building={building} />;
+  return (
+    <div className="pload">
+      <p className="pnote">Live room times aren&apos;t available right now.</p>
+      <a className="plink" href={BOOKING_PAGE} target="_blank" rel="noreferrer">
+        See the library&apos;s booking page
+      </a>
+    </div>
+  );
+}
+
+/** The library's bookable study rooms as they stand at the time looked at, minute by minute, with links to book them. */
 export default function RoomsSection({ summary, at }: { summary: BuildingSummary; at: string | null }) {
-  const rooms = summary.rooms;
-  const lid = summary.views.find(v => v.spot.kind === 'bookable-room' && v.spot.libcal)?.spot.libcal?.lid;
-  // The list is requested as soon as the popup shows, even with the section closed, so the hint counts from that list.
-  const res = useLazy(rooms && lid !== undefined ? `/api/rooms?lid=${lid}&date=${roomsDate(at)}` : null, parseRooms);
-  if (!rooms || lid === undefined) return null;
-  const now = new Date();
+  const now = new Date(useMinute());
   const when = viewedAt(at, now);
-  const statusKnown = roomTimesAvailable(when, now);
-  const hint = !statusKnown
-    ? `${rooms.total} rooms`
-    : res.status === 'ready' && res.data.liveAvailable
-      ? roomsHint(res.data.rooms, when, at !== null)
-      : rooms.liveAvailable
-        ? `${rooms.free} of ${rooms.total} free`
-        : `${rooms.total} rooms`;
+  const times = roomTimesAt(when, now);
+  const lid = summary.views.find(v => v.spot.kind === 'bookable-room')?.spot.libcal?.lid;
+  // Fetched as soon as the place opens, not when the section does, so its closed line can say how many are free.
+  const url = lid !== undefined && times === 'known' ? `/api/rooms?lid=${lid}&date=${roomsDate(at, now)}` : null;
+  const res = useSectionData(url, parseRooms, true);
+
+  if (!summary.rooms || lid === undefined) return null;
+  let hint: string | undefined = `${summary.rooms.total} rooms`;
+  // Never summary.rooms' own count: after a time change that is still the old time's for a moment.
+  if (res.status === 'loading') hint = undefined;
+  else if (res.status === 'ready' && res.data.liveAvailable) hint = roomsHint(res.data.rooms, when, at !== null);
   return (
     <Section title="Study rooms" hint={hint}>
-      {open => (open ? <RoomList res={res} at={when} statusKnown={statusKnown} /> : null)}
+      {() => (times === 'known' ? <Rooms res={res} at={when} building={summary} /> : <p className="pnote">{NOT_LISTED[times]}</p>)}
     </Section>
   );
 }

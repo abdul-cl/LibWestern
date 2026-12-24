@@ -33,7 +33,7 @@ a {
 }
 
 /* Map shell */
-/* The map page is one fixed full-height screen: no page scroll, bounce or pull-to-refresh. (/check has no .app, so it
+/* The map page is one fixed full-height screen: no page scroll, bounce or pull-to-refresh. (/spots has no .app, so it
    scrolls normally.) */
 html:has(.app),
 html:has(.app) body {
@@ -48,4 +48,12 @@ html:has(.app) body {
   flex-direction: column;
   height: 100vh;
   height: 100dvh;
+}
+
+/* While another time's estimates load, the ones on screen are for the old time: show that they are on their way out. */
+.app :is(.popup__chance, .popup__hours, .prow__score, .prow__hours, .pdetail-head__chance, .pdetail-head__hours) {
+  transition: opacity 160ms var(--ease-out);
+}
+.app[data-stale] :is(.popup__chance, .popup__hours, .prow__score, .prow__hours, .pdetail-head__chance, .pdetail-head__hours) {
+  opacity: 0.45;
 }

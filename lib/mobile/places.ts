@@ -86,7 +86,7 @@ export interface PlaceFacts {
 export function placeFacts(summary: BuildingSummary, at: string | null, now: Date = new Date()): PlaceFacts {
   const { best } = summary;
   return {
-    hours: hoursLine(best, viewedAt(at, now), ', '),
+    hours: hoursLine(best, viewedAt(at, now)),
     label: best.label,
     percent: best.percent === null ? null : Math.round(best.percent),
   };
