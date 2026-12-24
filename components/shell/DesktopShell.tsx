@@ -48,6 +48,7 @@ export default function DesktopShell({ at, spots, anchors, openId, pinned, glide
           <BuildingPopup
             buildingId={openId}
             summary={spots.summaries.get(openId)}
+            viewsAt={spots.viewsAt}
             at={at}
             loading={spots.loading}
             error={spots.error}

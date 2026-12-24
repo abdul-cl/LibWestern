@@ -109,6 +109,8 @@ describe('placeRows', () => {
   test('a closed place says Closed once', () => {
     const [row] = placeRows([place('x', 'Hall', shut)], null, now);
     expect(row.spoken).toBe('Hall, Closed, opens 5 PM');
+    const [guess] = placeRows([place('x', 'Hall', { ...shut, confidence: 'low' })], null, now);
+    expect(guess.spoken).toBe('Hall, Probably closed, opens 5 PM');
   });
   test('closed with no next opening', () => {
     const [row] = placeRows([place('x', 'Hall', { status: 'closed', label: 'Closed', percent: null })], null, now);

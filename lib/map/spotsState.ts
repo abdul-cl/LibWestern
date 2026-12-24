@@ -55,6 +55,8 @@ export function spotsReducer(prev: SpotsState, event: SpotsEvent): SpotsState {
 
 export interface PresentedSpots {
   views: SpotView[];
+  /** The `at` the views are for: still the last one while `stale`. */
+  viewsAt: At;
   loading: boolean;
   error: string | null;
   /** The views belong to another time than `at`: show them as still loading. */
@@ -63,9 +65,10 @@ export interface PresentedSpots {
 
 /** What to show for `at`, including before the request effect has run for a changed `at`. */
 export function presentSpots(state: SpotsState, at: At): PresentedSpots {
-  const stale = state.viewsAt !== undefined && state.viewsAt !== at;
-  if (state.want !== at) return { views: state.views, loading: true, error: null, stale };
-  return { views: state.views, loading: !state.settled, error: state.error, stale };
+  const viewsAt = state.viewsAt === undefined ? at : state.viewsAt;
+  const shown = { views: state.views, viewsAt, stale: viewsAt !== at };
+  if (state.want !== at) return { ...shown, loading: true, error: null };
+  return { ...shown, loading: !state.settled, error: state.error };
 }
 
 /** The message for a non-OK response: what to do about an out-of-range time, else the plain load failure. */

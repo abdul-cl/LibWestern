@@ -10,6 +10,7 @@ import { CAMERA_FOV, type CameraStart, cameraStart } from '@/lib/map/geometry';
 import type { CampusData } from '@/lib/map/types';
 import { CAMERA_EASE_MS, easeStep, opening, stepBack } from '@/lib/opening';
 import MapControls, { type MapControlsImpl } from './MapControls';
+import { MAX_STEP } from './motion';
 import type { Place } from './useStudyBuildings';
 
 /** What the rest of the app can ask of the camera. */
@@ -168,7 +169,7 @@ export default function CameraRig({ handle, start, bounds, places }: RigProps) {
   useFrame(({ camera }, delta) => {
     const g = glide.current;
     if (!controls || g.motion === 'none' || g.motion === 'waiting') return;
-    const dt = Math.min(delta, 0.1);
+    const dt = Math.min(delta, g.motion === 'opening' ? 0.1 : MAX_STEP);
     const k = g.motion === 'opening' ? easeStep(g.left, dt) : 1 - Math.exp(-g.rate * dt);
     g.left -= dt;
     camera.position.lerp(g.position, k);

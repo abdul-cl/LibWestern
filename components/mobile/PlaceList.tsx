@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { type CSSProperties, type Ref, useId, useState } from 'react';
 import { LEGEND_ORDER } from '@/components/Legend';
+import { spotsHref } from '@/components/spots/href';
 import { STATUS_COLORS, statusColor } from '@/lib/map/theme';
 import { matchesWords, type PlaceRow } from '@/lib/mobile/places';
 
@@ -61,6 +62,8 @@ export function PlaceListHeader({ titleRef, subtitle, error, query, onQuery, onS
 
 interface ListProps {
   rows: readonly PlaceRow[];
+  /** The picked time, which All spots opens at too. */
+  at: string | null;
   loading: boolean;
   query: string;
   onPick(id: string): void;
@@ -68,7 +71,7 @@ interface ListProps {
 }
 
 /** The ranked, filtered rows, plus the colour key and the link to every spot. */
-export function PlaceList({ rows, loading, query, onPick, ref }: ListProps) {
+export function PlaceList({ rows, at, loading, query, onPick, ref }: ListProps) {
   const keyId = useId();
   const [keyOpen, setKeyOpen] = useState(false);
   const shown = rows.filter(r => matchesWords(r.words, query));
@@ -116,7 +119,7 @@ export function PlaceList({ rows, loading, query, onPick, ref }: ListProps) {
         <button type="button" className="plist__key-btn" aria-expanded={keyOpen} aria-controls={keyId} onClick={() => setKeyOpen(o => !o)}>
           What the colours mean
         </button>
-        <Link href="/spots" className="plist__link">
+        <Link href={spotsHref(at)} className="plist__link">
           All spots
         </Link>
         {keyOpen ? (

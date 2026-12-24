@@ -7,7 +7,7 @@ import type { PlaceRow } from '@/lib/mobile/places';
 const row = (id: string, name: string): PlaceRow => ({ id, name, hours: 'Open now', label: 'Tight', percent: 30, spoken: name, words: [name.toLowerCase()] });
 const rows = [row('weldon', 'Weldon'), row('taylor', 'Taylor'), row('talbot', 'Talbot')];
 const announced = (query: string) => {
-  const html = renderToStaticMarkup(createElement(PlaceList, { rows, loading: false, query, onPick: () => {} }));
+  const html = renderToStaticMarkup(createElement(PlaceList, { rows, at: null, loading: false, query, onPick: () => {} }));
   return /<p class="sr-only" role="status">([^<]*)<\/p>/.exec(html)?.[1];
 };
 

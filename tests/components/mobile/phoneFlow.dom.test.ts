@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screenIs, spotView } from '../../setup-dom';
+import { estimate, json, screenIs, spotView } from '../../setup-dom';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createElement, createRef, type ReactNode } from 'react';
@@ -73,11 +73,27 @@ describe('the phone list', () => {
     expect(names()).toHaveLength(4);
   });
 
+  test('while another day loads, the rows keep the day they are for; All spots opens at the new one', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-17T15:00:00Z') }); // 10 AM in Toronto
+    const user = await start();
+    const tonight = [{ ...SPOTS[1], estimate: { ...estimate(82), closesAt: '2026-12-18T04:00:00Z' } }];
+    vi.stubGlobal('fetch', vi.fn((url: string) => (url === '/api/spots' ? Promise.resolve(json({ spots: tonight })) : new Promise(() => {}))));
+    act(() => void document.dispatchEvent(new Event('visibilitychange'))); // back in view: asks again
+    await screen.findByRole('button', { name: 'Weldon, Open until 11 PM, 82% Lots of space' });
+
+    await user.click(screen.getByRole('button', { name: /Now/ }));
+    await user.click(screen.getByRole('button', { name: /^Tomorrow/ }));
+    expect(screen.getByText('Seat chances for Fri, Dec 18 at 10 AM')).toBeTruthy();
+    expect(row('Weldon').getAttribute('aria-label')).toBe('Weldon, Open until 11 PM, 82% Lots of space');
+    expect(screen.getByRole('link', { name: 'All spots' }).getAttribute('href')).toBe('/spots?at=2026-12-18T10%3A00');
+  });
+
   test('its handle focuses a row that is showing, says so when one is not, and can focus the title', () => {
     const ref = createRef<PlaceBrowserHandle>();
     const props = {
       ref,
       summaries: groupByBuilding(SPOTS),
+      viewsAt: null,
       at: null,
       loading: false,
       error: null,

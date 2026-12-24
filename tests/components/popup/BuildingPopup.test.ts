@@ -34,6 +34,7 @@ function render(over: Partial<ComponentProps<typeof BuildingPopup>> = {}): strin
     createElement(BuildingPopup, {
       buildingId: 'weldon',
       summary: weldon(open),
+      viewsAt: '2026-12-17T10:00',
       at: '2026-12-17T10:00',
       loading: false,
       error: null,
@@ -83,6 +84,11 @@ describe('the header', () => {
 
   test('a closed building says so once, with no estimate to rate', () => {
     expect(headText(render({ summary: weldon(closed) }))).toBe('D.B. Weldon Library Closed, opens tomorrow 8 AM');
+  });
+
+  test('while another day loads, the hours still read as on the day they are for; the sections move on', () => {
+    expect(headText(render({ at: '2026-12-19T10:00' }))).toContain('Open until 9 PM');
+    expect(sections.props).toMatchObject({ at: '2026-12-19T10:00' });
   });
 
   test('open, but with no chance to give', () => {

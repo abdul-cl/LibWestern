@@ -116,10 +116,10 @@ function bestOf(views: readonly SpotView[]): Estimate {
   return views.map(v => v.estimate).reduce((a, b) => (score(b) > score(a) ? b : a));
 }
 
-/** "Closed, opens 5:00 PM", with the reason if there is one. "Probably closed" where the hours themselves are a guess. */
+/** "Closed, opens 5 PM", with the reason if there is one and it is certain. */
 function closedText(e: Estimate, at: Date): string {
   const line = hoursLine(e, at);
-  return e.confidence === 'low' ? line.replace(/^Closed/, 'Probably closed') : phrase([line, ...e.why]);
+  return e.confidence === 'low' ? line : phrase([line, ...e.why]);
 }
 
 function toPlace(views: readonly SpotView[], best: Estimate, at: Date, times: ReadonlyMap<number, RoomStatus>): Place {

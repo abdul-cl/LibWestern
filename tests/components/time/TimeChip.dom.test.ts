@@ -121,6 +121,14 @@ describe('the top bar', () => {
     expect(screen.getByRole('link', { name: 'LibWestern' })).toBeTruthy();
   });
 
+  test('All spots opens at the picked time', () => {
+    const { rerender } = render(createElement(TopBar, { at: null, onAt: () => {} }));
+    const href = () => screen.getByRole('link', { name: 'All spots' }).getAttribute('href');
+    expect(href()).toBe('/spots');
+    rerender(createElement(TopBar, { at: '2026-12-18T10:00', onAt: () => {} }));
+    expect(href()).toBe('/spots?at=2026-12-18T10%3A00');
+  });
+
   test('on a phone the wordmark is plain text', () => {
     render(createElement(PhoneTopBar, { at: null, onAt: () => {} }));
     expect(screen.queryByRole('link')).toBeNull();

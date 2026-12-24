@@ -47,6 +47,7 @@ function open(x: number, y: number) {
     createElement(BuildingPopup, {
       buildingId: 'weldon',
       summary,
+      viewsAt: '2027-01-12T14:00',
       at: '2027-01-12T14:00',
       loading: false,
       error: null,
