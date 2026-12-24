@@ -33,39 +33,39 @@ describe('anchor store', () => {
     expect(store.getAnchor('weldon')).toEqual(a(10, 20));
   });
 
-  test("carries the edge pointers' boxes to the labels", () => {
+  test('carries what the edge pointers leave over to the labels', () => {
     const store = createAnchorStore();
-    expect(store.chips()).toEqual([]);
-    const boxes = [{ left: 22, top: 40, right: 100, bottom: 64 }];
-    store.setChips(boxes);
-    expect(store.chips()).toBe(boxes);
+    expect(store.rim()).toEqual({ chips: [], bottom: Infinity });
+    const chips = [{ left: 22, top: 40, right: 100, bottom: 64 }];
+    store.setRim(chips, 333);
+    expect(store.rim()).toEqual({ chips, bottom: 333 });
   });
 
-  test('announces chips laid out between frames, but not during a flush, which the anchor loop follows up itself', () => {
+  test('announces a rim laid out between frames, but not during a flush, which the anchor loop follows up itself', () => {
     const store = createAnchorStore();
     const heard = vi.fn();
-    const stop = store.onChips(heard);
-    store.subscribe(() => store.setChips([]));
+    const stop = store.onRim(heard);
+    store.subscribe(() => store.setRim([], 333));
     store.setAnchor('weldon', a(1, 1));
     store.flush();
     expect(heard).not.toHaveBeenCalled();
-    store.setChips([]); // the sheet moved, say
+    store.setRim([], 500); // the sheet moved, say
     expect(heard).toHaveBeenCalledTimes(1);
     stop();
-    store.setChips([]);
+    store.setRim([], 333);
     expect(heard).toHaveBeenCalledTimes(1);
   });
 
-  test('a subscriber that throws does not silence later chips', () => {
+  test('a subscriber that throws does not silence the rim afterwards', () => {
     const store = createAnchorStore();
     const heard = vi.fn();
-    store.onChips(heard);
+    store.onRim(heard);
     store.subscribe(() => {
       throw new Error('popup');
     });
     store.setAnchor('weldon', a(1, 1));
     expect(() => store.flush()).toThrow('popup');
-    store.setChips([]);
+    store.setRim([], 333);
     expect(heard).toHaveBeenCalledTimes(1);
   });
 

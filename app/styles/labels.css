@@ -101,7 +101,7 @@
   pointer-events: none;
 }
 
-/* Full labels lie over the dots, so near a dot a finger's tap goes to the plate it can see. */
+/* The one pointed at or chosen lies on top, then those in full. (Overlapping tap areas are sorted out in useTap.) */
 .spot-pin {
   z-index: 1;
 }

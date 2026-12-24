@@ -301,9 +301,16 @@ describe('createDeclutterer', () => {
 
   test('keeps clear of the edge pointers in the anchor store', () => {
     const { anchors, writes, update } = setup({ a: [160, 300] });
-    anchors.setChips([{ left: 22, top: 270, right: 120, bottom: 294 }]);
+    anchors.setRim([{ left: 22, top: 270, right: 120, bottom: 294 }], Infinity);
     update();
     expect(writes).toEqual({ a: ['form=dot'] });
+  });
+
+  test("a phone's sheet is the edge of the map: it cuts no plate, and labels under it take no room", () => {
+    const { anchors, writes, update } = setup({ above: [100, 300], edge: [250, 340], under: [100, 330 + 40] }, { above: { chance: 10 }, under: { chance: 90 } });
+    anchors.setRim([], 330);
+    update();
+    expect(writes).toEqual({ above: [], edge: ['form=dot'], under: [] });
   });
 
   test('phone rules keep every dot', () => {

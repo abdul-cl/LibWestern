@@ -1,5 +1,5 @@
 // Which labels on the map show in full and which shrink to a dot, so that none ever covers another. `declutter` is pure;
-// createDeclutterer runs it on the labels on the stage and writes what changed. Neither allocates per frame.
+// createDeclutterer runs it on the labels in sight and writes what changed. Neither allocates per frame.
 
 import { type AnchorStore, type Box, boxAbove, isAnchorSeen, isNear, LABEL_DOT_PX } from './anchors';
 
@@ -24,7 +24,7 @@ export interface LabelBox {
 }
 
 export interface DeclutterOptions {
-  /** The stage's size (px): a plate its edge would cut is a dot. */
+  /** The size (px) of the map in sight: a plate its edge would cut is a dot. */
   width: number;
   height: number;
   /** Boxes the labels keep clear of: the edge pointers. */
@@ -106,7 +106,7 @@ function isCovered(labels: readonly Readonly<LabelBox>[], opts: DeclutterOptions
 /**
  * Decides every label's form. The most important ones choose first: the open building, the one pointed at, then those
  * with the better seat chance, then the larger buildings. A label is full if its plate is clear of the plates and dots
- * already placed, the edge pointers and the edge of the stage; otherwise it is a dot. `labels[i].form` is the form it
+ * already placed, the edge pointers and the edge of the map; otherwise it is a dot. `labels[i].form` is the form it
  * has now, which it keeps until there is clearly room, or clearly none.
  * Fills and returns `scratch.forms`, in the order of `labels` (valid until the next call with the same scratch).
  */
@@ -131,14 +131,14 @@ export function declutter(labels: readonly Readonly<LabelBox>[], opts: Declutter
 }
 
 export interface Declutterer {
-  /** Gives every label on a `width` x `height` stage its form. Call it once a frame, after the anchors are flushed. */
+  /** Gives every label in sight on a `width` x `height` stage its form. Call it once a frame, after the anchors are flushed. */
   update(pins: ReadonlyMap<string, HTMLElement>, anchors: AnchorStore, width: number, height: number, keepDots: boolean): void;
 }
 
 /**
- * Runs declutter on the labels whose pins are on the stage and writes each new form to its pin (`data-form`, which
+ * Runs declutter on the labels in sight and writes each new form to its pin (`data-form`, which
  * labels.css draws; React sets the pin's classes, so those are left to it). `labelOf` gives a pin's label, or undefined
- * while it has not been laid out. Labels off the stage take no room and keep the form they had.
+ * while it has not been laid out. Labels out of sight take no room and keep the form they had.
  */
 export function createDeclutterer(labelOf: (pin: HTMLElement) => LabelBox | undefined): Declutterer {
   const scratch = createDeclutterScratch();
@@ -161,9 +161,10 @@ export function createDeclutterer(labelOf: (pin: HTMLElement) => LabelBox | unde
   return {
     update(pins, anchors, width, height, keepDots) {
       store = anchors;
+      const { chips, bottom } = anchors.rim();
       opts.width = width;
-      opts.height = height;
-      opts.chips = anchors.chips();
+      opts.height = Math.min(height, bottom);
+      opts.chips = chips;
       opts.keepDots = keepDots;
       labels.length = 0;
       shown.length = 0;

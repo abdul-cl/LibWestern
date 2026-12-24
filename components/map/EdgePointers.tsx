@@ -32,6 +32,8 @@ interface ChipElements {
 /** A building's chip: its elements, its place in the layout, and what was last written to it (NaN or empty: nothing yet). */
 export interface Chip extends ChipElements {
   input: EdgeInput;
+  /** The last layout in which it led a pointer. */
+  round: number;
   shown: boolean;
   x: number;
   y: number;
@@ -42,7 +44,7 @@ export interface Chip extends ChipElements {
 }
 
 export function createChip(id: string, elements: ChipElements): Chip {
-  return { ...elements, input: { id, x: 0, y: 0, behind: false }, shown: false, x: NaN, y: NaN, angle: NaN, label: null, ids: [] };
+  return { ...elements, input: { id, x: 0, y: 0, behind: false }, round: 0, shown: false, x: NaN, y: NaN, angle: NaN, label: null, ids: [] };
 }
 
 function sameIds(a: readonly string[], b: readonly string[]): boolean {
@@ -66,20 +68,25 @@ const NONE: EdgePointer[] = [];
 
 /**
  * Lays out the chips in `view`: one per study building, shown only while it leads a pointer (see lib/map/edges).
- * `chips` holds those that are mounted. Each layout is also handed to the anchor store, for the labels to keep clear of.
+ * `chips` holds those that are mounted. Each layout also goes to the anchor store, for the labels to keep clear of.
  * `onHide` hears of every chip that goes.
  */
 export function createChipLayer(view: HTMLElement, chips: ReadonlyMap<string, Chip>, anchors: AnchorStore, onHide: (id: string) => void): ChipLayer {
   // The view, in stage px, and the size of the stage it sits in.
   const box: Box = { left: 0, top: 0, right: 0, bottom: 0 };
   const stage = { width: 0, height: 0 };
+  /**
+   * Where the map in sight ends. On phones the sheet covers the rest, and the view ends a strip above it: a building in
+   * that strip is in sight and needs no chip, though chips keep out of it.
+   */
+  const sightBottom = () => (phone ? box.bottom + CONTROLS_STRIP_PX : Infinity);
   let labels: ReadonlyMap<string, MarkerLabel> = new Map();
   let phone = false;
   let compact = false;
   let pointers = NONE;
+  let round = 0;
   // Reused between layouts.
   const inputs: EdgeInput[] = [];
-  const led = new Set<string>();
   const scratch = createEdgeScratch();
   const opts: EdgeOptions = {};
 
@@ -104,9 +111,7 @@ export function createChipLayer(view: HTMLElement, chips: ReadonlyMap<string, Ch
     chip.input.x = a.x;
     chip.input.y = a.y;
     chip.input.behind = a.behind;
-    // On phones the sheet covers the bottom of the stage, and the view ends a strip above it: the map down to the sheet
-    // is in sight, the strip included (a building there needs no chip; chips just never sit in the strip).
-    chip.input.seen = isAnchorSeen(a, stage.width, phone ? box.bottom + CONTROLS_STRIP_PX : stage.height);
+    chip.input.seen = isAnchorSeen(a, stage.width, Math.min(stage.height, sightBottom()));
     inputs.push(chip.input);
   };
 
@@ -123,11 +128,10 @@ export function createChipLayer(view: HTMLElement, chips: ReadonlyMap<string, Ch
   };
 
   const show = (p: EdgePointer) => {
-    const id = p.ids[0];
-    const chip = chips.get(id);
-    const label = labels.get(id);
+    const chip = chips.get(p.ids[0]);
+    const label = labels.get(p.ids[0]);
     if (!chip || !label) return;
-    led.add(id);
+    chip.round = round;
     if (label !== chip.label || !sameIds(chip.ids, p.ids)) write(chip, label, p.ids);
     const x = onPixel(p.x - box.left);
     const y = onPixel(p.y - box.top);
@@ -161,8 +165,8 @@ export function createChipLayer(view: HTMLElement, chips: ReadonlyMap<string, Ch
     if (next) chips.get(next.ids[0])?.button.focus({ preventScroll: true });
   };
 
-  const hideIfNotLed = (chip: Chip, id: string) => {
-    if (!chip.shown || led.has(id)) return;
+  const hideUnlessLeading = (chip: Chip, id: string) => {
+    if (!chip.shown || chip.round === round) return;
     if (document.activeElement === chip.button) passFocus(id);
     chip.pin.style.visibility = 'hidden';
     chip.shown = false;
@@ -174,10 +178,10 @@ export function createChipLayer(view: HTMLElement, chips: ReadonlyMap<string, Ch
     anchors.forEach(collect);
     opts.maxChips = maxEdgeChips(stage.width);
     pointers = box.right > box.left && box.bottom > box.top ? edgePointersInto(inputs, box, opts, scratch) : NONE;
-    led.clear();
+    round++;
     for (let i = 0; i < pointers.length; i++) show(pointers[i]);
-    chips.forEach(hideIfNotLed);
-    anchors.setChips(pointers);
+    chips.forEach(hideUnlessLeading);
+    anchors.setRim(pointers, sightBottom());
   };
 
   const writeOwnName = (chip: Chip, id: string) => {
@@ -261,7 +265,7 @@ export default function EdgePointers({ phone, anchors, labels, onGo, onOver }: P
       unsubscribe();
       sizes.disconnect();
       document.fonts.removeEventListener('loadingdone', mine.remeasure);
-      anchors.setChips([]);
+      anchors.setRim([], Infinity);
       layer.current = null;
     };
   }, [anchors, leave]);

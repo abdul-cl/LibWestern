@@ -215,16 +215,25 @@ describe('keeping track', () => {
     const { anchors, layer, place, start } = setup(['weldon'], { offsetLeft: 40, offsetTop: 34, clientWidth: 760, clientHeight: 490 });
     place('weldon', 5000, 279); // level with the middle of the layer
     start();
-    expect(anchors.chips().map(({ left, top, right, bottom }) => [left, top, right, bottom].map(Math.round))).toEqual([[688, 267, 778, 291]]);
+    expect(anchors.rim().chips.map(({ left, top, right, bottom }) => [left, top, right, bottom].map(Math.round))).toEqual([[688, 267, 778, 291]]);
     place('weldon', 400, 300);
     layer.update();
-    expect(anchors.chips()).toEqual([]);
+    expect(anchors.rim().chips).toEqual([]);
+  });
+
+  test('and on a phone, where the sheet begins', () => {
+    const phone = setup(['weldon'], { clientWidth: 390, clientHeight: 280 }, { clientWidth: 390, clientHeight: 740 });
+    phone.start(true);
+    expect(phone.anchors.rim().bottom).toBe(336); // the strip for Reset view is still map
+    const desktop = setup(['weldon']);
+    desktop.start();
+    expect(desktop.anchors.rim().bottom).toBe(Infinity);
   });
 
   test('a hidden layer (the sheet covers the whole map) shows none', () => {
     const { anchors, place, start } = setup(['weldon'], { clientWidth: 0, clientHeight: 0 });
     place('weldon', 5000, 262);
     start();
-    expect(anchors.chips()).toEqual([]);
+    expect(anchors.rim().chips).toEqual([]);
   });
 });

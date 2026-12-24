@@ -33,6 +33,14 @@ export function anchorHeight(height: number, floors: number, explode: number): n
   return stackHeight(height, floors, explode) + ANCHOR_RISE;
 }
 
+/** What the edge pointers leave over for the labels. */
+export interface Rim {
+  /** The boxes their chips fill, for the labels to keep clear of. */
+  chips: ReadonlyArray<Readonly<Box>>;
+  /** Where the map in sight ends, in px down the stage: on phones the sheet covers the rest. */
+  bottom: number;
+}
+
 export interface AnchorStore {
   /** Records building `id`'s anchor (copied). True if it changed: first sight, a move, or a flag. */
   setAnchor(id: string, a: Readonly<Anchor>): boolean;
@@ -44,14 +52,14 @@ export interface AnchorStore {
   subscribe(fn: () => void): () => void;
   /** Ends a frame: tells subscribers, once, if any anchor changed since the last flush. */
   flush(): void;
-  /** The boxes the edge pointers fill, for the labels to keep clear of: set whenever EdgePointers lays them out; live and read-only. */
-  setChips(boxes: ReadonlyArray<Readonly<Box>>): void;
-  chips(): ReadonlyArray<Readonly<Box>>;
+  /** EdgePointers sets the rim whenever it lays its chips out (`chips` is kept, not copied); live and read-only to the rest. */
+  setRim(chips: Rim['chips'], bottom: number): void;
+  rim(): Readonly<Rim>;
   /**
-   * Runs `fn` when chips are laid out between frames (the phone's sheet moved, or a name changed): no frame need follow,
-   * so the labels have to be told. Returns the undo.
+   * Runs `fn` when the rim is set between frames (the phone's sheet moved, or a name changed): no frame need follow, so
+   * the labels have to be told. Returns the undo.
    */
-  onChips(fn: () => void): () => void;
+  onRim(fn: () => void): () => void;
 }
 
 /**
@@ -65,8 +73,8 @@ export function createAnchorStore(): AnchorStore {
   const anchors = new Map<string, Anchor>();
   // Replaced, never mutated, so a flush can run the list it started with while a subscriber unsubscribes.
   let listeners: ReadonlyArray<() => void> = [];
-  let chips: ReadonlyArray<Readonly<Box>> = [];
-  let chipListener: (() => void) | null = null;
+  const rim: Rim = { chips: [], bottom: Infinity };
+  let rimListener: (() => void) | null = null;
   let dirty = false;
   let flushing = false;
   // forEach hands Map.forEach one shared function (no closure per call).
@@ -110,15 +118,16 @@ export function createAnchorStore(): AnchorStore {
         flushing = false;
       }
     },
-    setChips(boxes) {
-      chips = boxes;
-      if (!flushing) chipListener?.();
+    setRim(chips, bottom) {
+      rim.chips = chips;
+      rim.bottom = bottom;
+      if (!flushing) rimListener?.();
     },
-    chips: () => chips,
-    onChips(fn) {
-      chipListener = fn;
+    rim: () => rim,
+    onRim(fn) {
+      rimListener = fn;
       return () => {
-        if (chipListener === fn) chipListener = null;
+        if (rimListener === fn) rimListener = null;
       };
     },
   };

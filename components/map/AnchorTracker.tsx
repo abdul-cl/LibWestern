@@ -20,6 +20,20 @@ export function pillCover(pinned: boolean, phone: boolean): PillCover {
   return pinned ? 'pinned' : 'preview';
 }
 
+/**
+ * Puts every label's pin on its building's anchor, but for the held one, and hides those of buildings out of sight: off
+ * the stage, or under a phone's sheet.
+ */
+export function placePins(places: readonly Place[], pins: ReadonlyMap<string, HTMLElement>, anchors: AnchorStore, heldId: string | null, width: number, height: number): void {
+  const bottom = Math.min(height, anchors.rim().bottom);
+  for (let i = 0; i < places.length; i++) {
+    const { id } = places[i];
+    const pin = pins.get(id);
+    const anchor = anchors.getAnchor(id);
+    if (pin && anchor && id !== heldId) placePin(pin, anchor, width, bottom);
+  }
+}
+
 /** Reused every frame: the projected point, and the anchor handed to the store (which copies it). */
 const projected = new THREE.Vector3();
 const scratch: Anchor = { x: 0, y: 0, onScreen: false, behind: false };
@@ -51,15 +65,17 @@ export default function AnchorTracker({ places, motions, pins, anchors, openId, 
   const phone = cover === null;
   const [labels] = useState(() => createDeclutterer(labelBoxOf));
   const get = useThree(s => s.get);
+  // The phone's sheet moved over the map, say. That moves no building, so it is not worth drawing the scene for.
   useEffect(
     () =>
-      anchors.onChips(() => {
-        const { size } = get();
-        labels.update(pins.current, anchors, size.width, size.height, phone);
+      anchors.onRim(() => {
+        const { width, height } = get().size;
+        placePins(places, pins.current, anchors, heldId, width, height);
+        labels.update(pins.current, anchors, width, height, phone);
       }),
-    [anchors, labels, pins, get, phone],
+    [places, pins, anchors, heldId, labels, get, phone],
   );
-  useFrame(({ camera, size }) => {
+  useFrame(({ camera, size: { width, height } }) => {
     camera.updateMatrixWorld(); // the controls moved it this frame; its matrices otherwise update only at render
     for (let i = 0; i < places.length; i++) {
       const p = places[i];
@@ -67,13 +83,12 @@ export default function AnchorTracker({ places, motions, pins, anchors, openId, 
       projected.set(p.x, anchorHeight(p.height, p.floors, explode), p.z).applyMatrix4(camera.matrixWorldInverse);
       const behind = projected.z >= 0; // the camera looks down its -z axis
       projected.applyMatrix4(camera.projectionMatrix);
-      anchors.setAnchor(p.id, anchorFromNdc(projected.x, projected.y, behind, size.width, size.height, scratch));
-      const pin = pins.current.get(p.id);
-      const anchor = anchors.getAnchor(p.id);
-      if (pin && anchor && p.id !== heldId) placePin(pin, anchor, size.width, size.height);
+      anchors.setAnchor(p.id, anchorFromNdc(projected.x, projected.y, behind, width, height, scratch));
     }
+    // Before the flush: an edge pointer that hides in it hands its focus to its building's label, which must show by then.
+    placePins(places, pins.current, anchors, heldId, width, height);
     anchors.flush();
-    labels.update(pins.current, anchors, size.width, size.height, phone);
+    labels.update(pins.current, anchors, width, height, phone);
   });
   return null;
 }
