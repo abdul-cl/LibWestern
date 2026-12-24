@@ -138,6 +138,23 @@ describe('chips', () => {
     expect([...narrow.classes]).toEqual(['is-compact']);
   });
 
+  test('one stands in for a label whose dot an edge of the map would cut', () => {
+    const { layer, place, start, els } = setup(['weldon']);
+    const shown = (x: number, y: number) => {
+      place('weldon', x, y);
+      layer.update();
+      return els.weldon.pin.style.visibility === 'visible';
+    };
+    place('weldon', 400, 300);
+    start();
+    expect([shown(6, 300), shown(794, 300), shown(400, 21), shown(400, 609)]).toEqual([false, false, false, false]);
+    expect([shown(5, 300), shown(795, 300), shown(400, 20), shown(400, 610)]).toEqual([true, true, true, true]);
+    // It points out past that edge.
+    place('weldon', 797, 262);
+    layer.update();
+    expect(els.weldon.pin.style.transform).toBe('translate3d(778px, 262px, 0)');
+  });
+
   test('on a phone a building just above the sheet is in sight, though chips keep out of that strip', () => {
     const { layer, place, start, els } = setup(['weldon'], { clientWidth: 390, clientHeight: 280 }, { clientWidth: 390, clientHeight: 740 });
     place('weldon', 200, 330); // the view ends at 280, the sheet begins at 336

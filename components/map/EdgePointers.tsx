@@ -1,12 +1,13 @@
 'use client';
 
 import { type CSSProperties, type RefObject, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
-import { type Anchor, type AnchorStore, type Box, isAnchorSeen, isNear, onPixel } from '@/lib/map/anchors';
+import { type Anchor, type AnchorStore, type Box, isNear, onPixel } from '@/lib/map/anchors';
 import { COMPACT_WIDTH, type EdgeInput, type EdgeOptions, type EdgePointer, createEdgeScratch, edgePointersInto, maxEdgeChips } from '@/lib/map/edges';
 import type { MarkerLabel } from '@/lib/map/markers';
 import { useCoarsePointer } from '@/lib/map/useCoarsePointer';
 import { CONTROLS_STRIP_PX, PEEK_PX } from '@/lib/mobile/layout';
 import { coverControls, coversOf } from './covers';
+import { hasLabel } from './SpotMarker';
 import { useTap } from './useTap';
 
 // Pointers to study buildings that are out of view: small chips round the rim of the map. Plain DOM inside the map stage
@@ -113,14 +114,25 @@ export function createChipLayer(view: HTMLElement, chips: ReadonlyMap<string, Ch
     return true;
   };
 
+  /** The layout takes a point inside the view for one in sight. One too near an edge for a label goes just past that edge. */
+  const moveOut = (p: EdgeInput) => {
+    const left = p.x - box.left;
+    const right = box.right - p.x;
+    const top = p.y - box.top;
+    if (left < 0 || right < 0 || top < 0 || p.y > box.bottom) return;
+    if (top < Math.min(left, right)) p.y = box.top - 1;
+    else p.x = left < right ? box.left - 1 : box.right + 1;
+  };
+
   const collect = (id: string, a: Readonly<Anchor>) => {
-    const chip = chips.get(id);
-    if (!chip) return;
-    chip.input.x = a.x;
-    chip.input.y = a.y;
-    chip.input.behind = a.behind;
-    chip.input.seen = isAnchorSeen(a, stage.width, Math.min(stage.height, sightBottom()));
-    inputs.push(chip.input);
+    const input = chips.get(id)?.input;
+    if (!input) return;
+    input.x = a.x;
+    input.y = a.y;
+    input.behind = a.behind;
+    input.seen = hasLabel(a, stage.width, Math.min(stage.height, sightBottom()));
+    if (!input.seen && !a.behind) moveOut(input);
+    inputs.push(input);
   };
 
   const write = (chip: Chip, label: MarkerLabel, ids: readonly string[]) => {
