@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { STATIC_SCHEDULES } from '@/data/hours';
 import { openState, staticLookup, type HoursLookup, type StaticSchedule } from '@/lib/hours';
 import { fromTorontoLocal } from '@/lib/time';
 
@@ -78,11 +79,16 @@ describe('openState', () => {
     expect(openState(() => 'unknown', new Date())).toMatchObject({ known: false });
   });
 
-  test('searches up to 7 days ahead for opensAt', () => {
-    const onlyLater: HoursLookup = d => (d === '2026-12-22' ? [{ from: '10:00', to: '16:00' }] : null);
-    expect(openState(onlyLater, L('2026-12-15 12:00')).opensAt).toEqual(L('2026-12-22 10:00'));
-    const tooFar: HoursLookup = d => (d === '2026-12-23' ? [{ from: '10:00', to: '16:00' }] : null);
+  test('searches up to 14 days ahead for opensAt', () => {
+    const onlyLater: HoursLookup = d => (d === '2026-12-29' ? [{ from: '10:00', to: '16:00' }] : null);
+    expect(openState(onlyLater, L('2026-12-15 12:00')).opensAt).toEqual(L('2026-12-29 10:00'));
+    const tooFar: HoursLookup = d => (d === '2026-12-30' ? [{ from: '10:00', to: '16:00' }] : null);
     expect(openState(tooFar, L('2026-12-15 12:00')).opensAt).toBeUndefined();
+  });
+
+  test('sees past the winter break from its first day', () => {
+    const at = L('2026-12-23 12:00');
+    expect(openState(staticLookup(STATIC_SCHEDULES['default-academic']), at).opensAt).toEqual(L('2027-01-04 07:30'));
   });
 
   test('multiple intervals in a day', () => {
