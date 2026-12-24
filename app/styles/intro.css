@@ -58,6 +58,8 @@
 
 /* A line of text in the empty map area: what it is waiting for, or why it stays empty. */
 .map-note {
+  padding: 0 24px;
+  text-align: center;
   position: absolute;
   inset: 0;
   display: grid;
