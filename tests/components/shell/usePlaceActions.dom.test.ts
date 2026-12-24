@@ -25,6 +25,7 @@ function onPhone(list: SheetMark) {
     snapTo: (to: SheetState) => void (at = to),
     state: () => at,
     stops: () => sheetStops(760),
+    scrollToTop: () => {},
     mark: vi.fn(() => (result.current.pinnedId === null ? { ...list, stop: at } : { stop: at, top: 1 })),
     returnTo: vi.fn((mark: SheetMark) => void (at = mark.stop)),
   } satisfies PhoneSheetHandle;

@@ -1,9 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { type CSSProperties, type Ref, useId, useState } from 'react';
+import { type CSSProperties, type Ref, useId, useRef, useState } from 'react';
 import { LEGEND_ORDER } from '@/components/Legend';
 import { spotsHref } from '@/components/spots/href';
+import { GENERIC_ERROR } from '@/lib/map/spotsState';
 import { STATUS_COLORS, statusColor } from '@/lib/map/theme';
 import { matchesWords, type PlaceRow } from '@/lib/mobile/places';
 
@@ -19,6 +20,7 @@ interface HeaderProps {
 
 /** The sheet's header: title, when the chances are for, a warning if live data is missing, and search. */
 export function PlaceListHeader({ titleRef, subtitle, error, query, onQuery, onSearchStart }: HeaderProps) {
+  const field = useRef<HTMLInputElement>(null);
   return (
     <div className="plist-head">
       {/* Focus lands here when a closed place's row is filtered out of the list. */}
@@ -31,31 +33,51 @@ export function PlaceListHeader({ titleRef, subtitle, error, query, onQuery, onS
           {error}
         </p>
       ) : null}
-      <input
-        className="plist-search"
-        type="search"
-        enterKeyHint="search"
-        autoComplete="off"
-        autoCorrect="off"
-        spellCheck={false}
-        placeholder="Search study spots"
-        aria-label="Search study spots"
-        value={query}
-        onChange={e => onQuery(e.target.value)}
-        onFocus={onSearchStart}
-        onClick={onSearchStart}
-        onKeyDown={e => {
-          // Neither key counts while it is confirming or cancelling an IME composition.
-          if (e.nativeEvent.isComposing) return;
-          // Enter shows the results (the keyboard goes away).
-          if (e.key === 'Enter') e.currentTarget.blur();
-          if (e.key === 'Escape' && query !== '') {
-            e.preventDefault();
-            e.stopPropagation();
-            onQuery('');
-          }
-        }}
-      />
+      <div className="plist-search">
+        <input
+          ref={field}
+          className="plist-search__field"
+          type="search"
+          enterKeyHint="search"
+          autoComplete="off"
+          autoCorrect="off"
+          spellCheck={false}
+          placeholder="Search study spots"
+          aria-label="Search study spots"
+          value={query}
+          onChange={e => onQuery(e.target.value)}
+          onFocus={onSearchStart}
+          onClick={onSearchStart}
+          onKeyDown={e => {
+            // Neither key counts while it is confirming or cancelling an IME composition.
+            if (e.nativeEvent.isComposing) return;
+            // Enter shows the results (the keyboard goes away).
+            if (e.key === 'Enter') e.currentTarget.blur();
+            if (e.key === 'Escape' && query !== '') {
+              e.preventDefault();
+              e.stopPropagation();
+              onQuery('');
+            }
+          }}
+        />
+        {query === '' ? null : (
+          <button
+            type="button"
+            className="plist-search__clear"
+            aria-label="Clear search"
+            // A tap leaves focus, and with it the phone's keyboard, as it was. Pressed from the keyboard it hands focus on, as it goes.
+            onMouseDown={e => e.preventDefault()}
+            onClick={e => {
+              if (e.currentTarget === document.activeElement) field.current?.focus();
+              onQuery('');
+            }}
+          >
+            <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+              <path d="m2 2 8 8M10 2l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+            </svg>
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -65,13 +87,21 @@ interface ListProps {
   /** The picked time, which All spots opens at too. */
   at: string | null;
   loading: boolean;
+  error: string | null;
   query: string;
   onPick(id: string): void;
   ref?: Ref<HTMLDivElement>;
 }
 
+/** What stands in for the rows when there are none. For a time that has no estimates, the header says what to do. */
+function emptyLine(loading: boolean, error: string | null): string {
+  if (loading) return 'Loading seat estimates';
+  if (error === null) return 'No seat estimates yet';
+  return error === GENERIC_ERROR ? 'Trying again every minute' : '';
+}
+
 /** The ranked, filtered rows, plus the colour key and the link to every spot. */
-export function PlaceList({ rows, at, loading, query, onPick, ref }: ListProps) {
+export function PlaceList({ rows, at, loading, error, query, onPick, ref }: ListProps) {
   const keyId = useId();
   const [keyOpen, setKeyOpen] = useState(false);
   const shown = rows.filter(r => matchesWords(r.words, query));
@@ -90,7 +120,7 @@ export function PlaceList({ rows, at, loading, query, onPick, ref }: ListProps) 
       </p>
       {rows.length === 0 ? (
         <p className={`psheet__empty${loading ? ' plist__loading' : ''}`} role="status">
-          {loading ? 'Loading seat estimates' : 'No seat estimates yet'}
+          {emptyLine(loading, error)}
         </p>
       ) : shown.length === 0 ? (
         <p className="psheet__empty">

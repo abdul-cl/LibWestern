@@ -3,7 +3,8 @@ import { estimate, json, screenIs, spotView } from '../../setup-dom';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createElement, createRef, type ReactNode } from 'react';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
+import MapApp from '@/components/MapApp';
 import PlaceBrowser, { type PlaceBrowserHandle } from '@/components/mobile/PlaceBrowser';
 import { groupByBuilding } from '@/lib/map/buildings';
 import { PLACE_STATE_KEY } from '@/lib/mobile/history';
@@ -79,6 +80,58 @@ describe('the phone list', () => {
     expect(names()).toHaveLength(4);
   });
 
+  test('the search can be cleared with one tap, which leaves the keyboard as it is', async () => {
+    const user = await start();
+    const clear = () => screen.getByRole('button', { name: 'Clear search' });
+    expect(screen.queryByRole('button', { name: 'Clear search' })).toBeNull();
+    await user.type(search(), 'zzz');
+    await user.click(clear()); // still typing
+    expect(names()).toHaveLength(4);
+    expect(document.activeElement).toBe(search());
+
+    await user.type(search(), 'betty{Enter}'); // looking at what it found
+    await user.click(clear());
+    expect(names()).toHaveLength(4);
+    expect(document.activeElement).not.toBe(search());
+
+    await user.type(search(), 'zzz');
+    await user.tab();
+    expect(document.activeElement).toBe(clear());
+    await user.keyboard('{Enter}'); // the button goes; focus must not go with it
+    expect(document.activeElement).toBe(search());
+  });
+
+  test('what a search finds is shown from its start, on a raised sheet', async () => {
+    // Just enough layout for the sheet to have stops, and to be moved between them.
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(760);
+    vi.spyOn(Element.prototype, 'scrollTo').mockImplementation(function (this: Element, to?: ScrollToOptions | number) {
+      this.scrollTop = (to as ScrollToOptions).top ?? 0;
+    });
+    onTestFinished(() => void vi.restoreAllMocks());
+    const user = await start();
+    const sheet = document.querySelector<HTMLElement>('.psheet')!;
+    const page = document.querySelector<HTMLElement>('.psheet__body')!;
+    await user.click(search());
+    expect(sheet.dataset.sheet).toBe('full');
+    page.scrollTop = 300;
+    await user.keyboard('l');
+    expect(page.scrollTop).toBe(0);
+
+    sheet.scrollTop = 418; // lowered by hand, with the keyboard still up
+    sheet.dispatchEvent(new Event('scroll'));
+    await waitFor(() => expect(sheet.dataset.sheet).toBe('half'));
+    await user.keyboard('a');
+    expect(sheet.dataset.sheet).toBe('full');
+  });
+
+  test('without data it says that it keeps trying, and not that there is none yet', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(json({}, 500))));
+    render(createElement(MapApp));
+    await screen.findByText("Couldn't load seat estimates");
+    expect(screen.getByText('Trying again every minute')).toBeTruthy();
+    expect(screen.queryByText('No seat estimates yet')).toBeNull();
+  });
+
   test('while another day loads, the rows keep the day they are for; All spots opens at the new one', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-17T15:00:00Z') }); // 10 AM in Toronto
     const user = await start();
@@ -105,6 +158,7 @@ describe('the phone list', () => {
       error: null,
       onPick: () => {},
       onSearchStart: () => {},
+      onSearch: () => {},
       children: ({ header, body }: { header: ReactNode; body: ReactNode }) => createElement('div', null, header, body),
     };
     render(createElement(PlaceBrowser, props));

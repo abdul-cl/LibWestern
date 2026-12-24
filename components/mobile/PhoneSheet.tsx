@@ -30,6 +30,8 @@ export interface PhoneSheetHandle {
   state(): SheetState;
   /** How much of the map the sheet covers at each stop. Measured when asked, so it is right as soon as the sheet is there. */
   stops(): SheetStops;
+  /** Shows the list under its header from the top. Beside the map the header scrolls with the list, so there is nothing to do. */
+  scrollToTop(): void;
   mark(): SheetMark;
   /** Back to a mark, at once, as Back brings back a page. */
   returnTo(mark: SheetMark): void;
@@ -241,6 +243,9 @@ export default function PhoneSheet({ view, header, children, onStateChange, ref 
       snapTo,
       state: () => (scroller.current && stops ? sheetStateAt(scroller.current.scrollTop, stops) : aim.current.stop),
       stops: () => (scroller.current ? stopsOf(measure(scroller.current)) : sheetStops(0)),
+      scrollToTop() {
+        if (scroller.current) part(scroller.current, 'body').scrollTop = 0;
+      },
       // The body scrolls or, beside the map, the whole page. The other of the two stays at 0.
       mark() {
         const el = scroller.current;

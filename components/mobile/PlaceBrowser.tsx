@@ -22,6 +22,7 @@ interface Props {
   onPick(id: string): void;
   /** Search was focused or tapped. */
   onSearchStart(): void;
+  onSearch(query: string): void;
   ref?: Ref<PlaceBrowserHandle>;
   children(parts: { header: ReactNode; body: ReactNode }): ReactNode;
 }
@@ -30,7 +31,7 @@ interface Props {
  * The phone list. It owns the search text, so typing re-renders only what the shell puts the two parts in, never the map.
  * The shell may show something else in their place (an open place); the search survives that.
  */
-export default function PlaceBrowser({ summaries, viewsAt, at, loading, error, onPick, onSearchStart, ref, children }: Props) {
+export default function PlaceBrowser({ summaries, viewsAt, at, loading, error, onPick, onSearchStart, onSearch, ref, children }: Props) {
   const [query, setQuery] = useState('');
   const title = useRef<HTMLHeadingElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -55,10 +56,15 @@ export default function PlaceBrowser({ summaries, viewsAt, at, loading, error, o
     [],
   );
 
+  const search = (q: string) => {
+    setQuery(q);
+    onSearch(q);
+  };
+
   return children({
     header: (
-      <PlaceListHeader titleRef={title} subtitle={subtitle} error={error} query={query} onQuery={setQuery} onSearchStart={onSearchStart} />
+      <PlaceListHeader titleRef={title} subtitle={subtitle} error={error} query={query} onQuery={search} onSearchStart={onSearchStart} />
     ),
-    body: <PlaceList ref={list} rows={rows} at={at} loading={loading} query={query} onPick={onPick} />,
+    body: <PlaceList ref={list} rows={rows} at={at} loading={loading} error={error} query={query} onPick={onPick} />,
   });
 }

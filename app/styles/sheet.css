@@ -209,6 +209,7 @@
 }
 
 .psheet__empty {
+  padding: 14px 0 6px;
   font-size: var(--t-section);
   color: var(--muted);
 }
