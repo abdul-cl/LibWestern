@@ -236,4 +236,12 @@ describe('keeping track', () => {
     start();
     expect(anchors.rim().chips).toEqual([]);
   });
+
+  test('a chip measured while hidden keeps its last width', () => {
+    const { layer, chips, els, start } = setup(['weldon']);
+    start();
+    els.weldon.button.offsetWidth = 0;
+    layer.remeasure();
+    expect(chips.get('weldon')?.input.width).toBe(90);
+  });
 });

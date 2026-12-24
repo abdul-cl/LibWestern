@@ -189,7 +189,8 @@ export function createChipLayer(view: HTMLElement, chips: ReadonlyMap<string, Ch
     if (label) write(chip, label, [id]);
   };
   const readWidth = (chip: Chip) => {
-    chip.input.width = chip.button.offsetWidth;
+    const w = chip.button.offsetWidth;
+    if (w > 0) chip.input.width = w; // a hidden layer measures 0
   };
   /** The layout goes by how wide each chip is with its own name on it. All are written before any is read: one reflow. */
   const remeasure = () => {
