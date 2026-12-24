@@ -29,6 +29,7 @@ export interface SceneRouter {
   dragEnd(): void;
   /** A click on the background, past the ground. */
   missed(): void;
+  /** A click on the ground, or on a building that is not a study building. */
   groundClick(e: ThreeEvent<MouseEvent>): void;
   /** The mouse is over an edge pointer (it sits above the scene): no building is hovered while it is. */
   chipOver(over: boolean): void;

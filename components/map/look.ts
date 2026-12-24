@@ -1,22 +1,37 @@
 import * as THREE from 'three';
 import { THEME } from '@/lib/map/theme';
 
-// Shared material settings and derived colours for the scene: a matte, warm architect's model.
+// How the scene's surfaces look: an architect's model in matte board, its study buildings painted and the rest left dark.
 
-/** Matte model-board finish. The polygon offset pushes faces back a touch so outline edges draw cleanly on top. */
-export const MODEL_FINISH = { roughness: 0.92, metalness: 0, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 } as const;
-
-/** Spot buildings: the same matte board, a little smoother so the warm light rolls off them. */
-export const SPOT_FINISH = { roughness: 0.78, metalness: 0, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 } as const;
+/** Every solid's finish, on a Lambert material. The offset pushes faces back a touch so outline edges draw cleanly on top. */
+export const BOARD = { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 } as const;
 
 /** Outline edges show where neighbouring faces meet at more than this angle (degrees). */
 export const EDGE_ANGLE = 20;
 
-/** Emissive intensity of spot buildings at rest (a faint inner light) and the extra added at full hover. */
-export const GLOW_REST = 0.06;
-export const GLOW_HOVER = 0.32;
+/** The outlines of the plain campus buildings: a shade lighter than their roofs. */
+export const SCENERY_EDGE = new THREE.Color(THEME.buildingEdge).lerp(new THREE.Color(THEME.muted), 0.12);
 
-export const SAND = new THREE.Color(THEME.spot);
-export const SAND_HOVER = new THREE.Color(THEME.spotHover);
-/** Outline of a sand building: the sand in shadow. */
-export const SAND_EDGE = new THREE.Color(THEME.spot).multiplyScalar(0.55);
+/** A lightened status colour, relative to the colour itself: the same hue, brighter. */
+const LIGHTENED = 1.25;
+
+/** One colour of a study building. */
+export interface Paint {
+  /** As painted. Its outline edges have this colour too, unlit, so a floor's status reads on the shaded side as well. */
+  rest: THREE.Color;
+  /** Under the pointer. */
+  light: THREE.Color;
+}
+
+const paints = new Map<string, Paint>();
+
+/** The paint for a theme or status colour: the few there are, each made once. */
+export function paintOf(color: string): Paint {
+  let paint = paints.get(color);
+  if (!paint) {
+    const rest = new THREE.Color(color);
+    paint = { rest, light: color === THEME.spot ? new THREE.Color(THEME.spotHover) : rest.clone().multiplyScalar(LIGHTENED) };
+    paints.set(color, paint);
+  }
+  return paint;
+}

@@ -14,10 +14,11 @@ import CameraRig, { CameraControls, type CampusHandle, useOpeningView } from './
 import EdgePointers from './EdgePointers';
 import Fog from './Fog';
 import Ground from './Ground';
+import type { SpotMotion } from './motion';
 import SceneryBuildings from './SceneryBuildings';
 import { stageEvents, useSceneRouter } from './sceneEvents';
-import SpotBuilding, { type SpotMotion } from './SpotBuilding';
 import SpotMarker from './SpotMarker';
+import StudyBuildings from './StudyBuildings';
 import Sun from './Sun';
 import { useStudyBuildings } from './useStudyBuildings';
 
@@ -28,14 +29,14 @@ export interface CampusCanvasProps {
   summaries: Map<string, BuildingSummary>;
   /** Filled every frame with each study building's screen anchor; the pills, the popup and edge pointers follow it. */
   anchors: AnchorStore;
-  /** The building under the pointer: it glows. */
+  /** The building under the pointer: it lightens. */
   hoveredId: string | null;
   /** The building whose popup is open: its floors come apart and its pill steps aside for the popup. */
   selectedId: string | null;
   /**
-   * That popup is pinned (a click or tap), not a hover preview. A preview's pill stays where it was, still taking the
-   * pointer, so a pointer resting on it keeps the preview open; a pinned popup's pill follows its building out of sight
-   * and lets the pointer through to the map.
+   * That popup is pinned (a click or tap), not a hover preview: the building gets the chosen one's outline. A preview's
+   * pill stays where it was, still taking the pointer, so a pointer resting on it keeps the preview open; a pinned
+   * popup's pill follows its building out of sight and lets the pointer through to the map.
    */
   pinned: boolean;
   /** The phone layout: a lighter render budget, and no popup, so no pill is covered and none is held. */
@@ -85,19 +86,16 @@ export default function CampusCanvas({ campus, summaries, anchors, hoveredId, se
         <CameraRig handle={ref} start={start} bounds={campus.bounds} places={placeById} />
         <CameraControls target={start.target} bounds={campus.bounds} coarse={coarse} onStart={router.dragStart} onEnd={router.dragEnd} />
         <Ground campus={campus} onClick={router.groundClick} />
-        <SceneryBuildings buildings={campus.buildings} />
-        {spots.map(({ id, building }) => (
-          <SpotBuilding
-            key={building.osmId}
-            id={id}
-            building={building}
-            summary={summaries.get(id)}
-            hovered={hoveredId === id}
-            selected={selectedId === id}
-            handlers={router.handlers}
-            motions={motions}
-          />
-        ))}
+        <SceneryBuildings buildings={campus.buildings} bounds={campus.bounds} onClick={router.groundClick} />
+        <StudyBuildings
+          spots={spots}
+          summaries={summaries}
+          hoveredId={hoveredId}
+          openId={selectedId}
+          chosenId={pinned ? selectedId : null}
+          handlers={router.handlers}
+          motions={motions}
+        />
         <AnchorTracker places={places} motions={motions} pins={pins} anchors={anchors} openId={selectedId} cover={cover} />
       </Canvas>
       {/* Above the canvas and the edge pointers. Pills take pointer events but let gestures through (see useTap). */}
