@@ -1,64 +1,51 @@
 'use client';
 
 import type { BuildingSummary } from '@/lib/map/buildings';
-import { bestPoint, formatTime, mainSpot, sparklinePath } from '@/lib/map/panel';
-import { THEME } from '@/lib/map/theme';
-import { bestTimeTitle } from '@/lib/map/time';
-import { useLazy } from '@/lib/map/useLazy';
+import { headlineSpot } from '@/lib/map/panel';
+import { statusColor } from '@/lib/map/theme';
+import { parseForecast } from '@/lib/map/validate';
+import { type BestTime, bestTime, bestTimeTitle, hourTicks, SLOT_GAP_PX, SLOT_MAX_PX, spokenStrip } from './bestTime';
+import LoadState from './LoadState';
 import Section from './Section';
+import { useMinute } from './useMinute';
+import { useSectionData } from './useSectionData';
 
-interface ForecastPoint {
-  at: string;
-  percent: number | null;
-  label: string;
+/** The seat chance by half hour, as bars in the status colours, with the stretch to aim for underlined. */
+function Strip({ slots, best }: Pick<BestTime, 'slots' | 'best'>) {
+  const columns = { gridTemplateColumns: `repeat(${slots.length}, minmax(0, ${SLOT_MAX_PX}px))`, columnGap: SLOT_GAP_PX };
+  return (
+    <div className="strip" role="img" aria-label={spokenStrip(slots)} style={columns}>
+      {slots.map((s, i) =>
+        s.percent === null ? null : (
+          <span key={s.start} className="strip__bar" style={{ gridColumn: i + 1, height: `${s.percent}%`, background: statusColor(s.label) }} />
+        ),
+      )}
+      {best ? <span className="strip__best" style={{ gridColumn: `${best.from + 1} / ${best.to + 1}` }} /> : null}
+      {hourTicks(slots).map(t => (
+        <span key={t.index} className="strip__tick" style={{ gridColumn: t.index + 1 }}>
+          {t.text}
+        </span>
+      ))}
+    </div>
+  );
 }
 
-function parseForecast(body: unknown): ForecastPoint[] | null {
-  const f = (body as { forecast?: unknown } | null)?.forecast;
-  return Array.isArray(f) ? (f as ForecastPoint[]) : null;
-}
-
-const W = 300;
-const H = 56;
-const PAD = 5;
-
-function Chart({ points }: { points: ForecastPoint[] }) {
-  if (points.length === 0) return <p className="pnote">No forecast</p>;
-  const best = bestPoint(points);
-  if (!best) return <p className="pnote">No forecast</p>;
-  const bx = points.length > 1 ? (best.index / (points.length - 1)) * W : 0;
-  const by = H - (best.percent / 100) * H;
+function Forecast({ spotId, at, now, open }: { spotId: string; at: string | null; now: Date; open: boolean }) {
+  const url = `/api/spots/${encodeURIComponent(spotId)}${at ? `?at=${encodeURIComponent(at)}` : ''}`;
+  const res = useSectionData(url, parseForecast, open);
+  if (res.status !== 'ready') return <LoadState res={res} what="the forecast" />;
+  const { slots, best, summary } = bestTime(res.data, at === null ? now : null);
   return (
     <>
-      <svg className="spark" viewBox={`${-PAD} ${-PAD} ${W + PAD * 2} ${H + PAD * 2}`} role="img" aria-label="Seat chance across the day">
-        <path d={sparklinePath(points, W, H)} fill="none" stroke={THEME.accent} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        <circle cx={bx} cy={by} r="4" fill={THEME.accent} stroke={THEME.panel} strokeWidth="2" />
-      </svg>
-      <p className="pnote">
-        Best around <strong>{formatTime(points[best.index].at)}</strong> (est. {best.percent}%)
-      </p>
+      <p className="besttime">{summary}</p>
+      {slots.length > 0 ? <Strip slots={slots} best={best} /> : null}
     </>
   );
 }
 
-function Forecast({ spotId, at }: { spotId: string; at: string | null }) {
-  const url = `/api/spots/${encodeURIComponent(spotId)}${at ? `?at=${encodeURIComponent(at)}` : ''}`;
-  const res = useLazy(url, parseForecast);
-  if (res.status === 'loading' || res.status === 'idle') return <p className="pnote">Loading forecast…</p>;
-  if (res.status === 'error') {
-    return (
-      <p className="pnote pnote--error">
-        Couldn&apos;t load the forecast ({res.message}).{' '}
-        <button type="button" className="plink" onClick={res.retry}>
-          Retry
-        </button>
-      </p>
-    );
-  }
-  return <Chart points={res.data} />;
-}
-
+/** When to go: the rest of the day for the floor the headline figure comes from, so the two agree. */
 export default function BestTimeSection({ summary, at }: { summary: BuildingSummary; at: string | null }) {
-  const spot = mainSpot(summary);
-  return <Section title={bestTimeTitle(at)}>{open => (open ? <Forecast spotId={spot.spot.id} at={at} /> : null)}</Section>;
+  const now = new Date(useMinute());
+  const { id } = headlineSpot(summary).spot;
+  return <Section title={bestTimeTitle(at, now)}>{open => <Forecast spotId={id} at={at} now={now} open={open} />}</Section>;
 }

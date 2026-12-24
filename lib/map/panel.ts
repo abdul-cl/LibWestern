@@ -14,41 +14,12 @@ export function mainSpot(summary: BuildingSummary): SpotView {
   return pool.reduce((a, b) => (level(b) < level(a) ? b : a));
 }
 
+/** The spot a building's headline figure comes from: its best floor. */
+export function headlineSpot(summary: BuildingSummary): SpotView {
+  return summary.views.find(v => v.estimate === summary.best) ?? mainSpot(summary);
+}
+
 export { formatTime };
-
-interface Point {
-  percent: number | null;
-}
-
-/** SVG path through the points (0-100 percent, spread over the width); null points break the line. */
-export function sparklinePath(points: Point[], width: number, height: number): string {
-  const n = points.length;
-  const parts: string[] = [];
-  let pen = false;
-  points.forEach((p, i) => {
-    if (p.percent === null) {
-      pen = false;
-      return;
-    }
-    const x = (n > 1 ? (i / (n - 1)) * width : 0).toFixed(1);
-    const y = (height - (Math.min(100, Math.max(0, p.percent)) / 100) * height).toFixed(1);
-    const next = points[i + 1];
-    if (pen) parts.push(`L${x} ${y}`);
-    else if (next && next.percent !== null) parts.push(`M${x} ${y}`);
-    else parts.push(`M${x} ${y}L${x} ${y}`); // a lone point still draws a dot
-    pen = true;
-  });
-  return parts.join('');
-}
-
-/** The highest non-null point (the earliest on a tie). */
-export function bestPoint(points: Point[]): { index: number; percent: number } | null {
-  let best: { index: number; percent: number } | null = null;
-  points.forEach((p, i) => {
-    if (p.percent !== null && (best === null || p.percent > best.percent)) best = { index: i, percent: p.percent };
-  });
-  return best;
-}
 
 const dayFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Toronto', weekday: 'short', month: 'short', day: 'numeric' });
 /** An overnight close up to this hour (Toronto, next day) reads without the day; before it, the night still counts as the evening. */
