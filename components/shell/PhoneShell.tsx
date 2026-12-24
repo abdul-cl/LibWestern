@@ -51,6 +51,7 @@ export default function PhoneShell({ at, spots, placeId, browser, sheet, onSheet
         {({ header, body }) => (
           <PhoneSheet
             ref={sheet}
+            view={placeId}
             onStateChange={onSheetState}
             header={
               placeId ? (
@@ -62,7 +63,6 @@ export default function PhoneShell({ at, spots, placeId, browser, sheet, onSheet
           >
             {placeId ? (
               <PlaceDetail
-                key={placeId}
                 buildingId={placeId}
                 summary={spots.summaries.get(placeId)}
                 at={at}
