@@ -1,13 +1,15 @@
 'use client';
 
-import { type ReactNode, type Ref, useId, useRef } from 'react';
+import { type CSSProperties, type ReactNode, type Ref, useId, useRef } from 'react';
 import PlaceSections from '@/components/place/PlaceSections';
 import { BUILDINGS } from '@/data/buildings';
+import { confidenceText } from '@/lib/confidence';
 import type { AnchorStore } from '@/lib/map/anchors';
 import type { BuildingSummary } from '@/lib/map/buildings';
-import { hoursLine, liveDataNote, mainSpot } from '@/lib/map/panel';
+import { hoursLine, liveDataNote } from '@/lib/map/panel';
 import { statusColor } from '@/lib/map/theme';
 import { viewedAt } from '@/lib/map/time';
+import type { Estimate } from '@/lib/types';
 import { useAnchoredPlacement } from './useAnchoredPlacement';
 import { useGliding } from './useGliding';
 import { usePopupFocus } from './usePopupFocus';
@@ -39,6 +41,28 @@ export function PopupFallback({ onClose }: { onClose(): void }) {
   );
 }
 
+/** The header's facts, all from one estimate so they never disagree: the hours, the seat chance, and how sure it is. */
+function Facts({ best, at }: { best: Estimate; at: string | null }) {
+  const hours = hoursLine(best, viewedAt(at, new Date()), ', ');
+  // The hours already say that it is closed, and there is no chance to give.
+  if (best.status === 'closed') return <p className="popup__hours popup__hours--closed">{hours}</p>;
+  return (
+    <>
+      <p className="popup__hours">{hours}</p>
+      {best.percent === null ? (
+        <p className="popup__none">No seat estimate</p>
+      ) : (
+        <p className="popup__chance" style={{ '--status': statusColor(best.label) } as CSSProperties}>
+          <span className="popup__figure">{best.percent}%</span>
+          <span className="popup__unseen"> seat chance, </span>
+          <span className="popup__word">{best.label}</span>
+          <span className="popup__sure">{confidenceText(best.confidence)}</span>
+        </p>
+      )}
+    </>
+  );
+}
+
 interface Props {
   buildingId: string;
   summary: BuildingSummary | undefined;
@@ -64,7 +88,7 @@ interface Props {
   onPress(): void;
 }
 
-/** A card anchored above (or below) a study building: name, hours, seat chance, then the dropdown sections. */
+/** A card beside a study building: its name, hours and seat chance, then the dropdown sections. */
 export default function BuildingPopup({ buildingId, summary, at, loading, error, pinned, coarse, glideTo, anchors, onClose, onPointerEnter, onPointerLeave, onPress }: Props) {
   const layer = useRef<HTMLDivElement>(null);
   const popup = useRef<HTMLDivElement>(null);
@@ -79,9 +103,6 @@ export default function BuildingPopup({ buildingId, summary, at, loading, error,
   usePopupFocus(popup, title, pinned, !gliding);
 
   const name = summary?.name ?? BUILDINGS.find(b => b.id === buildingId)?.name ?? buildingId;
-  const best = summary?.best;
-  const main = summary ? mainSpot(summary) : null;
-  const closable = coarse || pinned;
   return (
     <PopupLayer ref={layer}>
       {/* Positioned by useAnchoredPlacement (transform, max-height, data-side, data-tail, data-tight and two variables). */}
@@ -106,32 +127,13 @@ export default function BuildingPopup({ buildingId, summary, at, loading, error,
                   {name}
                 </h2>
                 {/* Always laid out, so pinning a preview (which shows it) never shifts the content under the pointer. */}
-                <button
-                  type="button"
-                  className={closable ? 'popup__close' : 'popup__close is-hidden'}
-                  onClick={onClose}
-                  aria-label="Close"
-                  aria-hidden={closable ? undefined : true}
-                  tabIndex={closable ? undefined : -1}
-                >
+                <button type="button" className={coarse || pinned ? 'popup__close' : 'popup__close is-hidden'} onClick={onClose} aria-label="Close">
                   <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
                     <path d="m2 2 8 8M10 2l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
                   </svg>
                 </button>
               </div>
-              {summary && best && main ? (
-                <>
-                  <p className="popup__hours">{hoursLine(main.estimate, viewedAt(at, new Date()))}</p>
-                  <div className="popup__status">
-                    <span className="badge" style={{ color: statusColor(best.label), borderColor: statusColor(best.label) }}>
-                      <span className="badge__dot" style={{ background: statusColor(best.label) }} />
-                      {best.label}
-                      {best.percent !== null ? ` · ${best.percent}%` : ''}
-                    </span>
-                    <span className="popup__conf">Estimate · confidence {best.confidence}</span>
-                  </div>
-                </>
-              ) : null}
+              {summary ? <Facts best={summary.best} at={at} /> : null}
             </header>
             <div ref={body} className="popup__body">
               {summary ? (
@@ -144,7 +146,7 @@ export default function BuildingPopup({ buildingId, summary, at, loading, error,
             </div>
           </div>
           <svg className="popup__tail" viewBox="0 0 18 9" width="18" height="9" aria-hidden="true">
-            <path d="M0 0 9 9 18 0" />
+            <path d="M0 0 7.4 7.4Q9 9 10.6 7.4L18 0" />
           </svg>
         </div>
       </div>
