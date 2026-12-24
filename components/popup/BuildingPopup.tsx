@@ -1,6 +1,6 @@
 'use client';
 
-import { type ReactNode, type Ref, useRef } from 'react';
+import { type ReactNode, type Ref, useId, useRef } from 'react';
 import PlaceSections from '@/components/place/PlaceSections';
 import { BUILDINGS } from '@/data/buildings';
 import type { AnchorStore } from '@/lib/map/anchors';
@@ -10,6 +10,7 @@ import { statusColor } from '@/lib/map/theme';
 import { viewedAt } from '@/lib/map/time';
 import { useAnchoredPlacement } from './useAnchoredPlacement';
 import { useGliding } from './useGliding';
+import { usePopupFocus } from './usePopupFocus';
 import { useShield } from './useShield';
 
 // The popup lives outside the map stage (a sibling of the map area), so wheel, drags and taps inside it never reach the
@@ -70,9 +71,12 @@ export default function BuildingPopup({ buildingId, summary, at, loading, error,
   const card = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLElement>(null);
   const body = useRef<HTMLDivElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  const titleId = useId();
   const gliding = useGliding(anchors, buildingId, glideTo);
   useAnchoredPlacement({ layerRef: layer, popupRef: popup, headRef: head, bodyRef: body }, anchors, buildingId, !gliding);
   useShield(card, onPress);
+  usePopupFocus(popup, title, pinned, !gliding);
 
   const name = summary?.name ?? BUILDINGS.find(b => b.id === buildingId)?.name ?? buildingId;
   const best = summary?.best;
@@ -86,7 +90,7 @@ export default function BuildingPopup({ buildingId, summary, at, loading, error,
           ref={card}
           className="popup__inner"
           role="dialog"
-          aria-label={`${name} seat chance`}
+          aria-labelledby={titleId}
           data-testid="popup"
           onPointerEnter={e => {
             if (e.pointerType !== 'touch') onPointerEnter();
@@ -98,7 +102,9 @@ export default function BuildingPopup({ buildingId, summary, at, loading, error,
           <div className="popup__card">
             <header ref={head} className="popup__head">
               <div className="popup__titlerow">
-                <h2 className="popup__title">{name}</h2>
+                <h2 ref={title} id={titleId} className="popup__title" tabIndex={-1}>
+                  {name}
+                </h2>
                 {/* Always laid out, so pinning a preview (which shows it) never shifts the content under the pointer. */}
                 <button
                   type="button"
