@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { cameraStart } from '@/lib/map/geometry';
-import { PHONE_QUERY } from '@/lib/mobile/layout';
+import { HALF_RATIO, PHONE_QUERY } from '@/lib/mobile/layout';
 import { CAMERA_EASE_MS, createOpening, easeStep, LABELS_AT_MS, REDUCED_FADE_MS, stepBack } from '@/lib/opening';
 
 const CUTS = ['pointerdown', 'wheel', 'keydown', 'pagehide'];
@@ -200,7 +200,8 @@ describe('intro.css keeps the other half of the time', () => {
     expect(css).toMatch(/\.map-page \{\s*animation: map-slow 1ms 1\.2s forwards;/);
   });
 
-  test('phones are the phones the app means', () => {
-    expect(css).toContain(`@media ${PHONE_QUERY} {`);
+  test('on what the app calls a phone, the line keeps clear of the half-open sheet', () => {
+    const phone = css.split(`@media ${PHONE_QUERY} {`)[1];
+    expect(phone).toMatch(new RegExp(`\\.map-note \\{\\s*bottom: ${Math.round(HALF_RATIO * 100)}%;`));
   });
 });

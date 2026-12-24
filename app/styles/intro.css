@@ -95,9 +95,10 @@
   display: none;
 }
 
-/* PHONE_QUERY (lib/mobile/layout): in the middle of the map the half-open sheet leaves in view, also before the sheet is there. */
+/* PHONE_QUERY (lib/mobile/layout): in the middle of the map above the half-open sheet (HALF_RATIO), with or without the sheet
+   there yet, so it does not move when the sheet arrives. */
 @media (max-width: 700px), (max-height: 500px) and (pointer: coarse) {
   .map-note {
-    bottom: var(--sheet-visible, 55%);
+    bottom: 55%;
   }
 }
