@@ -1,0 +1,49 @@
+import { describe, expect, test } from 'vitest';
+import { paintOf } from '@/components/map/look';
+import { slabsOf } from '@/components/map/slabs';
+import type { BuildingSummary } from '@/lib/map/buildings';
+import { SLAB_GAP, stackHeight } from '@/lib/map/geometry';
+import { statusColor, THEME } from '@/lib/map/theme';
+import type { Estimate, Label } from '@/lib/types';
+
+const estimate = (label: Label): Estimate => ({ status: 'open', percent: 50, label, confidence: 'low', why: [] });
+const summary = (...labels: Label[]): BuildingSummary => ({
+  buildingId: 'b',
+  name: 'B',
+  multiFloor: labels.length > 1,
+  floors: labels.map((label, i) => ({ floor: `${i + 1}`, level: i, spotIds: [], estimate: estimate(label), seats: 10 })),
+  best: estimate(labels[0]),
+  views: [],
+});
+const paint = (label: Label) => paintOf(statusColor(label));
+const sand = paintOf(THEME.spot);
+
+describe('slabsOf', () => {
+  test('without live data, one plain sand block', () => {
+    expect(slabsOf(12, undefined)).toEqual([{ key: 'block', y: 0, rise: 0, height: 12, top: sand, wall: sand }]);
+  });
+
+  test('a single floor shows its seat chance on the roof', () => {
+    expect(slabsOf(12, summary('Tight'))).toEqual([{ key: 'block', y: 0, rise: 0, height: 12, top: paint('Tight'), wall: sand }]);
+  });
+
+  test('several floors are slabs in their own colours, with a seam above each and a sand roof', () => {
+    const slabs = slabsOf(12, summary('Tight', 'Filling up', 'Lots of space'));
+    expect(slabs.map(s => s.wall)).toEqual([paint('Tight'), paint('Filling up'), paint('Lots of space')]);
+    expect(slabs.map(s => s.top)).toEqual([paint('Tight'), paint('Filling up'), sand]);
+    expect(slabs.map(s => s.y)).toEqual([0, 4, 8]);
+    for (const { y, height } of slabs.slice(0, 2)) expect(y + height).toBeLessThan(y + 4);
+    expect(slabs[2].y + slabs[2].height).toBeCloseTo(12, 9);
+  });
+
+  test('coming apart, the top slab rises to the height the anchors expect', () => {
+    const slabs = slabsOf(12, summary('Tight', 'Tight', 'Tight', 'Tight'));
+    expect(slabs.map(s => s.rise)).toEqual([0, SLAB_GAP, 2 * SLAB_GAP, 3 * SLAB_GAP]);
+    const top = slabs[3];
+    expect(top.y + top.rise + top.height).toBeCloseTo(stackHeight(12, 4, 1), 9);
+  });
+
+  test('very low floors keep most of their height', () => {
+    expect(slabsOf(1, summary('Tight', 'Tight'))[0].height).toBeCloseTo(0.3, 9);
+  });
+});

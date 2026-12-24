@@ -6,8 +6,8 @@ import { THEME } from '@/lib/map/theme';
 import type { MapControlsImpl } from './MapControls';
 
 /** Fog starts and ends at these multiples of the camera's distance to its target, so the fade looks alike at any zoom. */
-const FOG_NEAR = 1.35;
-const FOG_FAR = 4;
+const FOG_NEAR = 0.95;
+const FOG_FAR = 3.6;
 
 /** The fog the far map fades into, kept at the same depth relative to the view as the camera zooms. */
 export default function Fog() {

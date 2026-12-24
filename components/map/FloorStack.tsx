@@ -1,68 +1,65 @@
 'use client';
 
-import { useFrame } from '@react-three/fiber';
-import { type RefObject, useMemo, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import type * as THREE from 'three';
-import type { FloorSummary } from '@/lib/map/buildings';
-import { floorSlabs } from '@/lib/map/geometry';
-import { statusColor, THEME } from '@/lib/map/theme';
-import { GLOW_HOVER, GLOW_REST, SAND, SAND_HOVER, SPOT_FINISH } from './look';
-import type { SpotMotion } from './SpotBuilding';
+import { BOARD } from './look';
+import { type SpotMover, useSpotMotion } from './motion';
+import { useRedrawShadows } from './shadows';
+import type { Slab } from './slabs';
 
-/** Seam left between stacked floors so each still reads as its own slab when the stack is collapsed (m). */
-const SEAM = 0.35;
-
-interface Props {
-  /** The footprint extruded to a height of 1; each slab scales it. */
-  geometry: THREE.BufferGeometry;
-  height: number;
-  /** Bottom to top. */
-  floors: FloorSummary[];
-  motion: RefObject<SpotMotion>;
+/** A building's shape at a height of 1, which each of its slabs scales. */
+export interface Shell {
+  solid: THREE.BufferGeometry;
+  edges: THREE.BufferGeometry;
 }
 
-/** A multi-floor building as one slab per floor, coloured by that floor's seat chance, under a sand roof. */
-export default function FloorStack({ geometry, height, floors, motion }: Props) {
-  const count = floors.length;
-  const flush = useMemo(() => floorSlabs(height, count, 0), [height, count]);
-  const apart = useMemo(() => floorSlabs(height, count, 1), [height, count]);
-  const stack = useRef<THREE.Group>(null);
+interface Props {
+  shell: Shell;
+  slabs: Slab[];
+  mover: SpotMover;
+}
 
-  useFrame(() => {
-    const slabs = stack.current?.children;
-    if (!slabs) return;
-    const { explode, glow } = motion.current;
-    const emissive = GLOW_REST + GLOW_HOVER * glow;
-    for (let i = 0; i < slabs.length && i < count; i++) {
-      const slab = slabs[i] as THREE.Mesh;
-      slab.position.y = flush[i].y + (apart[i].y - flush[i].y) * explode;
-      if (!Array.isArray(slab.material) || slab.material.length < 2) continue;
-      const materials = slab.material as THREE.MeshStandardMaterial[];
-      materials[0].emissiveIntensity = emissive;
-      materials[1].emissiveIntensity = emissive;
-      if (i === count - 1) materials[0].color.lerpColors(SAND, SAND_HOVER, glow);
-    }
-  }, -1);
+/** A study building's slabs, which come apart when it is open. */
+export default function FloorStack({ shell, slabs, mover }: Props) {
+  const redraw = useRedrawShadows();
+  useLayoutEffect(() => {
+    redraw();
+    return redraw;
+  }, [redraw, shell, slabs.length]);
+  const drawn = useRef(0);
+  useSpotMotion(mover, ({ explode }) => {
+    if (explode === drawn.current) return;
+    drawn.current = explode;
+    redraw();
+  });
+  return slabs.map(slab => <FloorSlab key={slab.key} shell={shell} slab={slab} mover={mover} />);
+}
 
+function FloorSlab({ shell, slab, mover }: { shell: Shell; slab: Slab; mover: SpotMover }) {
+  const { y, rise, height, top, wall } = slab;
+  const group = useRef<THREE.Group>(null);
+  const topBoard = useRef<THREE.MeshLambertMaterial>(null);
+  const wallBoard = useRef<THREE.MeshLambertMaterial>(null);
+  useSpotMotion(mover, ({ explode, light }) => {
+    group.current?.position.setY(y + rise * explode);
+    topBoard.current?.color.lerpColors(top.rest, top.light, light);
+    wallBoard.current?.color.lerpColors(wall.rest, wall.light, light);
+  });
   return (
-    <group ref={stack}>
-      {floors.map((f, i) => {
-        const color = statusColor(f.estimate.label);
-        const roof = i === count - 1;
-        const { y, h } = flush[i];
-        return (
-          <mesh key={f.floor} geometry={geometry} position-y={y} scale-y={roof ? h : Math.max(h - SEAM, h * 0.6)} castShadow receiveShadow dispose={null}>
-            <meshStandardMaterial
-              attach="material-0"
-              color={roof ? THEME.spot : color}
-              emissive={roof ? THEME.spot : color}
-              emissiveIntensity={GLOW_REST}
-              {...SPOT_FINISH}
-            />
-            <meshStandardMaterial attach="material-1" color={color} emissive={color} emissiveIntensity={GLOW_REST} {...SPOT_FINISH} />
-          </mesh>
-        );
-      })}
+    <group ref={group} scale-y={height}>
+      {top === wall ? (
+        <mesh key="plain" geometry={shell.solid} castShadow receiveShadow>
+          <meshLambertMaterial ref={wallBoard} {...BOARD} />
+        </mesh>
+      ) : (
+        <mesh key="topped" geometry={shell.solid} castShadow receiveShadow>
+          <meshLambertMaterial ref={topBoard} attach="material-0" {...BOARD} />
+          <meshLambertMaterial ref={wallBoard} attach="material-1" {...BOARD} />
+        </mesh>
+      )}
+      <lineSegments geometry={shell.edges}>
+        <lineBasicMaterial color={wall.rest} />
+      </lineSegments>
     </group>
   );
 }
