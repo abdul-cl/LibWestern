@@ -6,6 +6,7 @@ import { addDaysISO, fromTorontoLocal, torontoParts } from '@/lib/time';
 import type { Label } from '@/lib/types';
 
 const HALF_HOUR_MS = 30 * 60_000;
+const HALF_DAY_MS = 24 * HALF_HOUR_MS;
 
 /** One half hour of the day's strip. */
 export interface Slot {
@@ -115,11 +116,11 @@ function clockText(ms: number): string {
   return half ? `${time} ${half}` : time;
 }
 
-/** "7 to 9 PM", "10:30 AM to noon": Toronto clock times, with AM or PM said once when they share it. */
+/** "7 to 9 PM", "10:30 AM to noon": Toronto clock times, with AM or PM said once when they share it within half a day. */
 export function clockRange(from: number, to: number): string {
   const a = clock(from);
   const b = clock(to);
-  return `${a.half !== null && a.half === b.half ? a.time : clockText(from)} to ${clockText(to)}`;
+  return `${a.half !== null && a.half === b.half && to - from < HALF_DAY_MS ? a.time : clockText(from)} to ${clockText(to)}`;
 }
 
 /** The strip in words, one stretch per status: "Lots of space 10 AM to noon, filling up noon to 2 PM". */
