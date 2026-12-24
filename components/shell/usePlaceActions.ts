@@ -7,6 +7,7 @@ import type { PlaceBrowserHandle } from '@/components/mobile/PlaceBrowser';
 import type { PopupEvent, PopupState } from '@/lib/map/popup';
 import { visibleFocusY } from '@/lib/mobile/layout';
 import { useSheetBeside } from '@/lib/mobile/usePhoneLayout';
+import { createCameraRef } from './cameraRef';
 import { usePlaceFocus } from './usePlaceFocus';
 import { usePlaceHistory } from './usePlaceHistory';
 
@@ -14,6 +15,8 @@ import { usePlaceHistory } from './usePlaceHistory';
 const TAP_FOCUS_Y = 0.68;
 /** An edge pointer clicked with a mouse glides its building to the middle of the map. */
 const CLICK_FOCUS_Y = 0.5;
+/** Input that can move the map (a drag, a zoom, Reset view). */
+const MOVES_MAP = ['pointerdown', 'wheel', 'keydown'] as const;
 
 interface Options {
   /** The phone layout is showing. */
@@ -47,7 +50,7 @@ interface PlaceActions {
 
 /** What hovering, choosing and closing a place do, on both layouts. */
 export function usePlaceActions({ phone, popup, openId, pinnedId, browser, send }: Options): PlaceActions {
-  const map = useRef<CampusHandle>(null);
+  const [map] = useState(createCameraRef);
   const mapArea = useRef<HTMLDivElement>(null);
   const sheet = useRef<PhoneSheetHandle>(null);
   // The building a camera glide is bringing into place, and where to: its popup is sized for that spot and appears as
@@ -64,11 +67,20 @@ export function usePlaceActions({ phone, popup, openId, pinnedId, browser, send 
   );
   // Glides a building into the middle of the map the sheet leaves free at half. The sheet measures itself when asked, so
   // this is right at once after a rotation, too.
-  const frame = useCallback((id: string) => {
-    const stageH = mapArea.current?.clientHeight ?? 0;
-    if (!sheet.current || stageH <= 0) return;
-    map.current?.focusBuilding(id, { screenY: visibleFocusY(stageH, stageH - sheet.current.stops().half) });
-  }, []);
+  const frame = useCallback(
+    (id: string) =>
+      map.bring(id, () => {
+        const stageH = mapArea.current?.clientHeight ?? 0;
+        return sheet.current && stageH > 0 ? visibleFocusY(stageH, stageH - sheet.current.stops().half) : null;
+      }),
+    [map],
+  );
+  useEffect(() => {
+    for (const type of MOVES_MAP) window.addEventListener(type, map.touched, { capture: true, passive: true });
+    return () => {
+      for (const type of MOVES_MAP) window.removeEventListener(type, map.touched, { capture: true });
+    };
+  }, [map]);
   // On a phone the chosen place is the pinned one, shown in the sheet at half.
   const choosePlace = useCallback(
     (id: string) => {
@@ -79,7 +91,10 @@ export function usePlaceActions({ phone, popup, openId, pinnedId, browser, send 
     },
     [send, frame],
   );
-  const closePlace = useCallback(() => send({ type: 'close' }), [send]);
+  const closePlace = useCallback(() => {
+    map.forget();
+    send({ type: 'close' });
+  }, [send, map]);
   usePlaceHistory({
     phone,
     place: pinnedId,
@@ -109,11 +124,11 @@ export function usePlaceActions({ phone, popup, openId, pinnedId, browser, send 
         return;
       }
       // A tap brings the building low on the screen first, so its popup has room above it.
-      if (touch) map.current?.focusBuilding(id, { screenY: TAP_FOCUS_Y });
+      if (touch) map.bring(id, () => TAP_FOCUS_Y);
       setGlide(touch ? { id, screenY: TAP_FOCUS_Y } : null);
       send({ type: 'pin', id });
     },
-    [send, phone, choosePlace, closePlace],
+    [send, phone, map, choosePlace, closePlace],
   );
   // A pointer at the map's edge: glide to the building, then open its popup pinned, sized for where the building lands
   // and appearing as the glide settles (with a mouse too, so it never rides in from the edge of the map).
@@ -124,11 +139,11 @@ export function usePlaceActions({ phone, popup, openId, pinnedId, browser, send 
         return;
       }
       const screenY = touch ? TAP_FOCUS_Y : CLICK_FOCUS_Y;
-      map.current?.focusBuilding(id, { screenY });
+      map.bring(id, () => screenY);
       setGlide({ id, screenY });
       send({ type: 'pin', id });
     },
-    [send, phone, choosePlace],
+    [send, phone, map, choosePlace],
   );
 
   useEffect(() => {
