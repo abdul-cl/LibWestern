@@ -63,7 +63,7 @@ function view(id: string, spot: Partial<Spot>, e: Estimate, over: Partial<SpotVi
 
 const rooms = { free: 9, total: 3, liveAvailable: true };
 const ground = view('weldon-ground', { name: 'Weldon Ground Floor', floor: 'Ground', level: 0, tip: 'Talking is fine along the main path.' }, estimate(24), { rooms });
-const fourth = view('weldon-4', { name: 'Weldon 4th Floor', floor: '4th', level: 4 }, estimate(98, { confidence: 'medium', why: ['Exam season', 'Rooms here 38% booked'] }), { rooms });
+const fourth = view('weldon-4', { name: 'Weldon 4th Floor', floor: '4th', level: 4 }, estimate(98, { confidence: 'medium', why: ['Exam season', '38% of rooms here are booked'] }), { rooms });
 const bookable = view('room-1', { name: 'Weldon Study Room 240', kind: 'bookable-room', libcal: { lid: 1349, eid: 1 } }, estimate(100));
 const summaryOf = (...views: SpotView[]): BuildingSummary => groupByBuilding(views).get('weldon')!;
 const summary = summaryOf(ground, fourth, bookable);
@@ -93,7 +93,7 @@ describe('Study rooms', () => {
   test('free rooms, then those free later, then a count of the rest', () => {
     ready();
     expect(read(section())).toBe(
-      'Study rooms 1 of 3 free Study Room 245C 10 seats free until 3:00 PM Book Study Room 240 6 seats free from noon Book 1 more is booked for the rest of the day.',
+      'Study rooms 1 of 3 free Study Room 245C 10 seats free until 3 PM Book Study Room 240 6 seats free from noon Book 1 more is booked for the rest of the day.',
     );
     expect(renderToStaticMarkup(section())).toContain('aria-label="Book Study Room 245C"');
     expect(asked()[0]).toContain('/api/rooms?lid=1349&date=2026-12-16');
@@ -101,7 +101,7 @@ describe('Study rooms', () => {
 
   test('a picked time is what counts, in the title and in the list', () => {
     ready();
-    expect(read(section('2026-12-16T13:00'))).toContain('Study rooms 2 of 3 free at 1:00 PM');
+    expect(read(section('2026-12-16T13:00'))).toContain('Study rooms 2 of 3 free at 1 PM');
     expect(read(section('2026-12-16T15:30'))).toBe('Study rooms 0 of 3 free at 3:30 PM No rooms are free for the rest of the day.');
   });
 
@@ -119,19 +119,19 @@ describe('Study rooms', () => {
   });
 
   test('a failure is one plain sentence with a way to try again', () => {
-    answer({ status: 'error', message: 'it took too long', retry: () => {} });
-    expect(read(section())).toBe("Study rooms 3 rooms Couldn't load study rooms (it took too long). Retry");
+    answer({ status: 'error', message: 'It took too long.', retry: () => {} });
+    expect(read(section())).toBe("Study rooms 3 rooms Couldn't load study rooms. It took too long. Try again");
   });
 
   test('times nobody can know are never asked for', () => {
-    expect(read(section('2026-12-16T09:00'))).toBe('Study rooms 3 rooms Room times that have already passed are not listed.');
+    expect(read(section('2026-12-16T09:00'))).toBe("Study rooms 3 rooms Past room times aren't listed.");
     expect(read(section('2026-12-24T09:00'))).toBe('Study rooms 3 rooms Room times are listed up to 7 days ahead.');
     expect(asked().every(u => u === null)).toBe(true);
   });
 
   test('the booking calendar being down leads to the booking page', () => {
     ready(false);
-    expect(read(section())).toBe("Study rooms 3 rooms Live room times aren't available right now. See the library's booking page");
+    expect(read(section())).toBe("Study rooms 3 rooms Live room times aren't available right now. Book a room on the Western Libraries site");
   });
 
   test('nothing for a place without bookable rooms', () => expect(read(createElement(RoomsSection, { summary: summaryOf(ground), at: null }))).toBe(''));
@@ -163,15 +163,15 @@ describe('Best time', () => {
   });
 
   test('a failure in its own words', () => {
-    answer({ status: 'error', message: 'check your connection', retry: () => {} });
-    expect(read(section())).toBe("Best time today Couldn't load the forecast (check your connection). Retry");
+    answer({ status: 'error', message: 'Check your connection.', retry: () => {} });
+    expect(read(section())).toBe("Best time today Couldn't load the forecast. Check your connection. Try again");
   });
 });
 
 describe('What this is based on', () => {
   test('the reasons and trust behind the headline figure, not the entrance floor’s', () => {
     expect(read(createElement(WhySection, { summary }))).toBe(
-      'What this is based on Exam season Rooms here 38% booked Fair estimate, not a headcount. It goes by the hour, the weekday and the time of term.',
+      'What this is based on Exam season 38% of rooms here are booked Fair estimate, not a headcount. It goes by the hour, the weekday and the time of term.',
     );
   });
   test('closed: its hours, or why it is shut, and no talk of estimates', () => {
@@ -219,7 +219,7 @@ describe('Try instead', () => {
 
   test('nowhere to send anyone', () => {
     answer({ status: 'ready', data: [] });
-    expect(read(section())).toBe('Try instead Nowhere else looks free at this time.');
+    expect(read(section())).toBe('Try instead Nowhere else has much space at this time.');
   });
 });
 

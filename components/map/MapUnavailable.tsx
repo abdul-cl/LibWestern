@@ -4,7 +4,7 @@ import Link from 'next/link';
 export default function MapUnavailable() {
   return (
     <div className="map-fallback" role="alert">
-      <p>This device couldn&apos;t start the 3D map, but every estimate is still listed.</p>
+      <p>The 3D map can&apos;t start on this device. Every estimate is still listed under All spots.</p>
       <Link href="/spots" className="map-fallback__link">
         All spots
       </Link>

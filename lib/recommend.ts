@@ -63,11 +63,11 @@ export function asciiSpaces(s: string): string {
 
 const clockFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Toronto', hour: 'numeric', minute: '2-digit' });
 
-/** Toronto clock time of an ISO instant: "3:00 PM", "noon", "midnight" (12:00 AM and PM are easily misread). */
+/** Toronto clock time of an ISO instant: "3 PM", "3:30 PM", "noon", "midnight" (12 AM and PM are easily misread). */
 export function formatTime(iso: string): string {
-  const text = asciiSpaces(clockFormat.format(new Date(iso)));
-  if (text === '12:00 PM') return 'noon';
-  return text === '12:00 AM' ? 'midnight' : text;
+  const text = asciiSpaces(clockFormat.format(new Date(iso))).replace(':00', '');
+  if (text === '12 PM') return 'noon';
+  return text === '12 AM' ? 'midnight' : text;
 }
 
 function locationOf(c: Candidate): LatLng {

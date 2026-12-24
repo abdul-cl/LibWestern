@@ -133,12 +133,12 @@ describe('estimateSpot', () => {
       ctx({ phase: 'final-exams', signal: { bookedRatio: 0.9, normalRatio: 0.5, hoursAhead: 0 } }),
     );
     expect(e.why).toContain('Exam season');
-    expect(e.why).toContain('Rooms here 90% booked');
+    expect(e.why).toContain('90% of rooms here are booked');
   });
 
   test('weak signal adds no booked message; regular adds no phase message', () => {
     const e = estimateSpot(spotWith(), ctx({ signal: { bookedRatio: 0.55, normalRatio: 0.5, hoursAhead: 0 } }));
-    expect(e.why.some(w => w.startsWith('Rooms here'))).toBe(false);
+    expect(e.why.some(w => w.includes('rooms here'))).toBe(false);
     expect(e.why).not.toContain('Exam season');
   });
 
@@ -178,7 +178,7 @@ describe('estimateSpot', () => {
     expect(e.status).toBe('unknown-hours');
     expect(e.confidence).toBe('medium');
     expect(e.percent).not.toBeNull();
-    expect(e.why).toContain('Hours unavailable');
+    expect(e.why).toContain('Hours unknown');
     expect(estimateSpot(spotWith({ confidence: 'medium' }), ctx({ open: unknown })).confidence).toBe('low');
     expect(estimateSpot(spotWith({ confidence: 'low' }), ctx({ open: unknown })).confidence).toBe('low');
   });
@@ -265,7 +265,7 @@ describe('estimateBookable', () => {
       percent: null,
       label: 'Unknown',
       confidence: 'low',
-      why: ['Live room data unavailable'],
+      why: ["Live bookings aren't available"],
     });
   });
   test('closed hours give the Closed estimate', () => {
@@ -283,17 +283,17 @@ describe('approximate hours', () => {
     const e = estimateSpot(spotWith({ confidence: 'high' }), ctx({ hoursApproximate: true }));
     expect(e.status).toBe('open');
     expect(e.confidence).toBe('medium');
-    expect(e.why).toContain('Hours approximate');
+    expect(e.why).toContain('Hours are approximate');
     expect(estimateSpot(spotWith({ confidence: 'medium' }), ctx({ hoursApproximate: true })).confidence).toBe('low');
     expect(estimateSpot(spotWith({ confidence: 'low' }), ctx({ hoursApproximate: true })).confidence).toBe('low');
-    expect(estimateSpot(spotWith({ confidence: 'high' }), ctx()).why).not.toContain('Hours approximate');
+    expect(estimateSpot(spotWith({ confidence: 'high' }), ctx()).why).not.toContain('Hours are approximate');
   });
 
   test('closed because the approximate hours say so: low confidence', () => {
     const opensAt = fromTorontoLocal('2026-10-15 07:30');
     const e = estimateSpot(spotWith(), ctx({ hoursApproximate: true, open: { known: true, open: false, opensAt } }));
     expect(e).toMatchObject({ status: 'closed', confidence: 'low', opensAt: opensAt.toISOString() });
-    expect(e.why).toContain('Hours approximate');
+    expect(e.why).toContain('Hours are approximate');
   });
 
   test('a spot closure is unaffected by approximate hours', () => {
@@ -305,7 +305,7 @@ describe('approximate hours', () => {
     const e = estimateSpot(spotWith({ confidence: 'high' }), ctx({ hoursApproximate: true, open: { known: false, open: false } }));
     expect(e.status).toBe('unknown-hours');
     expect(e.confidence).toBe('medium');
-    expect(e.why).toContain('Hours unavailable');
+    expect(e.why).toContain('Hours unknown');
   });
 });
 
@@ -314,12 +314,12 @@ describe('live booking reason', () => {
     estimateSpot(spotWith(), ctx({ halfHour: 20, signal: { bookedRatio, normalRatio: 0.5, hoursAhead: 0 } })).why;
 
   test('a 10 point gap from normal is worth mentioning in either direction', () => {
-    expect(why(0.6)).toContain('Rooms here 60% booked');
-    expect(why(0.4)).toContain('Rooms here 40% booked');
+    expect(why(0.6)).toContain('60% of rooms here are booked');
+    expect(why(0.4)).toContain('40% of rooms here are booked');
   });
 
   test('a smaller gap is not', () => {
-    expect(why(0.59).join()).not.toContain('Rooms here');
+    expect(why(0.59).join()).not.toContain('rooms here');
   });
 });
 

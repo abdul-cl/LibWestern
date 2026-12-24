@@ -72,22 +72,22 @@ describe('the dialog', () => {
 
 describe('the header', () => {
   test('name, hours, then the chance, its word and how sure it is', () => {
-    expect(headText(render())).toBe('D.B. Weldon Library Open until 9:00 PM 62% seat chance, Filling up Fair estimate');
+    expect(headText(render())).toBe('D.B. Weldon Library Open until 9 PM 62% seat chance, Filling up Fair estimate');
   });
 
   test('takes the hours, the figure and the word from the same estimate, the best one', () => {
     const text = headText(render({ summary: weldon(open, closed) }));
-    expect(text).toContain('Open until 9:00 PM');
+    expect(text).toContain('Open until 9 PM');
     expect(text).not.toContain('Closed');
   });
 
   test('a closed building says so once, with no estimate to rate', () => {
-    expect(headText(render({ summary: weldon(closed) }))).toBe('D.B. Weldon Library Closed, opens tomorrow 8:00 AM');
+    expect(headText(render({ summary: weldon(closed) }))).toBe('D.B. Weldon Library Closed, opens tomorrow 8 AM');
   });
 
   test('open, but with no chance to give', () => {
     const none: Estimate = { ...open, percent: null, label: 'Unknown', confidence: 'low' };
-    expect(headText(render({ summary: weldon(none) }))).toBe('D.B. Weldon Library Open until 9:00 PM No seat estimate');
+    expect(headText(render({ summary: weldon(none) }))).toBe('D.B. Weldon Library Open until 9 PM No seat estimate');
   });
 
   test('has none of the old template chrome', () => {

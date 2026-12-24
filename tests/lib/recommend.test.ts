@@ -46,7 +46,7 @@ function room(over: Partial<RoomStatus> = {}): RoomStatus {
     name: 'Room',
     capacity: 6,
     freeNow: true,
-    freeUntil: '2026-12-16T20:00:00.000Z', // 3:00 PM Toronto (EST)
+    freeUntil: '2026-12-16T20:00:00.000Z', // 3 PM Toronto (EST)
     nextFreeAt: null,
     freeBlocks: [],
     bookUrl: 'https://example.test',
@@ -65,9 +65,9 @@ function cand(id: string, bId: string, percent: number | null, over: { spot?: Pa
 
 describe('asciiSpaces', () => {
   test('replaces narrow and non-breaking spaces with plain spaces', () => {
-    expect(asciiSpaces('3:00\u202fPM')).toBe('3:00 PM');
-    expect(asciiSpaces('3:00\u00a0PM')).toBe('3:00 PM');
-    expect(asciiSpaces('3:00 PM')).toBe('3:00 PM');
+    expect(asciiSpaces('3\u202fPM')).toBe('3 PM');
+    expect(asciiSpaces('3\u00a0PM')).toBe('3 PM');
+    expect(asciiSpaces('3 PM')).toBe('3 PM');
   });
 });
 
@@ -205,7 +205,7 @@ describe('reasons', () => {
   });
 
   test('a free room can be booked until its block ends, in Toronto time', () =>
-    expect(reasonsOf(freeRoom())).toEqual(['free to book until 3:00 PM', 'talking is fine']));
+    expect(reasonsOf(freeRoom())).toEqual(['free to book until 3 PM', 'talking is fine']));
 
   test('a room free until closing at midnight', () => expect(reasonsOf(freeRoom({ freeUntil: '2026-12-17T05:00:00.000Z' }))[0]).toBe('free to book until midnight'));
 
@@ -216,8 +216,8 @@ describe('reasons', () => {
     test('the time still has a plain one', () => {
       // `format` is a getter that returns the bound function, though its type says method.
       const formatter = Intl.DateTimeFormat.prototype as unknown as { format: object };
-      vi.spyOn(formatter, 'format', 'get').mockReturnValue(() => '3:00\u202fPM');
-      expect(reasonsOf(freeRoom())[0]).toBe('free to book until 3:00 PM');
+      vi.spyOn(formatter, 'format', 'get').mockReturnValue(() => '3\u202fPM');
+      expect(reasonsOf(freeRoom())[0]).toBe('free to book until 3 PM');
     });
   });
 });

@@ -8,8 +8,8 @@ import { rankPlaces } from '@/lib/mobile/places';
 import { type Deps, getSpotsView, type SpotView } from '@/lib/service';
 import type { DayHours, Estimate, Spot } from '@/lib/types';
 
-const at = new Date('2026-12-16T20:00:00Z'); // Wed 3:00 PM Toronto
-const CLOSES = '2026-12-17T04:00:00.000Z'; // 11:00 PM Toronto
+const at = new Date('2026-12-16T20:00:00Z'); // Wed 3 PM Toronto
+const CLOSES = '2026-12-17T04:00:00.000Z'; // 11 PM Toronto
 const OPENS = '2026-12-17T12:30:00.000Z'; // Thu 7:30 AM Toronto
 
 const weldon = { id: 'weldon', name: 'D.B. Weldon Library', shortName: 'Weldon' };
@@ -53,7 +53,7 @@ const room = (eid: number, name: string, estimate: Partial<Estimate>): SpotView 
   view(weldon, { id: `room-${eid}`, name, kind: 'bookable-room', seats: 6, libcal: { lid: 1349, eid } }, estimate);
 const FREE: Partial<Estimate> = { percent: 100, label: 'Lots of space', confidence: 'high' };
 const BOOKED: Partial<Estimate> = { percent: 0, label: 'Very unlikely', confidence: 'high' };
-const NO_DATA: Partial<Estimate> = { percent: null, label: 'Unknown', why: ['Live room data unavailable'] };
+const NO_DATA: Partial<Estimate> = { percent: null, label: 'Unknown', why: ["Live bookings aren't available"] };
 
 function status(eid: number, blocks: [string, string][]): [number, RoomStatus] {
   const freeBlocks = blocks.map(([start, end]) => ({ start, end }));
@@ -73,7 +73,7 @@ describe('buildPlaces', () => {
       view(weldon, { id: 'weldon-1', name: 'Weldon Main Floor' }, { percent: 45, label: 'Filling up' }),
       view(weldon, { id: 'weldon-4', name: 'Weldon 4th Floor', floor: '4th', level: 4 }, { percent: 91 }),
     ]);
-    expect(p).toMatchObject({ id: 'weldon', name: 'D.B. Weldon Library', open: true, hours: 'Open until 11:00 PM' });
+    expect(p).toMatchObject({ id: 'weldon', name: 'D.B. Weldon Library', open: true, hours: 'Open until 11 PM' });
     expect(p.best).toMatchObject({ percent: 91, label: 'Lots of space' });
   });
 
@@ -119,7 +119,7 @@ describe('buildPlaces', () => {
       expect(p.hours).toBe('Closed, opens tomorrow 7:30 AM');
     });
     test('says when we can only guess that it is', () => {
-      const guess = { ...closed(['Hours approximate'], OPENS), confidence: 'low' as const };
+      const guess = { ...closed(['Hours are approximate'], OPENS), confidence: 'low' as const };
       expect(only([view(ucc, {}, guess)]).hours).toBe('Probably closed, opens tomorrow 7:30 AM');
     });
     test('gives the reason when there is one', () => {
@@ -161,8 +161,8 @@ describe('floors', () => {
   test('how sure and why, in plain words', () => {
     const row = (e: Partial<Estimate>) => only([view(weldon, {}, e)]).floors[0];
     expect(row({ confidence: 'medium' }).estimate).toBe('Fair estimate');
-    expect(row({ why: ['Exam season', 'Rooms here 64% booked', 'Usually busy at this hour'] }).why).toBe(
-      'Exam season, rooms here 64% booked, usually busy at this hour',
+    expect(row({ why: ['Exam season', '64% of rooms here are booked', 'Usually busy at this hour'] }).why).toBe(
+      'Exam season, 64% of rooms here are booked, usually busy at this hour',
     );
     expect(row({ why: [] }).why).toBe('Neither busy nor quiet at this hour');
   });
@@ -214,9 +214,9 @@ describe('study rooms', () => {
     );
     expect(floors).toHaveLength(1);
     expect(rooms).toMatchObject({ count: '2 of 5 free', known: true });
-    expect(rooms?.rows[0]).toEqual({ id: 'room-5', name: 'Study Room 5', seats: '6 seats', status: 'Free', hours: 'Until 8:00 PM' });
+    expect(rooms?.rows[0]).toEqual({ id: 'room-5', name: 'Study Room 5', seats: '6 seats', status: 'Free', hours: 'Until 8 PM' });
     expect(rooms?.rows.map(r => [r.name, r.status, r.hours])).toEqual([
-      ['Study Room 5', 'Free', 'Until 8:00 PM'],
+      ['Study Room 5', 'Free', 'Until 8 PM'],
       ['Study Room 3', 'Free', 'Until 4:30 PM'],
       ['Study Room 4', 'Booked', 'Free at 5:30 PM'],
       ['Study Room 2', 'Booked', 'Free at 6:30 PM'],
