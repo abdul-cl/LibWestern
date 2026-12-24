@@ -1,6 +1,6 @@
 import type { Label } from '@/lib/types';
 
-/** Warm dark palette. Mirrored as CSS variables in app/globals.css. */
+/** Warm dark palette. Mirrored as CSS variables in app/styles/tokens.css. */
 export const THEME = {
   bg: '#12100d',
   ground: '#1a1612',
@@ -26,7 +26,7 @@ export const STATUS_COLORS: Record<Label, string> = {
   'Filling up': '#e0b25c',
   Tight: '#d9895b',
   'Very unlikely': '#c4625a',
-  Closed: '#6b6157',
+  Closed: '#746a5f',
   Unknown: '#8a8072',
 };
 

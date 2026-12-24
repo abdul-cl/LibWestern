@@ -6,7 +6,7 @@ import type { MarkerLabel } from '@/lib/map/markers';
 const LABELS: Record<string, MarkerLabel> = {
   weldon: { name: 'Weldon', percent: '82%', color: '#9cbf8e', chance: 82, seats: 900, spoken: 'Weldon, 82% seat chance' },
   taylor: { name: 'Taylor', percent: '40%', color: '#e0b25c', chance: 40, seats: 500, spoken: 'Taylor, 40% seat chance' },
-  law: { name: 'Law Library', percent: null, color: '#6b6157', chance: -1, seats: 200, spoken: 'Law Library, closed' },
+  law: { name: 'Law Library', percent: null, color: '#746a5f', chance: -1, seats: 200, spoken: 'Law Library, closed' },
 };
 
 /** The page's focus, as the browser keeps it: an element that is hidden cannot take it. */

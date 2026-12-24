@@ -16,7 +16,7 @@ describe('theme', () => {
       'Filling up': '#e0b25c',
       Tight: '#d9895b',
       'Very unlikely': '#c4625a',
-      Closed: '#6b6157',
+      Closed: '#746a5f',
       Unknown: '#8a8072',
     });
   });
