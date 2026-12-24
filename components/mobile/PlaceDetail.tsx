@@ -2,6 +2,7 @@
 
 import { type CSSProperties, useMemo } from 'react';
 import { BUILDINGS } from '@/data/buildings';
+import { useMinute } from '@/components/panel/useMinute';
 import PlaceSections from '@/components/place/PlaceSections';
 import type { BuildingSummary } from '@/lib/map/buildings';
 import { confidenceText } from '@/lib/confidence';
@@ -9,15 +10,20 @@ import { liveDataNote } from '@/lib/map/panel';
 import { statusColor } from '@/lib/map/theme';
 import { placeFacts } from '@/lib/mobile/places';
 
-interface Props {
+interface HeaderProps {
   buildingId: string;
   summary: BuildingSummary | undefined;
-  at: string | null;
-  /** /api/spots is still answering the first time for this `at`. */
-  loading: boolean;
+  /** The time the summary is for; it lags behind the picked one while that one's estimates load. */
+  viewsAt: string | null;
   /** Why /api/spots has no data, if it failed. */
   error: string | null;
   onBack(): void;
+}
+
+interface Props extends Pick<HeaderProps, 'summary' | 'error'> {
+  at: string | null;
+  /** /api/spots is still answering the first time for this `at`. */
+  loading: boolean;
   onPick(buildingId: string): void;
   /** Which buildings Try instead may open (the ones on the map). */
   canPick?: (buildingId: string) => boolean;
@@ -27,9 +33,10 @@ interface Props {
  * The sheet's header for an open place: back to the list, the full name (focused on opening), the hours, the chance, and
  * a warning when that chance is from data a failed refresh left behind (with no data at all, the body says why instead).
  */
-export function PlaceDetailHeader({ buildingId, summary, at, error, onBack }: Pick<Props, 'buildingId' | 'summary' | 'at' | 'error' | 'onBack'>) {
+export function PlaceDetailHeader({ buildingId, summary, viewsAt, error, onBack }: HeaderProps) {
   const name = summary?.name ?? BUILDINGS.find(b => b.id === buildingId)?.name ?? buildingId;
-  const facts = useMemo(() => (summary ? placeFacts(summary, at) : null), [summary, at]);
+  const minute = useMinute();
+  const facts = useMemo(() => (summary ? placeFacts(summary, viewsAt, new Date(minute)) : null), [summary, viewsAt, minute]);
   return (
     <div className="pdetail-head">
       <button type="button" className="pdetail-head__back" aria-label="Back to study spots" onClick={onBack}>

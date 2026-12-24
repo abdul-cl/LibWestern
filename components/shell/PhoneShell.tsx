@@ -58,6 +58,7 @@ export default function PhoneShell({ at, spots, placeId, browser, sheet, onSheet
       <PlaceBrowser
         ref={browser}
         summaries={spots.summaries}
+        viewsAt={spots.viewsAt}
         at={at}
         loading={spots.loading}
         error={spots.error}
@@ -71,23 +72,14 @@ export default function PhoneShell({ at, spots, placeId, browser, sheet, onSheet
             onStateChange={followSheet}
             header={
               placeId ? (
-                <PlaceDetailHeader buildingId={placeId} summary={spots.summaries.get(placeId)} at={at} error={spots.error} onBack={onClose} />
+                <PlaceDetailHeader buildingId={placeId} summary={spots.summaries.get(placeId)} viewsAt={spots.viewsAt} error={spots.error} onBack={onClose} />
               ) : (
                 header
               )
             }
           >
             {placeId ? (
-              <PlaceDetail
-                buildingId={placeId}
-                summary={spots.summaries.get(placeId)}
-                at={at}
-                loading={spots.loading}
-                error={spots.error}
-                onBack={onClose}
-                onPick={onPick}
-                canPick={canPick}
-              />
+              <PlaceDetail summary={spots.summaries.get(placeId)} at={at} loading={spots.loading} error={spots.error} onPick={onPick} canPick={canPick} />
             ) : (
               body
             )}

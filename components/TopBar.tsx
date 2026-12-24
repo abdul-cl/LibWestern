@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import Brand from '@/components/brand/Brand';
+import { spotsHref } from '@/components/spots/href';
 import TimeChip from '@/components/time/TimeChip';
 
 interface Props {
@@ -19,7 +20,7 @@ export default function TopBar({ at, onAt, error }: Props) {
       <Brand link />
       <div className="topbar-right">
         <TimeChip at={at} onAt={onAt} />
-        <Link href="/spots" className="link" aria-current={pathname === '/spots' ? 'page' : undefined}>
+        <Link href={spotsHref(at)} className="link" aria-current={pathname === '/spots' ? 'page' : undefined}>
           All spots
         </Link>
       </div>

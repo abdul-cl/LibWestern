@@ -36,7 +36,7 @@ export interface SpotMover extends Mover {
 /** Easing rate (per second): about 300 ms to settle. */
 const RATE = 10;
 /** Longest step taken (s). With on-demand rendering the first frame after a pause reports the whole pause. */
-const MAX_STEP = 1 / 30;
+export const MAX_STEP = 1 / 30;
 
 export function createSpotMover(): SpotMover {
   const motion: SpotMotion = { explode: 0, light: 0, outline: 0 };

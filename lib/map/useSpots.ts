@@ -5,7 +5,6 @@ import { groupByBuilding, type BuildingSummary } from '@/lib/map/buildings';
 import { FetchError, fetchJson } from '@/lib/map/fetchJson';
 import { GENERIC_ERROR, httpErrorMessage, initialSpotsState, presentSpots, spotsReducer } from '@/lib/map/spotsState';
 import { parseSpotsBody } from '@/lib/map/validate';
-import type { SpotView } from '@/lib/service';
 
 const POLL_MS = 60_000;
 
@@ -14,12 +13,12 @@ export function spotsUrl(at: string | null): string {
 }
 
 export interface UseSpots {
-  views: SpotView[];
   summaries: Map<string, BuildingSummary>;
-  at: string | null;
+  /** The time the summaries are for. It lags behind the picked one while that one's estimates load. */
+  viewsAt: string | null;
   loading: boolean;
   error: string | null;
-  /** `views` still belong to the previously picked time; show them as loading. */
+  /** The summaries are still for the previously picked time; show them as loading. */
   stale: boolean;
 }
 
@@ -83,7 +82,7 @@ export function useSpots(at: string | null): UseSpots {
     };
   }, [at]);
 
-  const { views, loading, error, stale } = presentSpots(state, at);
+  const { views, viewsAt, loading, error, stale } = presentSpots(state, at);
   const summaries = useMemo(() => groupByBuilding(views), [views]);
-  return { views, summaries, at, loading, error, stale };
+  return { summaries, viewsAt, loading, error, stale };
 }

@@ -204,6 +204,19 @@ describe('the opening, seen from the camera', () => {
     expect(distance()).toBeCloseTo(HOME, 6);
   });
 
+  test('a glide sets off gently, however long the map rested before it', async () => {
+    const { camera, handle } = await openMap();
+    run(5000); // the first frame after a rest reports the whole rest
+    const at = [camera.position.clone()];
+    act(() => handle.current?.focusBuilding('weldon'));
+    for (let ms = 0; ms < 1000; ms += FRAME_MS) {
+      run(FRAME_MS);
+      at.push(camera.position.clone());
+    }
+    const steps = at.slice(1).map((p, i) => p.distanceTo(at[i]));
+    expect(Math.max(...steps)).toBeLessThan(at[0].distanceTo(at.at(-1)!) * 0.3);
+  });
+
   test('coming back to the map finds it in the opening view at once', async () => {
     await openMap();
     run(2000);

@@ -1,6 +1,7 @@
 'use client';
 
 import { type CSSProperties, type ReactNode, type Ref, useId, useRef } from 'react';
+import { useMinute } from '@/components/panel/useMinute';
 import PlaceSections from '@/components/place/PlaceSections';
 import { BUILDINGS } from '@/data/buildings';
 import { confidenceText } from '@/lib/confidence';
@@ -43,7 +44,7 @@ export function PopupFallback({ onClose }: { onClose(): void }) {
 
 /** The header's facts, all from one estimate so they never disagree: the hours, the seat chance, and how sure it is. */
 function Facts({ best, at }: { best: Estimate; at: string | null }) {
-  const hours = hoursLine(best, viewedAt(at, new Date()));
+  const hours = hoursLine(best, viewedAt(at, new Date(useMinute())));
   // The hours already say that it is closed, and there is no chance to give.
   if (best.status === 'closed') return <p className="popup__hours popup__hours--closed">{hours}</p>;
   return (
@@ -66,6 +67,8 @@ function Facts({ best, at }: { best: Estimate; at: string | null }) {
 interface Props {
   buildingId: string;
   summary: BuildingSummary | undefined;
+  /** The time the summary is for; it lags behind `at` while a newly picked time loads. */
+  viewsAt: string | null;
   at: string | null;
   /** /api/spots is still answering the first time for this `at`. */
   loading: boolean;
@@ -93,7 +96,7 @@ interface Props {
 }
 
 /** A card beside a study building: its name, hours and seat chance, then the dropdown sections. */
-export default function BuildingPopup({ buildingId, summary, at, loading, error, pinned, coarse, glideTo, anchors, onClose, onPointerEnter, onPointerLeave, onPress, onPick, canPick }: Props) {
+export default function BuildingPopup({ buildingId, summary, viewsAt, at, loading, error, pinned, coarse, glideTo, anchors, onClose, onPointerEnter, onPointerLeave, onPress, onPick, canPick }: Props) {
   const layer = useRef<HTMLDivElement>(null);
   const popup = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
@@ -138,7 +141,7 @@ export default function BuildingPopup({ buildingId, summary, at, loading, error,
                     </svg>
                   </button>
                 </div>
-                {summary ? <Facts best={summary.best} at={at} /> : null}
+                {summary ? <Facts best={summary.best} at={viewsAt} /> : null}
               </header>
               <div ref={body} className="popup__body">
                 {summary ? (

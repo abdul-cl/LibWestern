@@ -101,10 +101,10 @@ export interface PlaceRow extends PlaceFacts {
   words: string[];
 }
 
-function chanceText({ hours, label, percent }: PlaceFacts): string | null {
+function chanceText({ label, percent }: PlaceFacts): string | null {
   if (percent !== null) return `${percent}% ${label}`;
   if (label === 'Unknown') return 'no seat estimate';
-  return hours.startsWith(label) ? null : label;
+  return label === 'Closed' ? null : label; // the hours say it is closed
 }
 
 /** The ranked rows of the list. */

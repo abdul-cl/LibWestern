@@ -79,6 +79,11 @@ describe('hoursLine', () => {
     expect(hoursLine({ status: 'closed', opensAt: '2027-03-15T12:00:00Z' }, sat)).toBe('Closed, opens Mon, Mar 15, 8 AM');
   });
   test('closed with no known opening', () => expect(hoursLine({ status: 'closed' }, now)).toBe('Closed'));
+  test('closed by hours that are a guess', () => {
+    expect(hoursLine({ status: 'closed', opensAt: '2026-12-17T22:00:00Z', confidence: 'low' }, now)).toBe('Probably closed, opens 5 PM');
+    expect(hoursLine({ status: 'closed', confidence: 'low' }, now)).toBe('Probably closed');
+    expect(hoursLine({ status: 'open', closesAt: '2026-12-18T02:00:00Z', confidence: 'low' }, now)).toBe('Open until 9 PM');
+  });
   test('unknown hours', () => expect(hoursLine({ status: 'unknown-hours' }, now)).toBe('Hours unknown'));
 });
 

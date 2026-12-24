@@ -2,6 +2,7 @@
 
 import { type ReactNode, type Ref, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { PlaceList, PlaceListHeader } from '@/components/mobile/PlaceList';
+import { useMinute } from '@/components/panel/useMinute';
 import type { BuildingSummary } from '@/lib/map/buildings';
 import { listSubtitle, placeRows } from '@/lib/mobile/places';
 
@@ -13,6 +14,8 @@ export interface PlaceBrowserHandle {
 
 interface Props {
   summaries: Map<string, BuildingSummary>;
+  /** The time the summaries are for; it lags behind `at` while a newly picked time loads. */
+  viewsAt: string | null;
   at: string | null;
   loading: boolean;
   error: string | null;
@@ -27,12 +30,13 @@ interface Props {
  * The phone list. It owns the search text, so typing re-renders only what the shell puts the two parts in, never the map.
  * The shell may show something else in their place (an open place); the search survives that.
  */
-export default function PlaceBrowser({ summaries, at, loading, error, onPick, onSearchStart, ref, children }: Props) {
+export default function PlaceBrowser({ summaries, viewsAt, at, loading, error, onPick, onSearchStart, ref, children }: Props) {
   const [query, setQuery] = useState('');
   const title = useRef<HTMLHeadingElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  // Both are worked out once per data refresh, not on every keystroke.
-  const rows = useMemo(() => placeRows(summaries.values(), at), [summaries, at]);
+  // Not worked out on every keystroke, but every minute, since "tomorrow" turns into today overnight.
+  const minute = useMinute();
+  const rows = useMemo(() => placeRows(summaries.values(), viewsAt, new Date(minute)), [summaries, viewsAt, minute]);
   const subtitle = useMemo(() => listSubtitle(at), [at]);
 
   useImperativeHandle(
@@ -54,6 +58,6 @@ export default function PlaceBrowser({ summaries, at, loading, error, onPick, on
     header: (
       <PlaceListHeader titleRef={title} subtitle={subtitle} error={error} query={query} onQuery={setQuery} onSearchStart={onSearchStart} />
     ),
-    body: <PlaceList ref={list} rows={rows} loading={loading} query={query} onPick={onPick} />,
+    body: <PlaceList ref={list} rows={rows} at={at} loading={loading} query={query} onPick={onPick} />,
   });
 }
