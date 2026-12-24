@@ -67,7 +67,13 @@ function isView(v: unknown): boolean {
 
 const isRoomCount = (v: unknown): boolean => isObj(v) && isNum(v.free) && isNum(v.total) && isBool(v.liveAvailable);
 const isRecommendation = (v: unknown): boolean =>
-  isObj(v) && isStr(v.spotId) && isStr(v.reason) && isNum(v.score) && (v.walkMinutes === null || isNum(v.walkMinutes));
+  isObj(v) &&
+  isStr(v.spotId) &&
+  isStr(v.name) &&
+  isStr(v.buildingId) &&
+  isNum(v.score) &&
+  (v.walkMinutes === null || isNum(v.walkMinutes)) &&
+  listOf(v.reasons, isStr);
 
 /** The spot without any optional part that is malformed: the spot itself is still worth showing. */
 function tidyView(view: SpotView): SpotView {

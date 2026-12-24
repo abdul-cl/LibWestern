@@ -19,7 +19,7 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image" },
 };
 
-// Every page can be pinch-zoomed (the /check data table is the map's accessible alternative); the map page alone turns
+// Every page can be pinch-zoomed (the All spots page is the map's accessible alternative); the map page alone turns
 // page zoom off in its own viewport export (app/page.tsx).
 export const viewport: Viewport = {
   width: "device-width",

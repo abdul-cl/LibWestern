@@ -81,12 +81,12 @@ describe('labelName', () => {
 });
 
 describe('liveDataNote', () => {
-  test('loading with no error', () => expect(liveDataNote(true, null)).toBe('Loading live data…'));
-  test('generic failures', () => {
-    expect(liveDataNote(false, null)).toBe('Live data unavailable — try again in a minute.');
-    expect(liveDataNote(false, 'Live data unavailable')).toBe('Live data unavailable — try again in a minute.');
-    expect(liveDataNote(false, 'Live data timed out')).toBe('Live data unavailable — try again in a minute.');
+  test('waiting, then failed', () => {
+    expect(liveDataNote(true, null)).toBe('Loading seat estimates');
+    expect(liveDataNote(false, null)).toBe("Couldn't load seat estimates");
   });
-  test('an API message is shown as is', () => expect(liveDataNote(false, 'at must be from yesterday to 30 days ahead')).toBe('at must be from yesterday to 30 days ahead'));
-  test('an error wins over loading', () => expect(liveDataNote(true, 'at must be from yesterday to 30 days ahead')).toBe('at must be from yesterday to 30 days ahead'));
+  test('a known reason wins, even while asking again', () => {
+    expect(liveDataNote(false, 'Pick a time from yesterday to 30 days ahead')).toBe('Pick a time from yesterday to 30 days ahead');
+    expect(liveDataNote(true, 'Pick a time from yesterday to 30 days ahead')).toBe('Pick a time from yesterday to 30 days ahead');
+  });
 });

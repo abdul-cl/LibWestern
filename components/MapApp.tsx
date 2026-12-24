@@ -78,6 +78,7 @@ export default function MapApp() {
             openId={openId}
             pinned={popup.mode === 'pinned'}
             glideTo={glideTo}
+            onGoTo={onGoTo}
             send={send}
             onClose={closePlace}
             onResetView={resetView}

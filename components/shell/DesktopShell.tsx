@@ -20,6 +20,8 @@ interface Props {
   pinned: boolean;
   /** Where a camera glide is taking that building, if one is (see BuildingPopup). */
   glideTo: number | null;
+  /** Opens another building, gliding to it first (see CampusCanvas). */
+  onGoTo(id: string, touch: boolean): void;
   send(e: PopupEvent): void;
   onClose(): void;
   /** Null while there is no view to reset: the map is still loading, or could not start. */
@@ -27,13 +29,16 @@ interface Props {
 }
 
 /** What the desktop layout puts over the map: the building popup, the key, Reset view and the map credit. */
-export default function DesktopShell({ at, spots, anchors, openId, pinned, glideTo, send, onClose, onResetView }: Props) {
+export default function DesktopShell({ at, spots, anchors, openId, pinned, glideTo, onGoTo, send, onClose, onResetView }: Props) {
   const coarse = useCoarsePointer();
   const enterPopup = useCallback(() => send({ type: 'enterPopup' }), [send]);
   const leavePopup = useCallback(() => send({ type: 'leavePopup' }), [send]);
   const pressPopup = useCallback(() => {
     if (openId) send({ type: 'pin', id: openId });
   }, [send, openId]);
+  // Try instead: a suggested place opens like an edge pointer does, gliding there first.
+  const pick = useCallback((id: string) => onGoTo(id, coarse), [onGoTo, coarse]);
+  const canPick = useCallback((id: string) => spots.summaries.has(id), [spots.summaries]);
 
   return (
     <>
@@ -54,6 +59,8 @@ export default function DesktopShell({ at, spots, anchors, openId, pinned, glide
             onPointerEnter={enterPopup}
             onPointerLeave={leavePopup}
             onPress={pressPopup}
+            onPick={pick}
+            canPick={canPick}
           />
         </ErrorBoundary>
       ) : null}
