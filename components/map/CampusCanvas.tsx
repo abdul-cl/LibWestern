@@ -85,7 +85,7 @@ export default function CampusCanvas({ campus, summaries, anchors, hoveredId, se
         <CameraRig handle={ref} start={start} bounds={campus.bounds} places={placeById} />
         <CameraControls target={start.target} bounds={campus.bounds} coarse={coarse} onStart={router.dragStart} onEnd={router.dragEnd} />
         <Ground campus={campus} onClick={router.groundClick} />
-        <SceneryBuildings buildings={campus.buildings} />
+        <SceneryBuildings buildings={campus.buildings} bounds={campus.bounds} onClick={router.groundClick} />
         {spots.map(({ id, building }) => (
           <SpotBuilding
             key={building.osmId}
