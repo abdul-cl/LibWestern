@@ -14,7 +14,7 @@ const props = { at: null, onAt: () => {} };
  */
 function boxes(markup: string): string {
   return (/<header.*<\/header>/.exec(markup)?.[0] ?? '')
-    .replace(/<div [^>]*hidden=""><\/div>|<p class="stale"[^>]*><\/p>/g, '')
+    .replace(/<div [^>]*hidden=""><\/div>|<p class="topbar-note"[^>]*><\/p>/g, '')
     .replace(/<(\/?)(?:a|button|span)\b/g, '<$1i')
     .replace(/ (?!(?:class|width|height|viewBox|d)=)[\w-]+="[^"]*"/g, '');
 }

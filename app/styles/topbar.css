@@ -95,6 +95,16 @@
   box-shadow: none;
 }
 
+/* It eases in: during the opening along with the labels (intro.css), not over a map that is still black. */
+.topbar-note:not(:empty) {
+  animation: opening-fade var(--opening-labels) ease-out;
+}
+
+:is([data-opening='loading'], [data-opening='map']) .topbar-note {
+  opacity: 0;
+  animation: none;
+}
+
 /* The open time panel covers all but its two ends. */
 .topbar:has(.time-panel:not([hidden])) .topbar-note {
   opacity: 0;
