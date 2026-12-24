@@ -84,29 +84,30 @@ function toFloorRow(v: SpotView): Omit<FloorRow, 'same'> {
   };
 }
 
-function toRoomRow(v: SpotView, at: Date, times: ReadonlyMap<number, RoomStatus>): RoomRow {
+/** A room as it stands at `at`, with its turn in the list: the lower the number, the sooner it comes. */
+function toRoomRow(v: SpotView, at: Date, times: ReadonlyMap<number, RoomStatus>): [RoomRow, number] {
   const { percent, status, why } = v.estimate;
   const row = { id: v.spot.id, name: nameWithin(v.spot.name, v.building), seats: `${v.spot.seats} seats` };
-  if (status === 'closed') return { ...row, status: 'Closed', hours: phrase(why) };
-  if (percent === null) return { ...row, status: 'Unknown', hours: '' };
+  if (status === 'closed') return [{ ...row, status: 'Closed', hours: phrase(why) }, Infinity];
+  if (percent === null) return [{ ...row, status: 'Unknown', hours: '' }, Infinity];
 
-  const free = percent > 0;
   const found = v.spot.libcal && times.get(v.spot.libcal.eid);
   const { until, next } = found ? roomStatusAt(found, at) : { until: null, next: null };
-  if (free) return { ...row, status: 'Free', hours: until ? `Until ${formatTime(until)}` : '' };
-  return { ...row, status: 'Booked', hours: next ? `Free at ${formatTime(next)}` : found ? 'No free times left' : '' };
+  if (percent > 0) return [{ ...row, status: 'Free', hours: until ? `Until ${formatTime(until)}` : '' }, until ? -Date.parse(until) : -Infinity];
+  const hours = next ? `Free at ${formatTime(next)}` : found ? 'Rest of the day' : '';
+  return [{ ...row, status: 'Booked', hours }, next ? Date.parse(next) : Infinity];
 }
 
+/** As in the popup: the rooms free longest, then the ones that come free soonest, then the rest. */
 function toRooms(views: readonly SpotView[], at: Date, times: ReadonlyMap<number, RoomStatus>): Rooms | null {
   if (views.length === 0) return null;
-  const rows = views.map(v => toRoomRow(v, at, times));
-  const free = rows.filter(r => r.status === 'Free');
+  const rows = views
+    .map(v => toRoomRow(v, at, times))
+    .sort(([, a], [, b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([row]) => row);
+  const free = rows.filter(r => r.status === 'Free').length;
   const known = rows.some(r => r.status !== 'Unknown');
-  return {
-    rows: [...free, ...rows.filter(r => r.status !== 'Free')],
-    count: known ? `${free.length} of ${rows.length} free` : `${rows.length} rooms`,
-    known,
-  };
+  return { rows, count: known ? `${free} of ${rows.length} free` : `${rows.length} rooms`, known };
 }
 
 /** The estimate that stands for a building: the best chance, else one that knows when the building opens. */

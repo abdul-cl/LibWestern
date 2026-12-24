@@ -134,6 +134,15 @@ describe('/spots', () => {
     expect(text).toContain('Booked Free at 4:00 PM');
   });
 
+  test("in the evening, room times still come from the campus day, not tomorrow's UTC date", async () => {
+    const evening = new Date('2026-12-17T00:15:00Z'); // Wed 7:15 PM Toronto
+    vi.setSystemTime(evening);
+    await serve({ now: () => evening });
+    const text = textOf(await render());
+    expect(vi.mocked(getRooms).mock.calls.map(([, dateISO]) => dateISO)).toEqual(['2026-12-16', '2026-12-16', '2026-12-16']);
+    expect(text).toContain('Free Until 8:00 PM');
+  });
+
   test('without live bookings the rooms are listed and the gap is explained', async () => {
     await serve({ fetchGrid: async () => ({ ok: false, reason: 'HTTP 500 from calendar.lib.uwo.ca' }) });
     const text = textOf(await render());

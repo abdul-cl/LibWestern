@@ -194,26 +194,33 @@ describe('study rooms', () => {
 
   test('a building without rooms has none', () => expect(only([floor]).rooms).toBeNull());
 
-  test('free rooms first, with the times they change', () => {
+  test('free longest first, then free soonest, then booked for good', () => {
     const { rooms, floors } = only(
       [
         floor,
         room(1, 'Weldon Study Room 1', BOOKED),
-        room(2, 'Weldon Study Room 2', FREE),
-        room(3, 'Weldon Study Room 3', BOOKED),
+        room(2, 'Weldon Study Room 2', BOOKED),
+        room(3, 'Weldon Study Room 3', FREE),
+        room(4, 'Weldon Study Room 4', BOOKED),
+        room(5, 'Weldon Study Room 5', FREE),
       ],
       [
-        status(1, [['2026-12-16T22:30:00.000Z', '2026-12-16T23:00:00.000Z']]),
-        status(2, [['2026-12-16T19:00:00.000Z', '2026-12-16T21:30:00.000Z']]),
-        status(3, []),
+        status(1, []),
+        status(2, [['2026-12-16T23:30:00.000Z', '2026-12-17T01:00:00.000Z']]),
+        status(3, [['2026-12-16T19:00:00.000Z', '2026-12-16T21:30:00.000Z']]),
+        status(4, [['2026-12-16T22:30:00.000Z', '2026-12-16T23:00:00.000Z']]),
+        status(5, [['2026-12-16T19:00:00.000Z', '2026-12-17T01:00:00.000Z']]),
       ],
     );
     expect(floors).toHaveLength(1);
-    expect(rooms).toMatchObject({ count: '1 of 3 free', known: true });
-    expect(rooms?.rows).toEqual([
-      { id: 'room-2', name: 'Study Room 2', seats: '6 seats', status: 'Free', hours: 'Until 4:30 PM' },
-      { id: 'room-1', name: 'Study Room 1', seats: '6 seats', status: 'Booked', hours: 'Free at 5:30 PM' },
-      { id: 'room-3', name: 'Study Room 3', seats: '6 seats', status: 'Booked', hours: 'No free times left' },
+    expect(rooms).toMatchObject({ count: '2 of 5 free', known: true });
+    expect(rooms?.rows[0]).toEqual({ id: 'room-5', name: 'Study Room 5', seats: '6 seats', status: 'Free', hours: 'Until 8:00 PM' });
+    expect(rooms?.rows.map(r => [r.name, r.status, r.hours])).toEqual([
+      ['Study Room 5', 'Free', 'Until 8:00 PM'],
+      ['Study Room 3', 'Free', 'Until 4:30 PM'],
+      ['Study Room 4', 'Booked', 'Free at 5:30 PM'],
+      ['Study Room 2', 'Booked', 'Free at 6:30 PM'],
+      ['Study Room 1', 'Booked', 'Rest of the day'],
     ]);
   });
 
