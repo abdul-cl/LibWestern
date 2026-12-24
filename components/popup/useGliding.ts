@@ -4,8 +4,8 @@ import { useLayoutEffect, useState } from 'react';
 import type { AnchorStore } from '@/lib/map/anchors';
 
 /**
- * A building moving slower than this (px/ms) has as good as landed. Glides ease out, so what is left of one is in
- * proportion to its speed: about 12 px here, covered while the popup is still fading in.
+ * A building that has slowed down to this (px/ms) has as good as landed: about 10 px are left of its glide, covered while
+ * the popup is still fading in.
  */
 const SETTLED_SPEED = 0.12;
 /** A building that has not moved for this long (ms) is in place: it was there already, or its glide was cut short. */

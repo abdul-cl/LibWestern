@@ -213,8 +213,12 @@ describe('the opening, seen from the camera', () => {
       run(FRAME_MS);
       at.push(camera.position.clone());
     }
-    const steps = at.slice(1).map((p, i) => p.distanceTo(at[i]));
-    expect(Math.max(...steps)).toBeLessThan(at[0].distanceTo(at.at(-1)!) * 0.3);
+    const goal = at.at(-1)!;
+    const way = at[0].distanceTo(goal);
+    const steps = at.slice(1).map((p, i) => p.distanceTo(at[i]) / way);
+    expect(Math.max(...steps)).toBeLessThan(0.1);
+    expect(steps[0]).toBeGreaterThan(0.01); // but it does set off at once
+    expect(at[500 / FRAME_MS].distanceTo(goal) / way).toBeLessThan(0.01); // and is as good as there in half a second
   });
 
   test('coming back to the map finds it in the opening view at once', async () => {
