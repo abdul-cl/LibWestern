@@ -1,7 +1,7 @@
 // Which labels on the map show in full and which shrink to a dot, so that none ever covers another. `declutter` is pure;
 // createDeclutterer runs it on the labels on the stage and writes what changed. Neither allocates per frame.
 
-import { type AnchorStore, type Box, isAnchorSeen, LABEL_DOT_PX, LABEL_STEM_PX } from './anchors';
+import { type AnchorStore, type Box, boxAbove, isAnchorSeen, isNear, LABEL_DOT_PX } from './anchors';
 
 /** `full`: the whole plate. `dot`: only the status dot, on its stem. `hidden`: a dot that something would half cover, so it is not drawn. */
 export type LabelForm = 'full' | 'dot' | 'hidden';
@@ -29,14 +29,14 @@ export interface DeclutterOptions {
   height: number;
   /** Boxes the labels keep clear of: the edge pointers. */
   chips?: ReadonlyArray<Readonly<Box>>;
-  /** No plate opens over another label's dot. For phones, where a plate only adds the percent and the dot is the place. */
+  /** Every dot stays: no plate opens over another label's dot. For phones, where a plate only adds the percent and the dot is the place. */
   keepDots?: boolean;
 }
 
 /** Plates keep this far (px) from anything else on the map. */
 const GAP_PX = 4;
 /** A label that shrank needs this much more room (px) before it opens again, so it does not flicker as the map moves. */
-const SLACK_PX = 6;
+const SLACK_PX = 10;
 
 /** Reusable working memory for declutterInto. */
 export interface DeclutterScratch {
@@ -53,25 +53,12 @@ export function createDeclutterScratch(): DeclutterScratch {
   return { order: [], forms: [], mine: emptyBox(), other: emptyBox() };
 }
 
-/** Fills `out` with a `w` x `h` box standing on a label's stem. */
-function above(l: Readonly<LabelBox>, w: number, h: number, out: Box): Box {
-  out.left = l.x - w / 2;
-  out.right = l.x + w / 2;
-  out.bottom = l.y - LABEL_STEM_PX;
-  out.top = out.bottom - h;
-  return out;
-}
+const plateBox = (l: Readonly<LabelBox>, out: Box): Box => boxAbove(l, l.w, l.h, out);
+const dotBox = (l: Readonly<LabelBox>, out: Box): Box => boxAbove(l, LABEL_DOT_PX, LABEL_DOT_PX, out);
 
-const plateBox = (l: Readonly<LabelBox>, out: Box): Box => above(l, l.w, l.h, out);
-const dotBox = (l: Readonly<LabelBox>, out: Box): Box => above(l, LABEL_DOT_PX, LABEL_DOT_PX, out);
-
-/** Whether two boxes are less than `gap` px apart. */
-const near = (a: Readonly<Box>, b: Readonly<Box>, gap: number): boolean =>
-  a.left < b.right + gap && b.left < a.right + gap && a.top < b.bottom + gap && b.top < a.bottom + gap;
-
-function nearAny(a: Readonly<Box>, boxes: ReadonlyArray<Readonly<Box>> | undefined, gap: number): boolean {
+function isNearAny(a: Readonly<Box>, boxes: ReadonlyArray<Readonly<Box>> | undefined, gap: number): boolean {
   if (!boxes) return false;
-  for (let i = 0; i < boxes.length; i++) if (near(a, boxes[i], gap)) return true;
+  for (let i = 0; i < boxes.length; i++) if (isNear(a, boxes[i], gap)) return true;
   return false;
 }
 
@@ -93,25 +80,25 @@ function fits(labels: readonly Readonly<LabelBox>[], opts: DeclutterOptions, s: 
   const gap = GAP_PX + slack;
   const mine = plateBox(l, s.mine);
   if (mine.left < slack || mine.top < slack || mine.right > opts.width - slack || mine.bottom > opts.height - slack) return false;
-  if (nearAny(mine, opts.chips, gap)) return false;
+  if (isNearAny(mine, opts.chips, gap)) return false;
   for (let i = 0; i < labels.length; i++) {
     if (i === k) continue;
     if (i > k && !opts.keepDots) break; // the less important ones give way
     const other = labels[s.order[i]];
     const open = i < k && s.forms[s.order[i]] === 'full';
-    if (near(mine, open ? plateBox(other, s.other) : dotBox(other, s.other), gap)) return false;
+    if (isNear(mine, open ? plateBox(other, s.other) : dotBox(other, s.other), gap)) return false;
   }
   return true;
 }
 
-/** Whether a plate or an edge pointer would cover some of label `i`'s dot. */
+/** Whether a plate would cover some of label `i`'s dot, or an edge pointer that found nowhere else to go (see edges). */
 function isCovered(labels: readonly Readonly<LabelBox>[], opts: DeclutterOptions, s: DeclutterScratch, i: number): boolean {
   const l = labels[i];
   const gap = l.form === 'hidden' ? SLACK_PX : 0;
   const mine = dotBox(l, s.mine);
-  if (nearAny(mine, opts.chips, gap)) return true;
+  if (!opts.keepDots && isNearAny(mine, opts.chips, gap)) return true;
   for (let j = 0; j < labels.length; j++) {
-    if (s.forms[j] === 'full' && near(mine, plateBox(labels[j], s.other), gap)) return true;
+    if (s.forms[j] === 'full' && isNear(mine, plateBox(labels[j], s.other), gap)) return true;
   }
   return false;
 }

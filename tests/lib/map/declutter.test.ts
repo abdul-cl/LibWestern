@@ -87,9 +87,9 @@ describe('declutter: how close is too close', () => {
     expect(third(519)).toEqual(['full', 'dot', 'dot']);
   });
 
-  test('a label that shrank needs 6px more before it opens again', () => {
+  test('a label that shrank needs 10px more before it opens again', () => {
     const next = (x: number, form: LabelForm) => declutter([label({ chance: 80 }), label({ x, form })], stage)[1];
-    expect([next(509, 'dot'), next(510, 'dot')]).toEqual(['dot', 'full']);
+    expect([next(513, 'dot'), next(514, 'dot')]).toEqual(['dot', 'full']);
     expect(next(504, 'full')).toBe('full');
   });
 
@@ -112,7 +112,7 @@ describe('declutter: nothing is ever half hidden', () => {
     expect(next(455)).toBe('hidden'); // half of the dot would stick out
     expect(next(456)).toBe('dot');
     // Once hidden it comes back when well clear, not at the first pixel.
-    expect([next(461, 'hidden'), next(462, 'hidden')]).toEqual(['hidden', 'dot']);
+    expect([next(465, 'hidden'), next(466, 'hidden')]).toEqual(['hidden', 'dot']);
   });
 
   test('a plate that the edge of the map would cut is a dot', () => {
@@ -121,7 +121,7 @@ describe('declutter: nothing is ever half hidden', () => {
     expect([form({ x: 750 }), form({ x: 751 })]).toEqual(['full', 'dot']);
     expect([form({ y: 33 }), form({ y: 32 })]).toEqual(['full', 'dot']);
     expect([form({ y: 609 }), form({ y: 610 })]).toEqual(['full', 'dot']);
-    expect([form({ x: 55, form: 'dot' }), form({ x: 56, form: 'dot' })]).toEqual(['dot', 'full']);
+    expect([form({ x: 59, form: 'dot' }), form({ x: 60, form: 'dot' })]).toEqual(['dot', 'full']);
   });
 
   test('the open label stays full at the edge: collapsing it would pull it from under a resting pointer', () => {
@@ -150,6 +150,11 @@ describe('declutter: on phones, where dots always stay', () => {
     expect(declutter([label({ w: 120, open: true }), label({ x: 440, w: 54, chance: 90 })], phone)).toEqual(['full', 'hidden']);
   });
 
+  test('an edge pointer takes the plate of a label, never its dot', () => {
+    const chips = [{ left: 380, top: 270, right: 420, bottom: 294 }];
+    expect(declutter([label({ w: 54 })], { ...phone, chips })).toEqual(['dot']);
+  });
+
   test('otherwise nothing changes', () => {
     expect(declutter([label({ w: 54, chance: 80 }), label({ x: 440, w: 54, chance: 40 })], phone)).toEqual(['full', 'dot']);
   });
@@ -170,7 +175,7 @@ describe('declutter: any crowd', () => {
         }
         if (forms[i] === 'hidden' || l.open) return;
         const mine = forms[i] === 'full' ? plate(l) : dot(l);
-        for (const chip of chips) expect(overlap(mine, chip), `#${k} label ${i} is on a pointer`).toBe(false);
+        if (forms[i] === 'full' || !keepDots) for (const chip of chips) expect(overlap(mine, chip), `#${k} label ${i} is on a pointer`).toBe(false);
         labels.forEach((other, j) => {
           if (j === i || forms[j] === 'hidden' || (forms[i] === 'dot' && forms[j] === 'dot')) return;
           expect(overlap(mine, forms[j] === 'full' ? plate(other) : dot(other)), `#${k} labels ${i} and ${j}`).toBe(false);
@@ -179,15 +184,14 @@ describe('declutter: any crowd', () => {
     }
   });
 
-  test('on phones only the open label or a pointer hides a dot', () => {
+  test('on phones only the open label hides a dot', () => {
     const next = random(19);
     for (let k = 0; k < 600; k++) {
       const labels = crowd(next).map(l => ({ ...l, form: 'dot' as const }));
       const forms = declutter(labels, { width: 640, height: 420, chips, keepDots: true });
       labels.forEach((l, i) => {
         if (forms[i] !== 'hidden') return;
-        const cover = [...chips, ...labels.filter(o => o.open).map(plate)];
-        expect(cover.some(box => overlap(dot(l), box)), `#${k} label ${i}`).toBe(true);
+        expect(labels.some(o => o.open && overlap(dot(l), plate(o))), `#${k} label ${i}`).toBe(true);
       });
     }
   });
@@ -207,7 +211,7 @@ describe('declutter: any crowd', () => {
     for (let k = 0; k < 200; k++) {
       const labels = crowd(next).map((l, i) => ({ ...l, seats: i })); // no exact ties
       const forms = declutter(labels, stage);
-      expect(declutter([...labels].reverse(), stage).reverse(), `#${k}`).toEqual(forms);
+      expect([...declutter([...labels].reverse(), stage)].reverse(), `#${k}`).toEqual(forms);
     }
   });
 

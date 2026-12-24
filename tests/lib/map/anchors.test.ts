@@ -33,12 +33,40 @@ describe('anchor store', () => {
     expect(store.getAnchor('weldon')).toEqual(a(10, 20));
   });
 
-  test('carries the edge pointers\' boxes to the labels', () => {
+  test("carries the edge pointers' boxes to the labels", () => {
     const store = createAnchorStore();
     expect(store.chips()).toEqual([]);
     const boxes = [{ left: 22, top: 40, right: 100, bottom: 64 }];
     store.setChips(boxes);
     expect(store.chips()).toBe(boxes);
+  });
+
+  test('announces chips laid out between frames, but not during a flush, which the anchor loop follows up itself', () => {
+    const store = createAnchorStore();
+    const heard = vi.fn();
+    const stop = store.onChips(heard);
+    store.subscribe(() => store.setChips([]));
+    store.setAnchor('weldon', a(1, 1));
+    store.flush();
+    expect(heard).not.toHaveBeenCalled();
+    store.setChips([]); // the sheet moved, say
+    expect(heard).toHaveBeenCalledTimes(1);
+    stop();
+    store.setChips([]);
+    expect(heard).toHaveBeenCalledTimes(1);
+  });
+
+  test('a subscriber that throws does not silence later chips', () => {
+    const store = createAnchorStore();
+    const heard = vi.fn();
+    store.onChips(heard);
+    store.subscribe(() => {
+      throw new Error('popup');
+    });
+    store.setAnchor('weldon', a(1, 1));
+    expect(() => store.flush()).toThrow('popup');
+    store.setChips([]);
+    expect(heard).toHaveBeenCalledTimes(1);
   });
 
   test('forEach visits every recorded anchor with its id', () => {

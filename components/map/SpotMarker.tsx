@@ -1,52 +1,65 @@
 'use client';
 
-import { type RefObject, useCallback } from 'react';
-import type { Anchor } from '@/lib/map/anchors';
+import { invalidate } from '@react-three/fiber';
+import { type CSSProperties, type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type Anchor, isAnchorSeen, onPixel } from '@/lib/map/anchors';
+import type { LabelBox } from '@/lib/map/declutter';
 import type { MarkerLabel } from '@/lib/map/markers';
 import type { SpotHandlers } from './SpotBuilding';
 import { useTap } from './useTap';
 
-// Markers are plain DOM in one overlay inside the map stage, above the canvas (not drei <Html>, which makes a React root per marker and
-// unmounts it synchronously inside React's commit: an error per marker under StrictMode). The scene's anchor loop positions them.
+// Labels are plain DOM in one overlay inside the map stage, above the canvas (not drei <Html>, which makes a React root
+// per marker and unmounts it synchronously inside React's commit: an error per marker under StrictMode). The scene's
+// anchor loop (AnchorTracker) positions them and decides which show in full.
 
-/** Marker elements by building id, filled in by SpotMarker and positioned by placePill. */
+/** The labels' pins by building id, filled in by SpotMarker. A pin is a zero-size point at the foot of its label's stem. */
 export type MarkerPins = RefObject<Map<string, HTMLElement>>;
 
-/** What placePill last wrote to a pin (Infinity: nothing yet, so the first frame always writes). */
-export interface PillWrite {
-  el: HTMLElement | null;
+/** What the anchor loop needs to know of each label, kept by its SpotMarker beside the pin (the canvas passes on no more). */
+const boxes = new WeakMap<HTMLElement, LabelBox>();
+
+/** The label on `pin`; undefined until it has been laid out. */
+export function labelBoxOf(pin: HTMLElement): LabelBox | undefined {
+  return boxes.get(pin);
+}
+
+/** The anchor a pin was last given, and what was written to it (NaN: nothing yet). */
+interface PinWrite {
+  anchorX: number;
+  anchorY: number;
   x: number;
   y: number;
   shown: boolean;
 }
 
-export const unwrittenPill = (): PillWrite => ({ el: null, x: Infinity, y: Infinity, shown: false });
+const writes = new WeakMap<HTMLElement, PinWrite>();
 
-/** Pins further than this share of the stage beyond its edges are hidden (they also leave the tab order). */
-const REACH = 0.15;
+/** Below this many px a frame a pin is coming to rest. */
+const SETTLING_PX = 0.05;
 
 /**
- * Keeps a pin (a zero-size point at the tip of the pill's stem) on its building's anchor. Writes to the DOM only when the
- * pin moves or is shown or hidden.
+ * Keeps a pin on its building's anchor, and hides it while the building is off the stage (an edge pointer stands in for
+ * it then). A moving pin follows exactly; one coming to rest sits on a whole pixel, where its text is sharp. Writes to
+ * the DOM only what changes.
  */
-export function placePill(el: HTMLElement, a: Readonly<Anchor>, width: number, height: number, last: PillWrite): void {
-  if (el !== last.el) {
-    // A new element (remounted pill) starts hidden and unplaced, per the CSS.
-    last.el = el;
-    last.x = Infinity;
-    last.y = Infinity;
-    last.shown = false;
-  }
-  const shown = !a.behind && a.x >= -REACH * width && a.x <= (1 + REACH) * width && a.y >= -REACH * height && a.y <= (1 + REACH) * height;
+export function placePin(pin: HTMLElement, a: Readonly<Anchor>, width: number, height: number): void {
+  let last = writes.get(pin);
+  if (!last) writes.set(pin, (last = { anchorX: NaN, anchorY: NaN, x: NaN, y: NaN, shown: false }));
+  const moving = Math.abs(a.x - last.anchorX) > SETTLING_PX || Math.abs(a.y - last.anchorY) > SETTLING_PX;
+  last.anchorX = a.x;
+  last.anchorY = a.y;
+  const shown = isAnchorSeen(a, width, height);
   if (shown !== last.shown) {
-    el.style.visibility = shown ? 'visible' : 'hidden';
+    pin.style.visibility = shown ? 'visible' : 'hidden';
     last.shown = shown;
   }
-  if (Math.abs(a.x - last.x) > 0.1 || Math.abs(a.y - last.y) > 0.1) {
-    el.style.transform = `translate3d(${a.x}px, ${a.y}px, 0)`;
-    last.x = a.x;
-    last.y = a.y;
-  }
+  if (!shown) return;
+  const x = moving ? a.x : onPixel(a.x);
+  const y = moving ? a.y : onPixel(a.y);
+  if (x === last.x && y === last.y) return;
+  pin.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+  last.x = x;
+  last.y = y;
 }
 
 interface Props {
@@ -54,49 +67,101 @@ interface Props {
   label: MarkerLabel;
   /** Hovered or open. */
   active: boolean;
-  /** Its building is the chosen one. On phones its pill shows the name too (CSS). */
+  /** Its building is the chosen one. On phones its label shows the name too (CSS). */
   open: boolean;
   /**
-   * Its building's popup is showing (the popup carries the same facts), so the pill fades out. A hover preview's pill
+   * Its building's popup is showing (the popup carries the same facts), so the label fades out. A hover preview's label
    * stays where it was and still takes the pointer, so a pointer resting on it keeps the preview open; a pinned popup's
-   * pill follows its building out of sight and lets the pointer through to the map. Null: no popup for it.
+   * label follows its building out of sight and lets the pointer through to the map. Null: no popup for it.
    */
   covered: 'preview' | 'pinned' | null;
   handlers: SpotHandlers;
   pins: MarkerPins;
 }
 
-/** Always-on pill above a spot building: its name and best seat chance (a dash until live data arrives). Hover or click it like the building itself. */
+/** A study building's label: status dot, name and best seat chance on a small plate. Hover or click it like the building itself. */
 export default function SpotMarker({ id, label, active, open, covered, handlers, pins }: Props) {
-  const register = useCallback(
-    (el: HTMLDivElement | null) => {
-      if (!el) return;
-      pins.current.set(id, el);
-      return () => {
-        if (pins.current.get(id) === el) pins.current.delete(id);
-      };
+  const pin = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const plate = useRef<HTMLSpanElement>(null);
+  const box = useRef<LabelBox>({ x: 0, y: 0, w: 0, h: 0, open: false, pointed: false, chance: -1, seats: 0, form: 'full' });
+  const over = useRef(false);
+  const [focused, setFocused] = useState(false);
+
+  useLayoutEffect(() => {
+    const el = pin.current;
+    if (!el) return;
+    const registry = pins.current;
+    registry.set(id, el);
+    return () => {
+      if (registry.get(id) === el) registry.delete(id);
+    };
+  }, [pins, id]);
+
+  // The plate's size follows its text, the layout and the font; labels.css keeps it laid out at full size while only the
+  // dot shows. Measured here first, as an observer says nothing about a plate that starts out empty (a phone's, without
+  // an estimate). The scene draws on demand, so a change asks for a frame, in which the anchor loop lays the labels out.
+  useLayoutEffect(() => {
+    const el = pin.current;
+    const measured = plate.current;
+    if (!el || !measured) return;
+    const mine = box.current;
+    const measure = () => {
+      mine.w = measured.offsetWidth;
+      mine.h = measured.offsetHeight;
+    };
+    measure();
+    boxes.set(el, mine);
+    const sizes = new ResizeObserver(() => {
+      measure();
+      invalidate();
+    });
+    sizes.observe(measured);
+    return () => sizes.disconnect();
+  }, []);
+
+  const { chance, seats } = label;
+  useLayoutEffect(() => {
+    Object.assign(box.current, { open, pointed: active || focused, chance, seats });
+    invalidate();
+  }, [open, active, focused, chance, seats]);
+
+  // The browser sends no pointerleave for a label that goes away under the pointer.
+  useEffect(
+    () => () => {
+      if (over.current) handlers.markerOut(id);
     },
-    [pins, id],
+    [handlers, id],
   );
 
-  // The map controls capture the pointer on the stage at pointerdown, so the pill never gets the pointerup and cannot
+  // The map controls capture the pointer on the stage at pointerdown, so the label never gets the pointerup and cannot
   // rely on its click: useTap detects the tap (and stops the click that follows from reaching the scene).
-  const onPointerDown = useTap(pointerType => handlers.markerTap(id, pointerType));
+  const onPointerDown = useTap(button, pointerType => handlers.markerTap(id, pointerType));
 
-  const { name, percent, color, spoken } = label;
   return (
-    <div ref={register} className={`spot-pin${active ? ' is-active' : ''}${open ? ' is-open' : ''}${covered ? ' is-covered' : ''}${covered === 'pinned' ? ' is-pinned' : ''}`}>
+    <div
+      ref={pin}
+      className={`spot-pin${active ? ' is-active' : ''}${open ? ' is-open' : ''}${covered ? ' is-covered' : ''}${covered === 'pinned' ? ' is-pinned' : ''}`}
+      style={{ '--status': label.color } as CSSProperties}
+    >
       <button
+        ref={button}
         type="button"
         className="spot-marker"
-        title={name}
-        aria-label={spoken}
+        data-building={id}
+        aria-label={label.spoken}
         onPointerEnter={e => {
-          if (e.pointerType !== 'touch') handlers.markerOver(id);
+          if (e.pointerType === 'touch') return;
+          over.current = true;
+          handlers.markerOver(id);
         }}
         onPointerLeave={e => {
-          if (e.pointerType !== 'touch') handlers.markerOut(id);
+          if (e.pointerType === 'touch') return;
+          over.current = false;
+          handlers.markerOut(id);
         }}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         onPointerDown={onPointerDown}
         onClick={e => {
           // Keyboard activation only (detail 0). A pointer tap was handled by useTap, whose capture-phase guard also
@@ -105,10 +170,10 @@ export default function SpotMarker({ id, label, active, open, covered, handlers,
           if (e.detail === 0) handlers.markerTap(id, 'keyboard');
         }}
       >
-        <span className="spot-marker__dot" style={{ background: color }} />
-        <span className="spot-marker__name">{name}</span>
-        <span className="spot-marker__pct" data-empty={percent === null ? '1' : undefined}>
-          {percent}
+        <span ref={plate} className="spot-marker__plate" data-empty={label.percent === null ? '' : undefined}>
+          <span className="spot-marker__dot" />
+          <span className="spot-marker__name">{label.name}</span>
+          {label.percent === null ? null : <span className="spot-marker__pct">{label.percent}</span>}
         </span>
       </button>
     </div>

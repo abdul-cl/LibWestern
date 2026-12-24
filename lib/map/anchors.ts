@@ -44,9 +44,14 @@ export interface AnchorStore {
   subscribe(fn: () => void): () => void;
   /** Ends a frame: tells subscribers, once, if any anchor changed since the last flush. */
   flush(): void;
-  /** The boxes the edge pointers fill, which the labels keep clear of. EdgePointers sets them whenever it lays its chips out; live and read-only. */
+  /** The boxes the edge pointers fill, for the labels to keep clear of: set whenever EdgePointers lays them out; live and read-only. */
   setChips(boxes: ReadonlyArray<Readonly<Box>>): void;
   chips(): ReadonlyArray<Readonly<Box>>;
+  /**
+   * Runs `fn` when chips are laid out between frames (the phone's sheet moved, or a name changed): no frame need follow,
+   * so the labels have to be told. Returns the undo.
+   */
+  onChips(fn: () => void): () => void;
 }
 
 /**
@@ -61,7 +66,9 @@ export function createAnchorStore(): AnchorStore {
   // Replaced, never mutated, so a flush can run the list it started with while a subscriber unsubscribes.
   let listeners: ReadonlyArray<() => void> = [];
   let chips: ReadonlyArray<Readonly<Box>> = [];
+  let chipListener: (() => void) | null = null;
   let dirty = false;
+  let flushing = false;
   // forEach hands Map.forEach one shared function (no closure per call).
   let visitor: (id: string, a: Readonly<Anchor>) => void = () => {};
   const visit = (a: Anchor, id: string) => visitor(id, a);
@@ -96,12 +103,24 @@ export function createAnchorStore(): AnchorStore {
       if (!dirty) return;
       dirty = false;
       const current = listeners;
-      for (let i = 0; i < current.length; i++) current[i]();
+      flushing = true;
+      try {
+        for (let i = 0; i < current.length; i++) current[i]();
+      } finally {
+        flushing = false;
+      }
     },
     setChips(boxes) {
       chips = boxes;
+      if (!flushing) chipListener?.();
     },
     chips: () => chips,
+    onChips(fn) {
+      chipListener = fn;
+      return () => {
+        if (chipListener === fn) chipListener = null;
+      };
+    },
   };
 }
 
@@ -118,6 +137,20 @@ export function isAnchorSeen(a: Pick<Anchor, 'x' | 'y' | 'behind'>, width: numbe
 export function onPixel(v: number): number {
   const density = globalThis.devicePixelRatio || 1;
   return Math.round(v * density) / density;
+}
+
+/** Fills `out` with a `w` x `h` box standing on a label's stem above an anchor: its plate, or its dot. */
+export function boxAbove(a: Readonly<Pick<Anchor, 'x' | 'y'>>, w: number, h: number, out: Box): Box {
+  out.left = a.x - w / 2;
+  out.right = a.x + w / 2;
+  out.bottom = a.y - LABEL_STEM_PX;
+  out.top = out.bottom - h;
+  return out;
+}
+
+/** Whether two boxes are less than `gap` px apart. */
+export function isNear(a: Readonly<Box>, b: Readonly<Box>, gap: number): boolean {
+  return a.left < b.right + gap && b.left < a.right + gap && a.top < b.bottom + gap && b.top < a.bottom + gap;
 }
 
 /** Offsets from the stage centre are capped at this (px), keeping the direction, so a point near the camera plane stays finite. */
