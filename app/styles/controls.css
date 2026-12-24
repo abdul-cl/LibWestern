@@ -121,8 +121,8 @@
   line-height: 15px;
   color: var(--muted);
   text-shadow: 0 0 3px var(--bg), 0 0 6px var(--bg);
-  background: color-mix(in srgb, var(--bg) 72%, transparent);
-  box-shadow: 0 0 8px 4px color-mix(in srgb, var(--bg) 72%, transparent);
+  background: color-mix(in srgb, var(--bg) 85%, transparent);
+  box-shadow: 0 0 8px 4px color-mix(in srgb, var(--bg) 85%, transparent);
 }
 
 .attribution a:hover {
