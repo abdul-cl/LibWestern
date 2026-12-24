@@ -1,22 +1,25 @@
+import { confidenceText } from '@/lib/confidence';
 import type { BuildingSummary } from '@/lib/map/buildings';
-import { mainSpot } from '@/lib/map/panel';
 import Section from './Section';
 
+/** The reasons behind the headline figure, and how far to trust it. */
 export default function WhySection({ summary }: { summary: BuildingSummary }) {
-  const e = mainSpot(summary).estimate;
+  const { status, why, confidence } = summary.best;
+  const reasons = status === 'closed' && why.length === 0 ? ['Its posted opening hours'] : why;
   return (
-    <Section title="Why we think this">
+    <Section title="What this is based on">
       {() => (
         <>
-          {e.why.length > 0 ? (
+          {reasons.length > 0 ? (
             <ul className="why">
-              {e.why.map(w => (
+              {reasons.map(w => (
                 <li key={w}>{w}</li>
               ))}
             </ul>
           ) : null}
-          <p className="pnote">Confidence: {e.confidence}</p>
-          <p className="pnote">Seat chance is an estimate, not a headcount.</p>
+          {status === 'closed' ? null : (
+            <p className="pnote">{confidenceText(confidence)}, not a headcount. It goes by the hour, the weekday and the time of term.</p>
+          )}
         </>
       )}
     </Section>

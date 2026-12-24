@@ -1,17 +1,19 @@
 import Link from 'next/link';
+import Mark from './Mark';
 
-/** The wordmark: a link home where `link` is set, plain text otherwise (on phones; see PhoneTopBar). */
+/** The mark and wordmark: a link home where `link` is set, plain text otherwise (on phones; see PhoneTopBar). */
 export default function Brand({ link = false }: { link?: boolean }) {
-  const word = (
+  const lockup = (
     <>
-      Lib<span>Western</span>
+      <Mark />
+      LibWestern
     </>
   );
   return link ? (
     <Link href="/" className="brand">
-      {word}
+      {lockup}
     </Link>
   ) : (
-    <span className="brand">{word}</span>
+    <span className="brand">{lockup}</span>
   );
 }

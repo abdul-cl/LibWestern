@@ -79,7 +79,7 @@ describe('campus data', () => {
 describe('section responses', () => {
   const point = { at: '2026-12-22T10:00:00Z', percent: null, label: 'Closed' };
   const room = { eid: 1, lid: 2, name: 'R', capacity: 4, freeNow: true, freeUntil: null, nextFreeAt: null, freeBlocks: [], bookUrl: 'https://x.test' };
-  const rec = { spotId: 's', score: 1, walkMinutes: null, reason: 'quiet' };
+  const rec = { spotId: 's', name: 'S', buildingId: 'b', score: 1, walkMinutes: null, reasons: ['quiet'] };
   test('forecast', () => {
     expect(parseForecast({ forecast: [point, { ...point, at: 'x' }] })).toEqual([point]);
     expect(parseForecast({})).toBeNull();
@@ -90,7 +90,8 @@ describe('section responses', () => {
     expect(parseRooms(null)).toBeNull();
   });
   test('recommendations', () => {
-    expect(parseRecommendations({ recommendations: [rec, { ...rec, reason: 1 }] })).toEqual([rec]);
+    const bad = [{ ...rec, reasons: 'quiet' }, { ...rec, reasons: [1] }, { ...rec, name: undefined }, { ...rec, buildingId: null }, { ...rec, walkMinutes: '4' }];
+    expect(parseRecommendations({ recommendations: [rec, ...bad] })).toEqual([rec]);
     expect(parseRecommendations({ recommendations: [7] })).toBeNull();
   });
 });

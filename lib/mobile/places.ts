@@ -1,8 +1,11 @@
 import type { BuildingSummary } from '@/lib/map/buildings';
+import { hoursLine } from '@/lib/map/panel';
 import { viewedAt } from '@/lib/map/time';
+import { displayName } from '@/lib/names';
+import type { Label } from '@/lib/types';
 
 function byName(a: BuildingSummary, b: BuildingSummary): number {
-  return a.name.localeCompare(b.name, 'en');
+  return displayName(a).localeCompare(displayName(b), 'en');
 }
 
 /** 0 for places with a seat chance, 1 for unknown ones, 2 for closed ones. */
@@ -37,12 +40,80 @@ export function normalizeText(s: string): string {
     .trim();
 }
 
-/** Every query word is the start of some word in the building's name or one of its spots' names. */
+/** What students type for a building that neither its names nor its spots' names contain. */
+const ALIASES: Record<string, string> = {
+  archives: 'arcc',
+  business: 'ivey bud',
+  education: 'althouse teachers college',
+  'fims-nursing': 'fnb',
+  music: 'talbot',
+  nsc: 'nat sci',
+  pab: 'physics astronomy',
+  'rec-centre': 'gym wsrc',
+  sei: 'schmeichel entrepreneurship',
+  spencer: 'seb eng',
+  ssc: 'social science',
+  taylor: 'sciences',
+  thompson: 'teb eng',
+  ucc: 'student centre community center',
+  weldon: 'dbw',
+};
+
+/** Every query word is the start of some word in one of the building's names, its spots' names or its aliases. */
 export function matchesQuery(summary: BuildingSummary, query: string): boolean {
-  const words = normalizeText(query).split(' ').filter(Boolean);
-  if (words.length === 0) return true;
-  const haystack = normalizeText([summary.name, ...summary.views.map(v => v.spot.name)].join(' ')).split(' ');
-  return words.every(w => haystack.some(h => h.startsWith(w)));
+  return matchesWords(searchWords(summary), query);
+}
+
+function searchWords(s: BuildingSummary): string[] {
+  const names = [s.name, s.shortName ?? '', ALIASES[s.buildingId] ?? '', ...s.views.map(v => v.spot.name)];
+  return normalizeText(names.join(' ')).split(' ');
+}
+
+export function matchesWords(haystack: readonly string[], query: string): boolean {
+  return normalizeText(query)
+    .split(' ')
+    .filter(Boolean)
+    .every(w => haystack.some(h => h.startsWith(w)));
+}
+
+export interface PlaceFacts {
+  hours: string;
+  label: Label;
+  percent: number | null;
+}
+
+/** A place's hours, status and chance, all read from its best estimate so they never disagree. */
+export function placeFacts(summary: BuildingSummary, at: string | null, now: Date = new Date()): PlaceFacts {
+  const { best } = summary;
+  return {
+    hours: hoursLine(best, viewedAt(at, now), ', '),
+    label: best.label,
+    percent: best.percent === null ? null : Math.round(best.percent),
+  };
+}
+
+export interface PlaceRow extends PlaceFacts {
+  id: string;
+  name: string;
+  /** The row as a screen reader says it, in the order it is seen. */
+  spoken: string;
+  words: string[];
+}
+
+function chanceText({ hours, label, percent }: PlaceFacts): string | null {
+  if (percent !== null) return `${percent}% ${label}`;
+  if (label === 'Unknown') return 'seat chance unknown';
+  return hours.startsWith(label) ? null : label;
+}
+
+/** The ranked rows of the list. */
+export function placeRows(summaries: Iterable<BuildingSummary>, at: string | null, now: Date = new Date()): PlaceRow[] {
+  return rankPlaces(summaries).map(s => {
+    const facts = placeFacts(s, at, now);
+    const name = displayName(s);
+    const spoken = [name, facts.hours, chanceText(facts)].filter(Boolean).join(', ');
+    return { ...facts, id: s.buildingId, name, spoken, words: searchWords(s) };
+  });
 }
 
 const whenFormat = new Intl.DateTimeFormat('en-US', {
