@@ -36,13 +36,13 @@ Every study building out of view has a pointer at the edge of the map, which tak
 
 ## Looking at another time
 
-The chip in the top bar shows "Now" or the picked time, such as "Fri 3 PM", always in Toronto time. It offers now, in an hour, in three hours and tomorrow at 10 AM (this morning, before 6 AM), and a date field that takes any time from the start of yesterday to 30 days ahead.
+The chip in the top bar shows "Now" or the picked time, such as "Fri 3 PM", or "Jan 12, 3 PM" from a week ahead, always in Toronto time. It offers now, in an hour, in three hours and tomorrow at 10 AM (this morning, before 6 AM), and a date field that takes any time from the start of yesterday to 30 days ahead.
 
 While a new time loads, the old figures stay up, dimmed, until the new ones arrive. If the new ones can't be loaded, the old ones are taken away. Study rooms are only listed from now to 7 days ahead, and for any other time the section says so.
 
 ## Opening hours
 
-Library hours come from the libraries' own feed. Where hours are approximate, What this is based on says "Hours are approximate", and a closed building reads "Probably closed". Where they aren't known, the hours line says "Hours unknown" and the estimate assumes the building is open.
+Library hours come from the libraries' own feed. Where hours are approximate, What this is based on says "Hours are approximate", and a closed building reads "Probably closed". Where they aren't known, the hours line says "Hours unknown" and the estimate assumes the building is open. When every building is closed, a line under the time chip says so, and on phones the list does.
 
 ## Loading and failing
 

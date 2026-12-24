@@ -124,7 +124,7 @@ describe('the time panel', () => {
 
 describe('the top bar', () => {
   test('shows why live data is missing on desktop; the phone bar has no link away from the map', () => {
-    render(createElement(TopBar, { at: null, onAt: () => {}, error: 'Live data is unavailable.' }));
+    render(createElement(TopBar, { at: null, onAt: () => {}, note: 'Live data is unavailable.' }));
     expect(screen.getByRole('status').textContent).toBe('Live data is unavailable.');
     expect(screen.getByRole('link', { name: 'All spots' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'LibWestern' })).toBeTruthy();

@@ -57,6 +57,12 @@ describe('the phone list', () => {
     expect(names()).toEqual(['Weldon', 'Business Library', 'Taylor', 'Law Library']);
   });
 
+  test('with everything closed, its subtitle says so', async () => {
+    openApp([SPOTS.find(s => s.building.id === 'law')!]);
+    await screen.findByRole('button', { name: /^Law Library,/ });
+    expect(screen.getByText('Nothing looks open right now')).toBeTruthy();
+  });
+
   test('search takes official names and what students call a place, and says when nothing matches', async () => {
     const user = await start();
     await user.type(search(), 'ivey');

@@ -6,6 +6,7 @@ import PlaceSection from '@/components/spots/PlaceSection';
 import SpotsShell from '@/components/spots/SpotsShell';
 import TimeForm from '@/components/spots/TimeForm';
 import { parseAt } from '@/lib/api/params';
+import { ALL_CLOSED_NOTE } from '@/lib/map/buildings';
 import { formatTime } from '@/lib/map/panel';
 import { atBounds, wallText } from '@/lib/map/time';
 
@@ -50,7 +51,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
               <span className="spots__date">{`${dayFormat.format(at)} at ${formatTime(at.toISOString())}`}</span>
             </p>
             {places.some(p => p.open) ? null : (
-              <p className="spots__note">Nothing looks open at this time. Pick another time to see seat chances.</p>
+              <p className="spots__note">{ALL_CLOSED_NOTE}</p>
             )}
             {places.map(p => (
               <PlaceSection key={p.id} place={p} />

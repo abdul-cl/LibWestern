@@ -10,7 +10,7 @@ const RECTS: Record<string, [number, number, number, number]> = {
   legend: [12, 728, 310, 46],
   'reset-view': [1228, 732, 40, 40],
   attribution: [14, 779, 172, 15],
-  stale: [1264, 53, 0, 0],
+  'topbar-note': [1264, 53, 0, 0],
 };
 
 let resized: () => void = () => {};
@@ -18,7 +18,7 @@ let resized: () => void = () => {};
 beforeEach(() => {
   document.body.innerHTML = `
     <div class="app">
-      <p class="stale"></p>
+      <p class="topbar-note"></p>
       <div class="map-wrap">
         <div class="map-stage"><div class="edge-pointers"></div></div>
         <div class="legend"></div>
@@ -84,13 +84,13 @@ describe('what lies over the map', () => {
     expect(covers.boxes).toEqual([]);
   });
 
-  test('they are measured again when the map or one of them changes size; the stale-data line counts only while it says something', () => {
+  test('they are measured again when the map or one of them changes size; the top bar\'s note counts only while it says something', () => {
     const covers = coversOf(createAnchorStore());
     const stop = coverControls(stage(), covers);
-    RECTS.stale = [980, 53, 284, 32];
+    RECTS['topbar-note'] = [980, 53, 284, 32];
     resized();
     expect(covers.boxes).toContainEqual({ left: 980, top: 0, right: 1264, bottom: 32 });
-    RECTS.stale = [1264, 53, 0, 0];
+    RECTS['topbar-note'] = [1264, 53, 0, 0];
     resized();
     expect(covers.boxes).toHaveLength(3);
     stop();

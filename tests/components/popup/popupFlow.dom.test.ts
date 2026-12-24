@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { spotView } from '../../setup-dom';
+import { estimate, spotView } from '../../setup-dom';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, test, vi } from 'vitest';
@@ -34,6 +34,20 @@ async function openByKeyboard() {
   await user.keyboard('{Enter}');
   return user;
 }
+
+describe('the line under the time chip', () => {
+  const note = () => screen.getAllByRole('status').map(el => el.textContent).join('');
+
+  test('says so when everything is closed, and nothing while something is open', async () => {
+    const { unmount } = openApp(SPOTS);
+    await screen.findByRole('button', { name: 'map weldon' });
+    expect(note()).toBe('');
+    unmount();
+    openApp(SPOTS.map(s => ({ ...s, estimate: estimate(null) })));
+    await screen.findByRole('button', { name: 'map weldon' });
+    expect(note()).toBe('Nothing looks open at this time. Pick another time to see seat chances.');
+  });
+});
 
 describe('the desktop popup', () => {
   test('opened from the keyboard, focus moves to its title; Esc closes it and gives focus back', async () => {

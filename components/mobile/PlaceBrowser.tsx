@@ -3,7 +3,7 @@
 import { type ReactNode, type Ref, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { PlaceList, PlaceListHeader } from '@/components/mobile/PlaceList';
 import { useMinute } from '@/components/panel/useMinute';
-import type { BuildingSummary } from '@/lib/map/buildings';
+import { allClosed, type BuildingSummary } from '@/lib/map/buildings';
 import { listSubtitle, placeRows } from '@/lib/mobile/places';
 
 export interface PlaceBrowserHandle {
@@ -37,7 +37,8 @@ export default function PlaceBrowser({ summaries, viewsAt, at, loading, error, o
   // Not worked out on every keystroke, but every minute, since "tomorrow" turns into today overnight.
   const minute = useMinute();
   const rows = useMemo(() => placeRows(summaries.values(), viewsAt, new Date(minute)), [summaries, viewsAt, minute]);
-  const subtitle = useMemo(() => listSubtitle(at), [at]);
+  const closed = viewsAt === at && allClosed(summaries);
+  const subtitle = useMemo(() => listSubtitle(at, closed), [at, closed]);
 
   useImperativeHandle(
     ref,
