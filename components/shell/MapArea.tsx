@@ -1,13 +1,15 @@
 'use client';
 
-import type { Ref } from 'react';
+import { type Ref, useCallback, useEffect } from 'react';
 import ErrorBoundary from '@/components/ErrorBoundary';
+import MapWait from '@/components/intro/MapWait';
 import CampusCanvas, { type CampusHandle } from '@/components/map/CampusCanvas';
 import MapUnavailable from '@/components/map/MapUnavailable';
 import type { AnchorStore } from '@/lib/map/anchors';
 import type { BuildingSummary } from '@/lib/map/buildings';
 import type { PopupState } from '@/lib/map/popup';
 import type { CampusData } from '@/lib/map/types';
+import { opening } from '@/lib/opening';
 
 interface Props {
   campus: CampusData | null;
@@ -30,8 +32,19 @@ interface Props {
   ref?: Ref<HTMLDivElement>;
 }
 
-/** The part of the page the map fills: the 3D scene, a line of text until it can start, or a card if it cannot. */
+/**
+ * The part of the page the map fills: the 3D scene, or a card if it cannot start. Under the scene is a line for a slow load, which
+ * goes when the scene has drawn (intro.css).
+ */
 export default function MapArea({ campus, campusError, summaries, anchors, popup, openId, phone, onHover, onSelect, onGoTo, onSceneError, map, ref }: Props) {
+  // With no map on its way, nothing else on the page should keep waiting for it.
+  useEffect(() => {
+    if (campusError) opening.skip();
+  }, [campusError]);
+  const sceneError = useCallback(() => {
+    opening.skip();
+    onSceneError();
+  }, [onSceneError]);
   return (
     <div
       ref={ref}
@@ -43,8 +56,9 @@ export default function MapArea({ campus, campusError, summaries, anchors, popup
       data-buildings={summaries.size}
       data-campus={campus ? 'ready' : campusError ? 'error' : 'loading'}
     >
+      {campusError ? <p className="map-note">Campus map unavailable</p> : <MapWait />}
       {campus ? (
-        <ErrorBoundary fallback={<MapUnavailable />} onError={onSceneError}>
+        <ErrorBoundary fallback={<MapUnavailable />} onError={sceneError}>
           <CampusCanvas
             ref={map}
             campus={campus}
@@ -59,9 +73,7 @@ export default function MapArea({ campus, campusError, summaries, anchors, popup
             onGoTo={onGoTo}
           />
         </ErrorBoundary>
-      ) : (
-        <p className="placeholder">{campusError ? 'Campus map unavailable' : 'Loading campus map…'}</p>
-      )}
+      ) : null}
     </div>
   );
 }

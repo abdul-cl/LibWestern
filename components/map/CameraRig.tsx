@@ -8,6 +8,7 @@ import { controlSettings } from '@/lib/map/controls';
 import { focusShift } from '@/lib/map/focus';
 import { type CameraStart, cameraStart } from '@/lib/map/geometry';
 import type { CampusData } from '@/lib/map/types';
+import { CAMERA_EASE_MS, easeStep, opening, stepBack } from '@/lib/opening';
 import MapControls, { type MapControlsImpl } from './MapControls';
 import type { Place } from './useStudyBuildings';
 
@@ -79,26 +80,49 @@ interface RigProps {
 const focusPoint = new THREE.Vector3();
 const focusMove = new THREE.Vector3();
 
+/** What is moving the camera: nothing, a glide, or the opening, which has it wait a little farther back and then eases it in. */
+type Motion = 'none' | 'glide' | 'waiting' | 'opening';
+
+/** Calls `fn` once the scene has been drawn for the first time. */
+function useFirstDraw(fn: () => void) {
+  const frames = useRef(0);
+  useFrame(({ invalidate }) => {
+    if (frames.current === 2) return;
+    frames.current += 1;
+    // A frame's callbacks run before it is drawn: the second frame is the first that comes after a drawn one.
+    if (frames.current === 2) fn();
+    else invalidate();
+  }, -1);
+}
+
 /**
- * Exposes the camera handle and runs its glides (the scene renders on demand, so each frame asks for the next). It goes
- * before CameraControls: both run at the same frame priority, in the order they mount, and a glide moves the camera first.
+ * Exposes the camera handle, runs its glides and brings the camera in for the opening (the scene renders on demand, so each frame
+ * asks for the next). It goes before CameraControls: both run at the same frame priority, in the order they mount, and a glide
+ * moves the camera first.
  */
 export default function CameraRig({ handle, start, bounds, places }: RigProps) {
   const controls = useThree(s => s.controls) as MapControlsImpl | null;
   const camera = useThree(s => s.camera);
   const invalidate = useThree(s => s.invalidate);
-  // Where the current glide is heading, and how fast it closes in (0: not gliding).
-  const glide = useRef({ rate: 0, position: new THREE.Vector3(), target: new THREE.Vector3() });
+  // What is moving the camera, and where to. A glide closes in on its goal at `rate` (1/s); the opening lands on it in `left` s.
+  const glide = useRef({ motion: 'none' as Motion, rate: 0, left: 0, position: new THREE.Vector3(), target: new THREE.Vector3() });
 
-  // Touching the map takes over from a glide.
+  // Touching the map takes over, also while the camera still waits for the opening.
   useLayoutEffect(() => {
     if (!controls) return;
     const stop = () => {
-      glide.current.rate = 0;
+      glide.current.motion = 'none';
     };
     controls.addEventListener('start', stop);
     return () => controls.removeEventListener('start', stop);
   }, [controls]);
+
+  // The opening starts from a little farther back. Nobody sees the step: the map is not shown until it has been drawn once.
+  useLayoutEffect(() => {
+    if (!opening.willEase()) return;
+    camera.position.set(...stepBack(start));
+    glide.current.motion = 'waiting';
+  }, [camera, start]);
 
   useImperativeHandle(
     handle,
@@ -107,6 +131,7 @@ export default function CameraRig({ handle, start, bounds, places }: RigProps) {
         const g = glide.current;
         g.position.set(...start.position);
         g.target.set(...start.target);
+        g.motion = 'glide';
         g.rate = RESET_RATE;
         invalidate();
       },
@@ -122,6 +147,7 @@ export default function CameraRig({ handle, start, bounds, places }: RigProps) {
         g.target.x = THREE.MathUtils.clamp(g.target.x, bounds.minX - EDGE_MARGIN, bounds.maxX + EDGE_MARGIN);
         g.target.z = THREE.MathUtils.clamp(g.target.z, bounds.minZ - EDGE_MARGIN, bounds.maxZ + EDGE_MARGIN);
         g.position.copy(camera.position).add(focusMove.subVectors(g.target, controls.target));
+        g.motion = 'glide';
         g.rate = FOCUS_RATE;
         invalidate();
       },
@@ -131,17 +157,33 @@ export default function CameraRig({ handle, start, bounds, places }: RigProps) {
 
   useFrame(({ camera }, delta) => {
     const g = glide.current;
-    if (g.rate === 0 || !controls) return;
-    const k = 1 - Math.exp(-g.rate * Math.min(delta, 0.1));
+    if (!controls || g.motion === 'none' || g.motion === 'waiting') return;
+    const dt = Math.min(delta, 0.1);
+    const k = g.motion === 'opening' ? easeStep(g.left, dt) : 1 - Math.exp(-g.rate * dt);
+    g.left -= dt;
     camera.position.lerp(g.position, k);
     controls.target.lerp(g.target, k);
     if (camera.position.distanceToSquared(g.position) + controls.target.distanceToSquared(g.target) < 0.01) {
       camera.position.copy(g.position);
       controls.target.copy(g.target);
-      g.rate = 0;
+      g.motion = 'none';
     }
     controls.update();
     invalidate(); // keep going until it lands (controls.update also asks for a frame via onChange; this covers the last one)
   }, -1); // with the controls' own update: the camera has moved before the anchors are read (priority 0)
+
+  // Below the glide, so the ease starts with the next frame's time: the first one's is long, and would skip a third of the way.
+  useFirstDraw(() => {
+    const g = glide.current;
+    const eases = opening.ready(() => {
+      if (g.motion === 'opening') g.motion = 'none';
+    });
+    if (g.motion !== 'waiting') return; // a drag or a chosen place has the camera by now, or it never stepped back
+    g.position.set(...start.position);
+    g.target.set(...start.target);
+    g.motion = 'opening';
+    g.left = eases ? CAMERA_EASE_MS / 1000 : 0; // 0 lands on the next frame: reduced motion was switched on while it waited
+    invalidate();
+  });
   return null;
 }
