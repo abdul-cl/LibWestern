@@ -56,7 +56,9 @@ export default function MapArea({ campus, campusError, summaries, anchors, popup
       data-buildings={summaries.size}
       data-campus={campus ? 'ready' : campusError ? 'error' : 'loading'}
     >
-      {campusError ? <p className="map-note">Campus map unavailable</p> : <MapWait />}
+      {campusError ? <p className="map-note" role="alert">
+          Campus map unavailable
+        </p> : <MapWait />}
       {campus ? (
         <ErrorBoundary fallback={<MapUnavailable />} onError={sceneError}>
           <CampusCanvas

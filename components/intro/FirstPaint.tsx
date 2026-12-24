@@ -24,6 +24,7 @@ export default function FirstPaint() {
         </div>
       </header>
       <main className="map-wrap">
+        <h1 className="sr-only">Study seats on a map of Western</h1>
         <div className="map-area">
           <MapWait />
         </div>

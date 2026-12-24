@@ -39,7 +39,7 @@ describe('the first paint', () => {
 
   test('is the page the app will fill, with one line for a slow load', () => {
     expect(html).toMatch(/^<div class="app"><header class="topbar">/);
-    expect(html).toContain('<main class="map-wrap"><div class="map-area">');
+    expect(html).toContain('<main class="map-wrap"><h1 class="sr-only">Study seats on a map of Western</h1><div class="map-area">');
     expect(html).toContain('>Loading the campus map</p>');
   });
 

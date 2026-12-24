@@ -43,6 +43,7 @@ export default function MapApp() {
     <div className={`app${phone ? ` is-phone${sheetState === 'full' ? ' sheet-full' : ''}` : ''}`} data-stale={spots.stale || undefined}>
       {phone ? <PhoneTopBar at={at} onAt={setAt} /> : <TopBar at={at} onAt={setAt} error={spots.error} />}
       <main className="map-wrap">
+        <h1 className="sr-only">Study seats on a map of Western</h1>
         <MapArea
           ref={mapArea}
           map={map}
