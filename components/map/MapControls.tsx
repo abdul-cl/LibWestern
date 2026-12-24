@@ -2,10 +2,11 @@
 
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { MapControls as ThreeMapControls } from 'three/examples/jsm/controls/MapControls.js';
+import type { MapControls as ThreeMapControls } from 'three/examples/jsm/controls/MapControls.js';
 import type { ControlSettings } from '@/lib/map/controls';
+import { FrameControls } from './frameControls';
 
-/** The map's camera controls: three's own MapControls. */
+/** The map's camera controls: three's own MapControls, except that update() only asks for the frame that moves the camera. */
 export type MapControlsImpl = ThreeMapControls;
 
 interface Props {
@@ -52,9 +53,10 @@ function attach(controls: ThreeMapControls, element: HTMLElement, on: Listeners)
 
 /**
  * three's MapControls (examples/jsm), set up the way drei's `<MapControls makeDefault>` was: listening on R3F's event
- * source (the map stage), updated every frame at priority -1, asking for a frame whenever the camera moves (the scene
- * renders on demand), and published as the store's `controls`. Not drei's: drei wraps three-stdlib's copy, whose pinch
- * zooms toward the middle of the view; three's own zooms toward the point between the fingers.
+ * source (the map stage), moved once per frame at priority -1 (see FrameControls), asking for a frame whenever there is
+ * a move to make (the scene renders on demand), and published as the store's `controls`. Not drei's: drei wraps
+ * three-stdlib's copy, whose pinch zooms toward the middle of the view; three's own zooms toward the point between the
+ * fingers.
  *
  * three's controls capture the pointer on the stage at pointerdown, so DOM controls inside the stage (pills, edge
  * pointers) never get their own pointerup and cannot rely on their click: they detect taps with useTap.
@@ -67,7 +69,7 @@ export default function MapControls({ target, settings, onChange, onStart, onEnd
   const set = useThree(s => s.set);
   const get = useThree(s => s.get);
   const element = connected ?? gl.domElement;
-  const controls = useMemo(() => new ThreeMapControls(camera), [camera]);
+  const controls = useMemo(() => new FrameControls(camera, invalidate), [camera, invalidate]);
 
   const handlers = useRef({ onChange, onStart, onEnd });
   useLayoutEffect(() => {
@@ -104,9 +106,9 @@ export default function MapControls({ target, settings, onChange, onStart, onEnd
     return () => set({ controls: previous });
   }, [controls, get, set]);
 
-  // Damping, and the camera glides, move the camera between gestures. Priority -1: before the anchors are read (0).
-  useFrame(() => {
-    controls.update();
+  // The camera's one move per frame, for gestures, damping and glides alike. Priority -1: before the anchors are read (0).
+  useFrame((_, delta) => {
+    controls.step(delta);
   }, -1);
   return null;
 }
