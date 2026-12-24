@@ -83,14 +83,14 @@ export default function SpotMarker({ id, label, active, open, covered, handlers,
   // rely on its click: useTap detects the tap (and stops the click that follows from reaching the scene).
   const onPointerDown = useTap(pointerType => handlers.markerTap(id, pointerType));
 
-  const { name, percent, color } = label;
+  const { name, percent, color, spoken } = label;
   return (
     <div ref={register} className={`spot-pin${active ? ' is-active' : ''}${open ? ' is-open' : ''}${covered ? ' is-covered' : ''}${covered === 'pinned' ? ' is-pinned' : ''}`}>
       <button
         type="button"
         className="spot-marker"
         title={name}
-        aria-label={percent === '—' ? `${name}, no seat estimate` : `${name}, ${percent} seat chance`}
+        aria-label={spoken}
         onPointerEnter={e => {
           if (e.pointerType !== 'touch') handlers.markerOver(id);
         }}
@@ -107,7 +107,7 @@ export default function SpotMarker({ id, label, active, open, covered, handlers,
       >
         <span className="spot-marker__dot" style={{ background: color }} />
         <span className="spot-marker__name">{name}</span>
-        <span className="spot-marker__pct" data-empty={percent === '—' ? '1' : undefined}>
+        <span className="spot-marker__pct" data-empty={percent === null ? '1' : undefined}>
           {percent}
         </span>
       </button>

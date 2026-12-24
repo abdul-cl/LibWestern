@@ -46,10 +46,9 @@ const PHONE_VIEW: CSSProperties = { bottom: `calc(var(--sheet-visible, ${PEEK_PX
 
 const unwritten = (): ChipWrite => ({ shown: false, x: Infinity, y: Infinity, angle: Infinity, count: 0, label: null });
 
-/** The label a chip speaks: the building, its seat chance, that it is off screen, and how many more it stands for. */
-function chipAria(label: MarkerLabel, count: number): string {
-  const head = label.percent === '—' ? `${label.name}, no seat estimate` : `${label.name}, ${label.percent}`;
-  return `${head}, off screen${count > 1 ? `, and ${count - 1} more` : ''}`;
+/** What a chip says aloud: its building's label, that it is off screen, and how many more it stands for. */
+function chipSpoken(label: MarkerLabel, count: number): string {
+  return `${label.spoken}, off screen${count > 1 ? `, and ${count - 1} more` : ''}`;
 }
 
 interface Props {
@@ -167,7 +166,7 @@ export default function EdgePointers({ phone, anchors, labels, onGo, onOver }: P
           c.dot.style.background = label.color;
           c.text.textContent = count > 1 ? `+${count}` : chipName(label.name);
           c.text.dataset.single = count > 1 ? '0' : '1'; // a compact chip leaves out a single building's name (data-single="1", CSS), never a merged chip's "+N"
-          c.button.setAttribute('aria-label', chipAria(label, count));
+          c.button.setAttribute('aria-label', chipSpoken(label, count));
           c.button.title = count > 1 ? p.ids.map(i => latestLabels.current.get(i)?.name ?? i).join(', ') : label.name;
           w.label = label;
           w.count = count;
