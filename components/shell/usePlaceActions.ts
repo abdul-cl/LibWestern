@@ -93,6 +93,7 @@ export function usePlaceActions({ phone, popup, openId, pinnedId, browser, send 
   );
   const closePlace = useCallback(() => {
     map.forget();
+    setGlide(null);
     send({ type: 'close' });
   }, [send, map]);
   usePlaceHistory({
@@ -107,7 +108,7 @@ export function usePlaceActions({ phone, popup, openId, pinnedId, browser, send 
   // phone could end it.
   const beside = useSheetBeside();
   const onPhoneLayout = useEffectEvent(() => {
-    if (popup.mode !== 'pinned') closePlace();
+    if (popup.mode !== 'pinned') send({ type: 'close' });
     else if (pinnedId !== null) frame(pinnedId);
   });
   useEffect(() => {

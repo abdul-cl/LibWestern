@@ -1,6 +1,6 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, test } from 'vitest';
-import { CAMERA_FOV, cameraStart, floorSlabs, MITER_LIMIT, ribbon, ribbons, ringRadius, ROAD_Y, settle, SLAB_GAP, stackHeight } from '@/lib/map/geometry';
+import { CAMERA_FOV, cameraStart, floorSlabs, MITER_LIMIT, ribbon, ribbons, ROAD_Y, settle, SLAB_GAP, stackHeight } from '@/lib/map/geometry';
 import type { XZ } from '@/lib/map/types';
 
 type V3 = [number, number, number];
@@ -143,13 +143,6 @@ describe('settle', () => {
     expect(settle(0.9995, 1, 10, 1 / 60)).toBe(1);
     expect(settle(0.0004, 0, 10, 1 / 60)).toBe(0);
     expect(settle(1, 1, 10, 1 / 60)).toBe(1);
-  });
-});
-
-describe('ringRadius', () => {
-  test('farthest vertex distance from a centre', () => {
-    expect(ringRadius([[0, 0], [10, 0], [10, 10], [0, 10]], [5, 5])).toBeCloseTo(Math.hypot(5, 5), 9);
-    expect(ringRadius([[0, 0], [30, 0], [0, 4]], [0, 0])).toBe(30);
   });
 });
 

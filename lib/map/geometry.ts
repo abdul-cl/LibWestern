@@ -114,13 +114,6 @@ export function settle(value: number, target: number, rate: number, dt: number):
   return Math.abs(next - target) < SETTLED ? target : next;
 }
 
-/** Distance from `center` to the farthest point of `ring`. */
-export function ringRadius(ring: XZ[], center: XZ): number {
-  let r = 0;
-  for (const [x, z] of ring) r = Math.max(r, Math.hypot(x - center[0], z - center[1]));
-  return r;
-}
-
 export interface CameraStart {
   position: [number, number, number];
   target: [number, number, number];
