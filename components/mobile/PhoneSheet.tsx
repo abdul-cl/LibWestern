@@ -158,6 +158,8 @@ export default function PhoneSheet({ view, header, children, onStateChange, ref 
       if (frame) return;
       frame = requestAnimationFrame(() => {
         frame = 0;
+        // A resize can scroll the sheet before its new stops come. Where that leaves it is not where it belongs.
+        if (el.clientHeight !== laid.current?.height) return;
         aim.current = settleSheet(aim.current, el.scrollTop, stops);
         write();
         if (!aim.current.gliding && isResting(el.scrollTop, stops)) read();

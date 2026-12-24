@@ -4,10 +4,12 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { createElement, createRef, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import PhoneSheet, { type PhoneSheetHandle } from '@/components/mobile/PhoneSheet';
+import { SHEET_BESIDE_QUERY } from '@/lib/mobile/layout';
 
-// The sheet on a stage 760 px tall, with just enough layout: where the card is follows from how far the sheet has been scrolled.
+// The sheet with just enough layout: where the card is follows from how far the sheet has been scrolled.
 
-const STAGE = 760;
+/** How tall the screen is, under the top bar. */
+let stage = 0;
 /** How tall the header is; each test sets it for what the sheet shows. */
 let header = 0;
 let resized: (() => void)[] = [];
@@ -17,7 +19,7 @@ let gliding: { el: Element; top: number } | null = null;
 const sheet = () => document.querySelector<HTMLElement>('.psheet')!;
 const body = () => document.querySelector<HTMLElement>('.psheet__body')!;
 /** How much of the sheet is on the screen. */
-const visible = () => STAGE - (parseFloat(document.querySelector<HTMLElement>('.psheet__spacer')!.style.height) - sheet().scrollTop);
+const visible = () => stage - (parseFloat(document.querySelector<HTMLElement>('.psheet__spacer')!.style.height) - sheet().scrollTop);
 
 function scrolledTo(el: Element, top: number) {
   el.scrollTop = top;
@@ -37,6 +39,7 @@ const layOut = () => act(() => resized.forEach(tell => tell()));
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'setTimeout', 'clearTimeout', 'performance'] });
+  stage = 760;
   header = 137;
   resized = [];
   gliding = null;
@@ -58,13 +61,13 @@ beforeEach(() => {
     },
   );
   vi.spyOn(Element.prototype, 'clientHeight', 'get').mockImplementation(function (this: Element) {
-    return this.matches('.psheet__body') ? STAGE - header : STAGE;
+    return this.matches('.psheet__body') ? stage - header : stage;
   });
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-    const card = STAGE - visible();
-    if (this.matches('.psheet__card')) return new DOMRect(0, card, 375, STAGE);
+    const card = stage - visible();
+    if (this.matches('.psheet__card')) return new DOMRect(0, card, 375, stage);
     if (this.matches('.psheet__header')) return new DOMRect(0, card, 375, header);
-    if (this.matches('.psheet__body')) return new DOMRect(0, card + header, 375, STAGE - header);
+    if (this.matches('.psheet__body')) return new DOMRect(0, card + header, 375, stage - header);
     // What the sheet shows says where it lies down the page: data-at="<top> <height>".
     const [top, height] = (this.getAttribute('data-at') ?? '0 0').split(' ').map(Number);
     return new DOMRect(0, card + header - body().scrollTop + top, 375, height);
@@ -149,6 +152,23 @@ describe('the peek', () => {
     const { handle } = open('weldon');
     expect(screen.getByRole('region', { name: 'Study spots' })).toBeTruthy();
     expect(handle().stops()).toEqual({ peek: 144, half: 418, full: 760 });
+  });
+});
+
+describe('turning the phone and back', () => {
+  test('leaves the sheet at its stop, also when it is scrolled before it is laid out again', () => {
+    let sideways = false;
+    vi.spyOn(window, 'matchMedia').mockImplementation(query => ({ matches: sideways && query === SHEET_BESIDE_QUERY }) as MediaQueryList);
+    open();
+    expect(visible()).toBe(418);
+    sideways = true;
+    stage = 323;
+    scrolledTo(sheet(), 0); // beside the map it has nothing to scroll
+    layOut();
+    sideways = false;
+    stage = 760;
+    layOut();
+    expect(visible()).toBe(418);
   });
 });
 
