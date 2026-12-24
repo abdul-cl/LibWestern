@@ -33,10 +33,10 @@ describe('recommendQuerySchema', () => {
     expect(parse({ from: '43.0,-81.27' })).toMatchObject({ success: true, data: { from: { lat: 43, lng: -81.27 } } });
   });
   test('coerces numbers and booleans', () => {
-    const r = parse({ group: '4', limit: '7', outlets: 'true', food: '0', noLibraries: '1', noise: 'quiet' });
+    const r = parse({ group: '4', limit: '7', outlets: 'true', food: '0', noLibraries: '1', elsewhere: 'true', noise: 'quiet' });
     expect(r).toMatchObject({
       success: true,
-      data: { group: 4, limit: 7, outlets: true, food: false, noLibraries: true, noise: 'quiet' },
+      data: { group: 4, limit: 7, outlets: true, food: false, noLibraries: true, elsewhere: true, noise: 'quiet' },
     });
   });
   test.each<Record<string, string>>([
