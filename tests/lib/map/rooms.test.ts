@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { RoomStatus } from '@/lib/libcal/grid';
-import { roomsHint, roomStatusAt, roomTimesAvailable } from '@/lib/map/rooms';
+import { arrangeRooms, roomsHint, roomStatusAt, roomTimesAt } from '@/lib/map/rooms';
 
 const room = (blocks: [string, string][]): RoomStatus =>
   ({ eid: 1, lid: 1, name: 'R', capacity: 4, freeNow: false, freeUntil: null, nextFreeAt: null, bookUrl: '', freeBlocks: blocks.map(([start, end]) => ({ start, end })) }) as RoomStatus;
@@ -29,18 +29,61 @@ describe('roomsHint', () => {
   test('at a picked time', () => expect(roomsHint(rooms, new Date('2026-12-17T16:00:00Z'), true)).toBe('1 of 2 free at 11:00 AM'));
 });
 
-describe('roomTimesAvailable', () => {
-  const now = new Date('2026-12-18T20:30:00Z'); // 3:30 PM Toronto
-  test('30 min earlier today: not available', () => expect(roomTimesAvailable(new Date('2026-12-18T20:00:00Z'), now)).toBe(false));
-  test('within 5 min: available', () => expect(roomTimesAvailable(new Date('2026-12-18T20:27:00Z'), now)).toBe(true));
-  test('exactly 5:00 earlier: still available (the 5 minutes are inclusive)', () =>
-    expect(roomTimesAvailable(new Date('2026-12-18T20:25:00Z'), now)).toBe(true));
-  test('a millisecond past 5:00 earlier: not available', () =>
-    expect(roomTimesAvailable(new Date('2026-12-18T20:24:59.999Z'), now)).toBe(false));
-  test('later today: available', () => expect(roomTimesAvailable(new Date('2026-12-18T23:00:00Z'), now)).toBe(true));
-  test('tomorrow: available', () => expect(roomTimesAvailable(new Date('2026-12-19T15:00:00Z'), now)).toBe(true));
-  test('same Toronto date across UTC midnight: not available', () =>
-    expect(roomTimesAvailable(new Date('2026-12-18T04:00:00Z'), new Date('2026-12-18T04:30:00Z'))).toBe(false));
-  test('different Toronto dates: available (API rejects yesterday)', () =>
-    expect(roomTimesAvailable(new Date('2026-12-18T04:50:00Z'), new Date('2026-12-18T05:10:00Z'))).toBe(true));
+describe('arrangeRooms', () => {
+  const at = new Date('2026-12-17T16:00:00Z');
+  const named = (name: string, blocks: [string, string][]): RoomStatus => ({ ...room(blocks), name });
+  const rooms = [
+    named('packed', [['2026-12-17T10:00:00.000Z', '2026-12-17T12:00:00.000Z']]),
+    named('evening', [['2026-12-17T23:00:00.000Z', '2026-12-18T01:00:00.000Z']]),
+    named('an hour', [['2026-12-17T15:00:00.000Z', '2026-12-17T17:00:00.000Z']]),
+    named('soon', [['2026-12-17T16:30:00.000Z', '2026-12-17T17:00:00.000Z']]),
+    named('all day', [['2026-12-17T13:00:00.000Z', '2026-12-18T04:00:00.000Z']]),
+    named('none', []),
+  ];
+
+  test('free rooms by how long they stay free, then rooms by how soon they come free, then a count', () => {
+    const { free, later, booked } = arrangeRooms(rooms, at);
+    expect(free.map(l => [l.room.name, l.time])).toEqual([
+      ['all day', '2026-12-18T04:00:00.000Z'],
+      ['an hour', '2026-12-17T17:00:00.000Z'],
+    ]);
+    expect(later.map(l => [l.room.name, l.time])).toEqual([
+      ['soon', '2026-12-17T16:30:00.000Z'],
+      ['evening', '2026-12-17T23:00:00.000Z'],
+    ]);
+    expect(booked).toBe(2);
+  });
+
+  test('follows the time asked about, not the freeNow the answer came with', () => {
+    const later = new Date('2026-12-17T23:30:00Z');
+    expect(arrangeRooms(rooms.map(r => ({ ...r, freeNow: false })), later).free.map(l => l.room.name)).toEqual(['all day', 'evening']);
+  });
+
+  test('a room moves the minute its block starts or ends', () => {
+    const names = (iso: string) => arrangeRooms(rooms, new Date(iso)).free.map(l => l.room.name);
+    expect(names('2026-12-17T16:29:00Z')).toEqual(['all day', 'an hour']);
+    expect(names('2026-12-17T16:30:00Z')).toEqual(['all day', 'an hour', 'soon']);
+    expect(names('2026-12-17T17:00:00Z')).toEqual(['all day']);
+  });
+
+  test('equal times keep the library order', () => {
+    const twins = ['B', 'A'].map(n => named(n, [['2026-12-17T15:00:00.000Z', '2026-12-17T17:00:00.000Z']]));
+    expect(arrangeRooms(twins, at).free.map(l => l.room.name)).toEqual(['B', 'A']);
+  });
+});
+
+describe('roomTimesAt', () => {
+  const now = new Date('2026-12-18T20:30:00Z'); // Fri 3:30 PM Toronto
+  const at = (iso: string) => roomTimesAt(new Date(iso), now);
+  test('now, later today and the next seven days are known', () => {
+    expect(at('2026-12-18T20:30:00Z')).toBe('known');
+    expect(at('2026-12-18T23:00:00Z')).toBe('known');
+    expect(at('2026-12-26T04:59:00Z')).toBe('known'); // Fri Dec 25, 11:59 PM Toronto
+  });
+  test('beyond seven Toronto days is too far', () => expect(at('2026-12-26T05:00:00Z')).toBe('far'));
+  test('slots go as they pass, with five minutes of grace', () => {
+    expect(at('2026-12-18T20:25:00Z')).toBe('known');
+    expect(at('2026-12-18T20:24:59.999Z')).toBe('past');
+    expect(at('2026-12-17T20:30:00Z')).toBe('past');
+  });
 });

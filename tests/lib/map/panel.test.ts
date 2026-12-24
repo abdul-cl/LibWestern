@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { bestPoint, formatTime, hoursLine, mainSpot, roomsDate, sparklinePath } from '@/lib/map/panel';
-import type { BuildingSummary } from '@/lib/map/buildings';
+import { formatTime, headlineSpot, hoursLine, mainSpot, roomsDate } from '@/lib/map/panel';
+import { type BuildingSummary, groupByBuilding } from '@/lib/map/buildings';
 import type { SpotView } from '@/lib/service';
 
 describe('formatTime', () => {
@@ -10,28 +10,9 @@ describe('formatTime', () => {
     expect(s).not.toMatch(/[\u202f\u00a0]/);
   });
   test('summer offset', () => expect(formatTime('2026-07-01T16:30:00Z')).toBe('12:30 PM'));
-});
-
-describe('sparklinePath', () => {
-  test('empty input gives an empty path', () => expect(sparklinePath([], 100, 20)).toBe(''));
-  test('a null point breaks the line', () => {
-    const d = sparklinePath([{ percent: 0 }, { percent: 100 }, { percent: null }, { percent: 50 }, { percent: 50 }], 80, 20);
-    expect(d.match(/M/g)).toHaveLength(2);
-    expect(d).toBe('M0.0 20.0L20.0 0.0M60.0 10.0L80.0 10.0');
-  });
-  test('a single point is still drawn', () => {
-    expect(sparklinePath([{ percent: 50 }], 80, 20)).toMatch(/^M0\.0 10\.0/);
-  });
-});
-
-describe('bestPoint', () => {
-  test('picks the highest non-null percent', () => {
-    expect(bestPoint([{ percent: 10 }, { percent: null }, { percent: 80 }, { percent: 60 }])).toEqual({ index: 2, percent: 80 });
-  });
-  test('first wins a tie', () => expect(bestPoint([{ percent: 5 }, { percent: 5 }])).toEqual({ index: 0, percent: 5 }));
-  test('null when nothing', () => {
-    expect(bestPoint([])).toBeNull();
-    expect(bestPoint([{ percent: null }])).toBeNull();
+  test('noon and midnight in words', () => {
+    expect(formatTime('2026-12-17T17:00:00Z')).toBe('noon');
+    expect(formatTime('2026-12-17T05:00:00Z')).toBe('midnight');
   });
 });
 
@@ -53,11 +34,29 @@ describe('mainSpot', () => {
   });
 });
 
+describe('headlineSpot', () => {
+  const at = (v: SpotView, percent: number | null) =>
+    ({ ...v, estimate: { status: percent === null ? 'closed' : 'open', percent, label: 'Tight', confidence: 'low', why: [] } }) as SpotView;
+  const headline = (views: SpotView[]) => {
+    const s = groupByBuilding(views).get('b') as BuildingSummary;
+    return { id: headlineSpot(s).spot.id, sameFigure: headlineSpot(s).estimate === s.best };
+  };
+
+  test('the floor the building’s figure comes from, not the entrance floor', () => {
+    const floors = [at(view('ground', 'library-floor', 'Ground', 0), 24), at(view('f4', 'library-floor', '4th', 4), 98), at(view('f2', 'library-floor', '2nd', 2), 18)];
+    expect(headline(floors)).toEqual({ id: 'f4', sameFigure: true });
+  });
+  test('a closed building still has one', () => {
+    expect(headline([at(view('ground', 'library-floor', 'Ground', 0), null), at(view('f2', 'library-floor', '2nd', 2), null)])).toEqual({ id: 'ground', sameFigure: true });
+  });
+});
+
 describe('hoursLine', () => {
   const now = new Date('2026-12-17T15:00:00Z'); // Thu 10:00 AM in Toronto
   test('open with closing time the same day', () =>
     expect(hoursLine({ status: 'open', closesAt: '2026-12-18T02:00:00Z' }, now)).toBe('Open until 9:00 PM'));
   test('open with no closing time', () => expect(hoursLine({ status: 'open' }, now)).toBe('Open now'));
+  test('a midnight close', () => expect(hoursLine({ status: 'open', closesAt: '2026-12-18T05:00:00Z' }, now)).toBe('Open until midnight'));
   test('overnight close before 6 AM reads naturally', () =>
     expect(hoursLine({ status: 'open', closesAt: '2026-12-18T06:00:00Z' }, now)).toBe('Open until 1:00 AM'));
   test('a close the next day after 6 AM names the day', () =>

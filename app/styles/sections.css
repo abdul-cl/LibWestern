@@ -1,4 +1,5 @@
-/* Dropdown sections */
+/* The dropdown sections of an open place, in the popup and in the phone sheet. Laid out to read at 266px, the inside of a
+   300px popup. */
 .psec {
   border-bottom: 1px solid var(--border);
 }
@@ -12,20 +13,19 @@
   align-items: center;
   gap: 10px;
   width: 100%;
-  padding: 12px 16px;
-  font: 600 12px/1 var(--font-ui);
-  letter-spacing: 0.08em;
+  min-height: 42px;
+  padding: 8px 16px;
+  font: 600 var(--t-section) / 1.3 var(--font-ui);
   text-align: left;
-  text-transform: uppercase;
   color: var(--text);
   cursor: pointer;
   background: transparent;
   border: 0;
-  transition: background 150ms;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .psec__btn:hover {
-  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  background: color-mix(in srgb, var(--text) 4%, transparent);
 }
 
 .psec__btn:focus-visible {
@@ -33,21 +33,22 @@
   outline-offset: -2px;
 }
 
+.psec__btn > span:first-child {
+  flex: 1;
+}
+
 .psec__hint {
-  font-weight: 500;
-  letter-spacing: 0.02em;
-  text-transform: none;
+  font-size: var(--t-small);
+  font-weight: var(--w-body);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
   color: var(--muted);
 }
 
 .psec__chev {
   flex: none;
   color: var(--muted);
-  transition: transform 220ms ease;
-}
-
-.psec__btn > span:first-child {
-  flex: 1;
+  transition: transform 220ms var(--ease-out);
 }
 
 .is-open > .psec__title .psec__chev {
@@ -57,7 +58,7 @@
 .psec__body {
   display: grid;
   grid-template-rows: 0fr;
-  transition: grid-template-rows 240ms ease;
+  transition: grid-template-rows 220ms var(--ease-out);
 }
 
 .is-open > .psec__body {
@@ -68,295 +69,322 @@
   min-height: 0;
   overflow: hidden;
   padding: 0 16px;
+  font-size: var(--t-section);
   opacity: 0;
-  transition: opacity 200ms ease, padding 240ms ease;
+  transition: opacity 160ms ease, padding 220ms var(--ease-out);
 }
 
 .is-open > .psec__body > .psec__inner {
-  padding: 2px 16px 14px;
+  padding: 2px 16px 16px;
   opacity: 1;
 }
 
-.pnote {
-  margin-top: 4px;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--muted);
-}
-
-.pnote strong {
-  color: var(--text);
-  font-weight: 600;
-}
-
-.pnote--error {
-  color: #d9895b;
-}
-
-.plink {
-  font: inherit;
-  color: var(--accent);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
-  background: none;
-  border: 0;
-}
-
-/* Floors */
-.floors,
-.rooms,
-.recs,
-.spotinfo,
-.why {
+.psec__inner ul {
   list-style: none;
 }
 
-.floor-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 56px 36px 84px;
+/* Small print, and the lines that stand in for data. */
+.pnote {
+  font-size: var(--t-small);
+  line-height: 1.5;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+.pnote--error {
+  color: color-mix(in srgb, var(--accent) 60%, var(--text));
+}
+
+:is(.rooms, .why) + .pnote {
+  margin-top: 8px;
+}
+
+.pload {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  padding: 6px 0;
-  font-size: 13px;
+  column-gap: 14px;
 }
 
-.floor-row__name {
+/* Most answers come sooner than this, and then nothing flashes past. */
+.pload__wait {
+  animation: pload-wait 1ms 400ms backwards;
+}
+
+@keyframes pload-wait {
+  from {
+    visibility: hidden;
+  }
+}
+
+/* Text that acts: Retry, Book, the booking page. */
+.plink,
+.room__book {
+  font: inherit;
+  font-weight: var(--w-medium);
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--text) 40%, transparent);
+  text-underline-offset: 3px;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.plink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  font-size: var(--t-small);
+}
+
+.plink:hover,
+.room__book:hover {
+  text-decoration-color: currentcolor;
+}
+
+.plink:focus-visible,
+.room__book:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--r-plate);
+}
+
+/* Its box already leaves room round the word, and the row's edge would clip a ring outside it. */
+.room__book:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Floors: one grid for the whole list, so every bar starts and ends on the same lines. */
+.floors {
+  display: grid;
+  grid-template-columns: max-content minmax(24px, 1fr) max-content max-content;
+  column-gap: 10px;
+}
+
+.floor {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: 90px minmax(24px, 1fr) 36px 78px; /* without subgrid: the widest of each */
+  grid-template-columns: subgrid;
+  align-items: center;
+  column-gap: 10px;
+  min-height: 28px;
+}
+
+.floor__bar {
+  height: 3px;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+  border-radius: 1.5px;
 }
 
-.bar {
-  height: 6px;
-  overflow: hidden;
-  background: color-mix(in srgb, var(--text) 10%, transparent);
-  border-radius: 3px;
-}
-
-.bar__fill {
+.floor__bar > span {
   display: block;
   height: 100%;
-  border-radius: 3px;
+  background: var(--status);
 }
 
-.floor-row__pct {
+.floor__pct {
+  font-weight: var(--w-strong);
+  font-stretch: 90%;
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
 
-.floor-row__label {
-  font-size: 12px;
+.floor__label {
+  font-size: var(--t-small);
+  color: color-mix(in srgb, var(--status) 88%, var(--text));
 }
 
-/* Rooms */
-.room {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 9px 0;
-  border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
-}
-
-.room:first-child {
-  border-top: 0;
-}
-
-.room__main {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.room__name {
-  font-size: 13px;
-  font-weight: 550;
-}
-
-.room__meta {
-  font-size: 12px;
+.floor:is([data-status='Closed'], [data-status='Unknown']) .floor__label {
   color: var(--muted);
 }
 
-.room__free {
-  color: #9cbf8e;
+/* Study rooms: name and seats, the time in one column, Book. */
+.rooms {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content max-content;
+}
+
+.room {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr) 104px 46px; /* without subgrid */
+  grid-template-columns: subgrid;
+  align-items: center;
+  padding: 5px 0;
+  line-height: 1.35;
+}
+
+.room + .room,
+.recs > li + li {
+  border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+}
+
+.room__seats {
+  display: block;
+  font-size: var(--t-small);
+  color: var(--muted);
+}
+
+.room__time {
+  position: relative;
+  padding: 0 6px 0 12px;
+  font-size: var(--t-small);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.room--later .room__name,
+.room--later .room__time {
+  color: var(--muted);
 }
 
 .room__book {
-  flex: none;
-  padding: 4px 12px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--accent);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  transition: border-color 150ms, background 150ms;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 46px;
+  min-height: 34px;
 }
 
-.room__book:hover,
-.room__book:focus-visible {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-  outline: none;
-}
-
-/* Best time */
-.spark {
-  display: block;
-  width: 100%;
-  height: auto;
-  margin: 4px 0 2px;
-}
-
-/* Why */
-.why li {
-  position: relative;
-  padding: 3px 0 3px 14px;
-  font-size: 13px;
-  line-height: 1.45;
-}
-
-.why li::before {
-  content: '';
+/* For screen readers only: the column says "until 3:00 PM", they hear "free until 3:00 PM". */
+.room__spoken {
   position: absolute;
-  left: 2px;
-  top: 0.85em;
-  width: 4px;
-  height: 4px;
-  background: var(--accent);
-  border-radius: 50%;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
-/* Try instead */
+/* Best time: a line that answers, then the day as bars. */
+.besttime {
+  font-weight: var(--w-medium);
+}
+
+.strip {
+  display: grid;
+  grid-template-rows: 44px 2px auto;
+  row-gap: 3px;
+  margin-top: 10px;
+}
+
+.strip__bar {
+  grid-row: 1;
+  align-self: end;
+  min-height: 2px;
+}
+
+.strip__best {
+  grid-row: 2;
+  background: var(--text);
+}
+
+.strip__tick {
+  grid-row: 3;
+  justify-self: start;
+  font-size: var(--t-label);
+  line-height: 1.3;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+/* What this is based on */
+.why {
+  line-height: 1.5;
+}
+
+/* Try instead: the place and the walk on one line, why under them. */
 .rec {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 2px 10px;
+  gap: 1px 12px;
+  align-items: baseline;
+  width: 100%;
   padding: 8px 0;
-  border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
-}
-
-.rec:first-child {
-  border-top: 0;
+  line-height: 1.35;
 }
 
 .rec__name {
-  font-size: 13px;
-  font-weight: 550;
+  font-weight: var(--w-medium);
+}
+
+.rec__walk,
+.rec__why {
+  font-size: var(--t-small);
+  color: var(--muted);
 }
 
 .rec__walk {
-  font-size: 12px;
-  color: var(--accent);
+  font-variant-numeric: tabular-nums;
 }
 
-.rec__reason {
+.rec__why {
   grid-column: 1 / -1;
-  font-size: 12px;
-  color: var(--muted);
 }
 
-/* Spot info */
-.sinfo {
-  padding: 9px 0;
-  border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
-}
-
-.sinfo:first-child {
-  border-top: 0;
-}
-
-.sinfo__head {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.sinfo__name {
-  font-size: 13px;
-  font-weight: 550;
-}
-
-.sinfo__meta {
-  margin-top: 2px;
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.sinfo__tip {
-  margin-top: 6px;
-  font-size: 12px;
-  font-style: italic;
-  line-height: 1.45;
-  color: var(--muted);
-}
-
-.gem {
-  padding: 1px 8px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--spot-hover);
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
-  border-radius: 999px;
-}
-
-.tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  margin-top: 7px;
-  list-style: none;
-}
-
-.tags li {
-  padding: 1px 8px;
-  font-size: 11px;
-  color: var(--muted);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-}
-
-.tags__vibe {
-  border-style: dashed !important;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .psec__body,
-  .psec__inner,
-  .psec__chev {
-    animation: none;
-    transition: none;
-  }
-}
-
-/* Try instead rows that open the recommended place (phone sheet only; without a handler a row is plain text). */
+/* On phones a row opens the place it names. */
 .rec__btn {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 2px 10px;
-  align-items: baseline;
-  width: 100%;
   min-height: 44px;
-  margin: -8px 0;
-  padding: 8px 0;
   font: inherit;
+  line-height: 1.35;
   text-align: left;
   color: inherit;
+  cursor: pointer;
   background: none;
   border: 0;
-  cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 
-.rec__btn:active {
+.rec__btn:is(:hover, :active) {
   background: color-mix(in srgb, var(--text) 4%, transparent);
 }
 
 .rec__btn:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
+}
+
+/* Good to know: the tip first, the facts as small print. */
+.fact + .fact {
+  margin-top: 14px;
+}
+
+.fact__name {
+  font: inherit;
+  font-weight: var(--w-medium);
+}
+
+.fact__tip {
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.fact__facts {
+  margin-top: 2px;
+  font-size: var(--t-small);
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+@media (pointer: coarse) {
+  .psec__btn,
+  .plink,
+  .room__book {
+    min-height: 44px;
+  }
+
+  .room {
+    padding: 2px 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .psec__body,
+  .psec__inner,
+  .psec__chev {
+    transition: none;
+  }
 }
