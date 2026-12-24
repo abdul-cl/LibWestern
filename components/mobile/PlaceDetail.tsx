@@ -50,12 +50,17 @@ export function PlaceDetailHeader({ buildingId, summary, viewsAt, error, onBack 
         </h2>
         {summary && facts ? (
           <>
-            <p className="pdetail-head__hours">{facts.hours}</p>
-            <p className="pdetail-head__chance" data-status={facts.label} style={{ '--status': statusColor(facts.label) } as CSSProperties}>
-              {facts.percent === null ? null : <span className="pdetail-head__pct">{`${facts.percent}%`}</span>}
-              <span className="pdetail-head__label">{facts.label}</span>
-              {facts.percent === null ? null : <span className="pdetail-head__conf">{confidenceText(summary.best.confidence)}</span>}
-            </p>
+            <p className={`pdetail-head__hours${facts.label === 'Closed' ? ' pdetail-head__hours--closed' : ''}`}>{facts.hours}</p>
+            {/* When it is closed, the hours say so and there is no chance to give. */}
+            {facts.label === 'Closed' ? null : facts.percent === null ? (
+              <p className="pdetail-head__none">No seat estimate</p>
+            ) : (
+              <p className="pdetail-head__chance" style={{ '--status': statusColor(facts.label) } as CSSProperties}>
+                <span className="pdetail-head__pct">{`${facts.percent}%`}</span>
+                <span className="pdetail-head__label">{facts.label}</span>
+                <span className="pdetail-head__conf">{confidenceText(summary.best.confidence)}</span>
+              </p>
+            )}
             {error ? (
               <p className="psheet__warn" role="status">
                 {error}

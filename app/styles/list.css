@@ -91,24 +91,28 @@
   overflow-wrap: anywhere;
 }
 
-.prow__hours {
+.prow__hours,
+.prow__none {
   font-size: var(--t-small);
   color: var(--muted);
 }
 
-.prow__score {
+/* "Probably closed, opens Mon, Jan 4, 7:30 AM" can need a second line. Not one with just "AM" on it. */
+.prow__hours {
+  text-wrap: balance;
+}
+
+.prow__score,
+.prow__none {
   flex: none;
+}
+
+.prow__score {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   line-height: 1.15;
   color: color-mix(in srgb, var(--status) 88%, var(--text));
-}
-
-/* The closed and unknown greys are too dim to read as text; the dot keeps them. */
-.prow__score[data-status='Closed'],
-.prow__score[data-status='Unknown'] {
-  color: var(--muted);
 }
 
 .prow__pct {

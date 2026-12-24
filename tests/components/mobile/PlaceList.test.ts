@@ -23,3 +23,23 @@ describe('what a screen reader hears while searching', () => {
     expect(announced('zzz')).toBe('No study spots match');
   });
 });
+
+describe('what a row says', () => {
+  const words = (over: Partial<PlaceRow>) => {
+    const rows = [{ ...row('weldon', 'Weldon'), ...over }];
+    const html = renderToStaticMarkup(createElement(PlaceList, { rows, at: null, loading: false, query: '', onPick: () => {} }));
+    return /<button[^>]*class="prow"[^>]*>(.*?)<\/button>/.exec(html)![1].replace(/<[^>]+>/g, '|').replace(/\|+/g, '|');
+  };
+
+  test('hours, chance and status', () => {
+    expect(words({})).toBe('|Weldon|Open now|30%|Tight|');
+  });
+
+  test('closed only once, in the hours', () => {
+    expect(words({ hours: 'Probably closed, opens 5 PM', label: 'Closed', percent: null })).toBe('|Weldon|Probably closed, opens 5 PM|');
+  });
+
+  test('that there is no estimate, rather than just "Unknown"', () => {
+    expect(words({ hours: 'Hours unknown', label: 'Unknown', percent: null })).toBe('|Weldon|Hours unknown|No estimate|');
+  });
+});

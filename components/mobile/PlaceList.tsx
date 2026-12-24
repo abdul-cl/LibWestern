@@ -106,10 +106,15 @@ export function PlaceList({ rows, at, loading, query, onPick, ref }: ListProps) 
                   <span className="prow__name">{r.name}</span>
                   <span className="prow__hours">{r.hours}</span>
                 </span>
-                <span className="prow__score" data-status={r.label} style={{ '--status': statusColor(r.label) } as CSSProperties}>
-                  {r.percent === null ? null : <span className="prow__pct">{`${r.percent}%`}</span>}
-                  <span className="prow__label">{r.label}</span>
-                </span>
+                {/* When a place is closed, its hours say so. */}
+                {r.label === 'Closed' ? null : r.percent === null ? (
+                  <span className="prow__none">No estimate</span>
+                ) : (
+                  <span className="prow__score" style={{ '--status': statusColor(r.label) } as CSSProperties}>
+                    <span className="prow__pct">{`${r.percent}%`}</span>
+                    <span className="prow__label">{r.label}</span>
+                  </span>
+                )}
               </button>
             </li>
           ))}
