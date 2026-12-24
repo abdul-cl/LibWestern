@@ -30,6 +30,9 @@ const EDGE_MARGIN = 150;
 /** Camera glides close in on their goal at these rates (1/s): reset view about 500 ms to settle, focus about 450 ms. */
 const RESET_RATE = 9;
 const FOCUS_RATE = 10;
+/** With reduced motion a glide is a cut: at this rate its first frame lands it. */
+const CUT_RATE = 1e6;
+const glideRate = (rate: number): number => (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? CUT_RATE : rate);
 
 /** The opening view: where the camera starts and Reset view returns to, and the Canvas's camera placed there. */
 export function useOpeningView(bounds: Bounds) {
@@ -132,7 +135,7 @@ export default function CameraRig({ handle, start, bounds, places }: RigProps) {
         g.position.set(...start.position);
         g.target.set(...start.target);
         g.motion = 'glide';
-        g.rate = RESET_RATE;
+        g.rate = glideRate(RESET_RATE);
         invalidate();
       },
       focusBuilding(id, opts) {
@@ -148,7 +151,7 @@ export default function CameraRig({ handle, start, bounds, places }: RigProps) {
         g.target.z = THREE.MathUtils.clamp(g.target.z, bounds.minZ - EDGE_MARGIN, bounds.maxZ + EDGE_MARGIN);
         g.position.copy(camera.position).add(focusMove.subVectors(g.target, controls.target));
         g.motion = 'glide';
-        g.rate = FOCUS_RATE;
+        g.rate = glideRate(FOCUS_RATE);
         invalidate();
       },
     }),
