@@ -29,7 +29,7 @@ export async function POST(req: Request): Promise<Response> {
     return NextResponse.json({ error: 'database not configured' }, { status: 503 });
   }
   const results = await collect(drizzleStore(db), defaultCollectDeps);
-  // 502 when every lid failed, so `curl -fsS` fails the cron job and the owner notices.
+  // 502 when every lid failed, so the scheduled job fails and the owner notices.
   const allFailed = results.length > 0 && results.every(r => !r.ok);
   return NextResponse.json(results, { status: allFailed ? 502 : 200 });
 }
