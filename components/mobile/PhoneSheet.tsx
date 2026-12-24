@@ -4,12 +4,21 @@ import { type ReactNode, type Ref, useCallback, useImperativeHandle, useLayoutEf
 import { flushSync } from 'react-dom';
 import { handleTarget, isResting, scrollTopFor, settleSheet, SHEET_BESIDE_QUERY, type SheetAim, type SheetState, type SheetStops, sheetStateAt, sheetStops } from '@/lib/mobile/layout';
 
+/** Where a reader is: the sheet's stop, and how far (px) they have scrolled what it shows. */
+export interface SheetMark {
+  stop: SheetState;
+  top: number;
+}
+
 export interface PhoneSheetHandle {
   /** Takes the sheet to a stop: smoothly, unless `instant` or the user prefers reduced motion. */
   snapTo(state: SheetState, options?: { instant?: boolean }): void;
   state(): SheetState;
   /** How much of the map the sheet covers at each stop. Measured when asked, so it is right as soon as the sheet is there. */
   stops(): SheetStops;
+  mark(): SheetMark;
+  /** Back to a mark, at once, as Back brings back a page. */
+  returnTo(mark: SheetMark): void;
 }
 
 interface Props {
@@ -36,7 +45,7 @@ interface Size {
 }
 
 /** One of the sheet's own elements. Some are new with each view. */
-const part = (sheet: HTMLElement, name: 'inset' | 'card' | 'header') => sheet.querySelector<HTMLElement>(`.psheet__${name}`)!;
+const part = (sheet: HTMLElement, name: 'inset' | 'card' | 'page' | 'header' | 'body') => sheet.querySelector<HTMLElement>(`.psheet__${name}`)!;
 
 function measure(sheet: HTMLElement): Size {
   return {
@@ -65,8 +74,10 @@ export default function PhoneSheet({ view, header, children, onStateChange, ref 
   const laid = useRef<Size | null>(null);
   // It starts at half.
   const aim = useRef<SheetAim>({ stop: 'half', gliding: false });
-  // The stop nearest the sheet right now, for the handle button's label.
+  // The stop it is nearest or gliding to, for the handle button's label.
   const [shown, setShown] = useState<SheetState>('half');
+  /** Writes down where the sheet is (see below). */
+  const publish = useRef(() => {});
 
   /** Reads the layout. New stops would cut a glide or a drag short, so another height of the header waits until the sheet rests. */
   const read = useCallback(() => {
@@ -91,45 +102,56 @@ export default function PhoneSheet({ view, header, children, onStateChange, ref 
   }, [read, view]);
 
   // With each set of stops (the first, and a new one when a size changes) the sheet goes to the stop it belongs at,
-  // and is followed from there: how much of the map it covers, on the app root, and the stop it is nearest, on the scroller.
+  // and is followed from there: how much of the map it covers, on the app root, and its stop, on the scroller.
   useLayoutEffect(() => {
     const el = scroller.current;
     if (!el || !stops) return;
     const app = el.closest<HTMLElement>('.app');
     // What was last written, so a frame that changes nothing writes nothing.
     let covered = -1;
+    let nearest: SheetState | null = null;
     let state: SheetState | null = null;
     let frame = 0;
 
-    const publish = () => {
+    const write = () => {
       const now = Math.round(Math.min(stops.full, Math.max(stops.peek, stops.peek + el.scrollTop)));
       if (now !== covered) {
         covered = now;
         app?.style.setProperty('--sheet-visible', `${now}px`);
       }
-      const next = sheetStateAt(el.scrollTop, stops);
+      const at = sheetStateAt(el.scrollTop, stops);
+      if (at !== nearest) {
+        nearest = at;
+        onStateChange?.(at);
+      }
+      // A gliding sheet is already as it will be there: on its way to full, what it shows can be scrolled into place.
+      const next = aim.current.gliding ? aim.current.stop : at;
       if (next !== state) {
+        // Below full its page always stands at the top. Without this, it would jump back down when the sheet is raised again.
+        if (state === 'full') part(el, 'body').scrollTop = 0;
         state = next;
         el.dataset.sheet = next;
         setShown(next);
-        onStateChange?.(next);
       }
     };
+    publish.current = write;
     const restore = () => {
       el.scrollTo({ top: scrollTopFor(aim.current.stop, stops), behavior: 'auto' });
-      publish();
+      write();
     };
     const onScroll = () => {
       if (frame) return;
       frame = requestAnimationFrame(() => {
         frame = 0;
         aim.current = settleSheet(aim.current, el.scrollTop, stops);
-        publish();
+        write();
         if (!aim.current.gliding && isResting(el.scrollTop, stops)) read();
       });
     };
     const onTakeOver = () => {
-      if (aim.current.gliding) aim.current = { ...aim.current, gliding: false };
+      if (!aim.current.gliding) return;
+      aim.current = { ...aim.current, gliding: false };
+      write();
     };
     // Back from another tab or app, or from the back-forward cache: a glide may have been cut off on the way.
     const onVisibility = () => {
@@ -162,6 +184,7 @@ export default function PhoneSheet({ view, header, children, onStateChange, ref 
       aim.current = { stop, gliding: smooth && el !== null && Math.abs(el.scrollTop - top) >= 1 };
       // Before it has been laid out there is nothing to scroll: it starts at the stop it belongs at.
       if (stops) el?.scrollTo({ top, behavior: smooth ? 'smooth' : 'auto' });
+      publish.current();
     },
     [stops],
   );
@@ -172,6 +195,18 @@ export default function PhoneSheet({ view, header, children, onStateChange, ref 
       snapTo,
       state: () => (scroller.current && stops ? sheetStateAt(scroller.current.scrollTop, stops) : aim.current.stop),
       stops: () => (scroller.current ? stopsOf(measure(scroller.current)) : sheetStops(0)),
+      // The body scrolls or, beside the map, the whole page. The other of the two stays at 0.
+      mark() {
+        const el = scroller.current;
+        return { stop: aim.current.stop, top: el ? part(el, 'body').scrollTop + part(el, 'page').scrollTop : 0 };
+      },
+      returnTo({ stop, top }) {
+        snapTo(stop, { instant: true });
+        const el = scroller.current;
+        if (!el) return;
+        part(el, 'body').scrollTop = top;
+        part(el, 'page').scrollTop = top;
+      },
     }),
     [snapTo, stops],
   );

@@ -1,8 +1,8 @@
 'use client';
 
-import { type RefObject, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { type RefObject, useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import type { CampusHandle } from '@/components/map/CampusCanvas';
-import type { PhoneSheetHandle } from '@/components/mobile/PhoneSheet';
+import type { PhoneSheetHandle, SheetMark } from '@/components/mobile/PhoneSheet';
 import type { PlaceBrowserHandle } from '@/components/mobile/PlaceBrowser';
 import type { PopupEvent, PopupState } from '@/lib/map/popup';
 import { visibleFocusY } from '@/lib/mobile/layout';
@@ -81,16 +81,23 @@ export function usePlaceActions({ phone, popup, openId, pinnedId, browser, send 
       for (const type of MOVES_MAP) window.removeEventListener(type, map.touched, { capture: true });
     };
   }, [map]);
-  // On a phone the chosen place is the pinned one, shown in the sheet at half.
+  // On a phone the chosen place is the pinned one, shown in the sheet at half. When it closes, the list comes back as it was.
+  const listAt = useRef<SheetMark | null>(null);
   const choosePlace = useCallback(
     (id: string) => {
+      if (pinnedId === null) listAt.current ??= sheet.current?.mark() ?? null;
       send({ type: 'pin', id });
       setGlide(null);
       sheet.current?.snapTo('half');
       frame(id);
     },
-    [send, frame],
+    [send, frame, pinnedId],
   );
+  useLayoutEffect(() => {
+    if (pinnedId !== null) return;
+    if (listAt.current) sheet.current?.returnTo(listAt.current);
+    listAt.current = null;
+  }, [pinnedId]);
   const closePlace = useCallback(() => {
     map.forget();
     setGlide(null);
@@ -117,6 +124,9 @@ export function usePlaceActions({ phone, popup, openId, pinnedId, browser, send 
   const onSelect = useCallback(
     (id: string | null, touch: boolean) => {
       if (id === null) {
+        // They are after the map, so the list comes back no higher than the place is.
+        const s = sheet.current;
+        if (s && listAt.current && s.stops()[listAt.current.stop] > s.stops()[s.state()]) listAt.current = null;
         closePlace();
         return;
       }

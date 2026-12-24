@@ -15,6 +15,7 @@ let resized: (() => void)[] = [];
 let gliding: { el: Element; top: number } | null = null;
 
 const sheet = () => document.querySelector<HTMLElement>('.psheet')!;
+const body = () => document.querySelector<HTMLElement>('.psheet__body')!;
 /** How much of the sheet is on the screen. */
 const visible = () => STAGE - (parseFloat(document.querySelector<HTMLElement>('.psheet__spacer')!.style.height) - sheet().scrollTop);
 
@@ -131,5 +132,68 @@ describe('the peek', () => {
     const { handle } = open('weldon');
     expect(screen.getByRole('region', { name: 'Study spots' })).toBeTruthy();
     expect(handle().stops()).toEqual({ peek: 144, half: 418, full: 760 });
+  });
+});
+
+describe('what the sheet shows can scroll at full only', () => {
+  test('from the moment it sets off there, so that it can be scrolled into place on the way', () => {
+    const { handle } = open();
+    act(() => handle().snapTo('full'));
+    expect(visible()).toBe(418);
+    expect(sheet().dataset.sheet).toBe('full');
+    arrive();
+    expect(sheet().dataset.sheet).toBe('full');
+  });
+
+  test('taken hold of on the way, it counts as where it is again', () => {
+    const { handle } = open();
+    act(() => handle().snapTo('full'));
+    act(() => void sheet().dispatchEvent(new Event('pointerdown')));
+    expect(sheet().dataset.sheet).toBe('half');
+  });
+
+  test('lowered, the list is back at its top, and still there when it is raised again', () => {
+    const { handle } = open();
+    act(() => handle().snapTo('full', { instant: true }));
+    body().scrollTop = 700;
+    act(() => handle().snapTo('half'));
+    expect(body().scrollTop).toBe(0);
+    arrive();
+    act(() => handle().snapTo('full', { instant: true }));
+    expect(body().scrollTop).toBe(0);
+  });
+});
+
+describe('opening a place and going back', () => {
+  test('finds the list as it was: the same stop, scrolled as far down, at once', () => {
+    const { handle, show } = open();
+    act(() => handle().snapTo('full', { instant: true }));
+    body().scrollTop = 700;
+    const mark = handle().mark();
+    act(() => handle().snapTo('half'));
+    header = 117;
+    show('weldon');
+    arrive();
+    expect(body().scrollTop).toBe(0);
+
+    header = 137;
+    show(null);
+    act(() => handle().returnTo(mark));
+    expect(gliding).toBeNull();
+    expect(visible()).toBe(760);
+    expect(sheet().dataset.sheet).toBe('full');
+    expect(body().scrollTop).toBe(700);
+  });
+
+  test('also when the list was lowered to the peek', () => {
+    const { handle, show } = open();
+    act(() => handle().snapTo('peek', { instant: true }));
+    const mark = handle().mark();
+    act(() => handle().snapTo('half'));
+    show('weldon');
+    arrive();
+    show(null);
+    act(() => handle().returnTo(mark));
+    expect(visible()).toBe(137);
   });
 });
