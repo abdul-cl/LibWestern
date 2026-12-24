@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { handleTarget, isResting, PHONE_QUERY, scrollTopFor, settleSheet, SHEET_BESIDE_QUERY, sheetStateAt, sheetStops, visibleFocusY } from '@/lib/mobile/layout';
+import { handleTarget, isResting, PHONE_QUERY, scrollToShow, scrollTopFor, settleSheet, SHEET_BESIDE_QUERY, sheetStateAt, sheetStops, stopToShow, visibleFocusY } from '@/lib/mobile/layout';
 
 describe('sheetStops', () => {
   it('uses the fixed peek and the half ratio on a tall stage', () => {
@@ -152,6 +152,35 @@ describe('handleTarget', () => {
     expect(handleTarget('peek')).toBe('half');
     expect(handleTarget('half')).toBe('full');
     expect(handleTarget('full')).toBe('half');
+  });
+});
+
+describe('stopToShow', () => {
+  const stops = sheetStops(800);
+  it('is the stop it is at if that shows enough, else the next one up that does', () => {
+    expect(stopToShow(120, 'peek', stops)).toBe('peek');
+    expect(stopToShow(440, 'peek', stops)).toBe('half');
+    expect(stopToShow(441, 'half', stops)).toBe('full');
+  });
+  it('never lowers the sheet, and raises it no further than full', () => {
+    expect(stopToShow(120, 'full', stops)).toBe('full');
+    expect(stopToShow(2000, 'half', stops)).toBe('full');
+  });
+});
+
+describe('scrollToShow', () => {
+  it('leaves what is in sight alone', () => {
+    expect(scrollToShow(0, 600, 600)).toBe(0);
+    expect(scrollToShow(200, 300, 600)).toBe(0);
+  });
+  it('scrolls just far enough down to the end of it', () => {
+    expect(scrollToShow(500, 720, 600)).toBe(120);
+  });
+  it('but keeps its start in sight when it is too tall', () => {
+    expect(scrollToShow(500, 1400, 600)).toBe(500);
+  });
+  it('scrolls up to its start when that is above', () => {
+    expect(scrollToShow(-40, 20, 600)).toBe(-40);
   });
 });
 

@@ -1,8 +1,22 @@
 'use client';
 
-import { type ReactNode, type Ref, useCallback, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, type Ref, useCallback, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { handleTarget, isResting, scrollTopFor, settleSheet, SHEET_BESIDE_QUERY, type SheetAim, type SheetState, type SheetStops, sheetStateAt, sheetStops } from '@/lib/mobile/layout';
+import {
+  handleTarget,
+  isResting,
+  scrollToShow,
+  scrollTopFor,
+  settleSheet,
+  SHEET_BESIDE_QUERY,
+  type SheetAim,
+  type SheetState,
+  type SheetStops,
+  sheetStateAt,
+  sheetStops,
+  stopToShow,
+} from '@/lib/mobile/layout';
+import { watchUnfolding } from '@/lib/mobile/unfold';
 
 /** Where a reader is: the sheet's stop, and how far (px) they have scrolled what it shows. */
 export interface SheetMark {
@@ -58,6 +72,7 @@ function measure(sheet: HTMLElement): Size {
 
 const sameSize = (a: Size, b: Size) => a.height === b.height && a.inset === b.inset && a.beside === b.beside && a.header === b.header;
 const stopsOf = (size: Size): SheetStops => sheetStops(size.height, size.inset, size.beside, size.header);
+const lessMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
  * The swipe-up sheet. It is a native scroll container with CSS scroll-snap stops, so momentum and accessibility come from the
@@ -180,7 +195,7 @@ export default function PhoneSheet({ view, header, children, onStateChange, ref 
     (stop: SheetState, options?: { instant?: boolean }) => {
       const el = scroller.current;
       const top = stops ? scrollTopFor(stop, stops) : 0;
-      const smooth = !options?.instant && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const smooth = !options?.instant && !lessMotion();
       aim.current = { stop, gliding: smooth && el !== null && Math.abs(el.scrollTop - top) >= 1 };
       // Before it has been laid out there is nothing to scroll: it starts at the stop it belongs at.
       if (stops) el?.scrollTo({ top, behavior: smooth ? 'smooth' : 'auto' });
@@ -188,6 +203,30 @@ export default function PhoneSheet({ view, header, children, onStateChange, ref 
     },
     [stops],
   );
+
+  /** Brings what is between `first` and `last` into sight: raises the sheet as far as that takes, then scrolls its page. */
+  const reveal = (first: Element, last: Element, instant: boolean) => {
+    const el = scroller.current;
+    if (!el || !size || !stops) return;
+    // Both are px down the page, so raising the sheet does not change them.
+    const page = part(el, size.beside ? 'page' : 'body');
+    const edge = page.getBoundingClientRect().top;
+    const top = first.getBoundingClientRect().top - edge;
+    const bottom = last.getBoundingClientRect().bottom - edge + size.inset;
+    if (!size.beside) {
+      const above = edge - part(el, 'card').getBoundingClientRect().top;
+      const stop = stopToShow(above + bottom, aim.current.stop, stops);
+      if (stop !== aim.current.stop) snapTo(stop, { instant });
+    }
+    const by = scrollToShow(top, bottom, page.clientHeight);
+    // What eases open by itself needs no other motion on top.
+    const smooth = !instant && last.getAnimations().length === 0 && !lessMotion();
+    if (by !== 0) page.scrollBy({ top: by, behavior: smooth ? 'smooth' : 'auto' });
+  };
+  const follow = useEffectEvent((button: Element, content: Element) => reveal(button, content, false));
+  useEffect(() => {
+    if (scroller.current) return watchUnfolding(part(scroller.current, 'body'), (button, content) => follow(button, content));
+  }, [view]);
 
   useImperativeHandle(
     ref,
@@ -230,7 +269,8 @@ export default function PhoneSheet({ view, header, children, onStateChange, ref 
             />
             {header}
           </div>
-          <div className="psheet__body">
+          {/* Focus from the keyboard: at once, so it never races the browser's own scroll to it. */}
+          <div className="psheet__body" onFocus={e => e.target.matches(':focus-visible') && reveal(e.target, e.target, true)}>
             <div className="psheet__content">{children}</div>
           </div>
         </div>

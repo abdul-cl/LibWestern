@@ -181,6 +181,10 @@
   color: var(--muted);
 }
 
+.plist__key[hidden] {
+  display: none;
+}
+
 .plist__key li {
   display: flex;
   align-items: center;

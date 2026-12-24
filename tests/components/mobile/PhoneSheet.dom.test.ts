@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '../../setup-dom';
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { createElement, createRef, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import PhoneSheet, { type PhoneSheetHandle } from '@/components/mobile/PhoneSheet';
@@ -43,20 +43,36 @@ beforeEach(() => {
   vi.stubGlobal(
     'ResizeObserver',
     class {
-      constructor(tell: () => void) {
-        resized.push(tell);
+      watched = new Set<Element>();
+      constructor(tell: (entries: { target: Element }[]) => void) {
+        resized.push(() => {
+          if (this.watched.size > 0) tell([...this.watched].map(target => ({ target })));
+        });
       }
-      observe() {}
-      unobserve() {}
-      disconnect() {}
+      observe(el: Element) {
+        this.watched.add(el);
+      }
+      disconnect() {
+        this.watched.clear();
+      }
     },
   );
-  vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(STAGE);
-  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-    const top = this.closest('.psheet__card') ? STAGE - visible() : 0;
-    const height = this.matches('.psheet__header') ? header : this.matches('.psheet__card') ? STAGE : 0;
-    return new DOMRect(0, top, 375, height);
+  vi.spyOn(Element.prototype, 'clientHeight', 'get').mockImplementation(function (this: Element) {
+    return this.matches('.psheet__body') ? STAGE - header : STAGE;
   });
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    const card = STAGE - visible();
+    if (this.matches('.psheet__card')) return new DOMRect(0, card, 375, STAGE);
+    if (this.matches('.psheet__header')) return new DOMRect(0, card, 375, header);
+    if (this.matches('.psheet__body')) return new DOMRect(0, card + header, 375, STAGE - header);
+    // What the sheet shows says where it lies down the page: data-at="<top> <height>".
+    const [top, height] = (this.getAttribute('data-at') ?? '0 0').split(' ').map(Number);
+    return new DOMRect(0, card + header - body().scrollTop + top, 375, height);
+  });
+  Element.prototype.getAnimations = () => [];
+  Element.prototype.scrollBy = function (this: Element, by?: ScrollToOptions | number) {
+    this.scrollTop += (by as ScrollToOptions).top ?? 0;
+  };
   vi.spyOn(Element.prototype, 'scrollTo').mockImplementation(function (this: Element, to?: ScrollToOptions | number) {
     const { top = 0, behavior } = to as ScrollToOptions;
     if (behavior === 'smooth') gliding = { el: this, top };
@@ -73,7 +89,8 @@ afterEach(() => {
 function open(view: string | null = null) {
   const ref = createRef<PhoneSheetHandle>();
   const page = (v: string | null, children: ReactNode = 'rows') => {
-    const props = { ref, view: v, header: v ?? 'Study spots', children };
+    const heading = [createElement('button', { key: 'back' }, 'Back'), createElement('h2', { key: 'title' }, v ?? 'Study spots')];
+    const props = { ref, view: v, header: heading, children };
     return createElement(PhoneSheet, props);
   };
   const { rerender } = render(page(view));
@@ -161,6 +178,83 @@ describe('what the sheet shows can scroll at full only', () => {
     arrive();
     act(() => handle().snapTo('full', { instant: true }));
     expect(body().scrollTop).toBe(0);
+  });
+});
+
+describe('what the reader opens or tabs to is brought into sight', () => {
+  /** A section: its button and, right under it, what that opens. */
+  const section = (top: number) =>
+    createElement(
+      'section',
+      null,
+      createElement('button', { 'data-at': `${top} 44`, 'aria-expanded': false, 'aria-controls': 'rooms' }, 'Study rooms'),
+      createElement('div', { id: 'rooms', 'data-at': `${top + 44} 0` }),
+    );
+  /** The open section grows to `height`. */
+  const growTo = (height: number) => {
+    const rooms = document.getElementById('rooms')!;
+    rooms.setAttribute('data-at', `${rooms.getAttribute('data-at')!.split(' ')[0]} ${height}`);
+    layOut();
+  };
+  const button = () => screen.getByRole('button', { name: 'Study rooms' });
+
+  test('a section that still fits at half leaves the sheet there', () => {
+    const { show } = open();
+    show('weldon', section(100));
+    fireEvent.click(button());
+    growTo(137); // 100 + 44 + 137 + the header's 137 is all there is at half
+    expect(gliding).toBeNull();
+    expect(sheet().dataset.sheet).toBe('half');
+  });
+
+  test('one that does not raises it to full and, if that is not enough, scrolls the page', () => {
+    const { show } = open();
+    show('weldon', section(200));
+    fireEvent.click(button());
+    growTo(300);
+    expect(sheet().dataset.sheet).toBe('full');
+    expect(body().scrollTop).toBe(0);
+    arrive();
+    expect(visible()).toBe(760);
+    growTo(500); // the rooms have come
+    expect(body().scrollTop).toBe(200 + 44 + 500 - (760 - 137));
+    growTo(900);
+    expect(body().scrollTop).toBe(200); // the button stays in sight
+  });
+
+  test('not once the reader has moved on', () => {
+    const { show } = open();
+    show('weldon', section(200));
+    fireEvent.click(button());
+    fireEvent.pointerDown(document.body);
+    growTo(300);
+    expect(sheet().dataset.sheet).toBe('half');
+  });
+
+  test('focus from the keyboard, at once', () => {
+    const { handle, show } = open();
+    show('weldon', section(900));
+    const visibly = vi.spyOn(Element.prototype, 'matches');
+    const byKeyboard = (yes: boolean) =>
+      visibly.mockImplementation(function (this: Element, s: string) {
+        return s === ':focus-visible' ? yes : this.webkitMatchesSelector(s);
+      });
+    byKeyboard(false); // a tap, or script after one
+    act(() => button().focus());
+    expect(sheet().dataset.sheet).toBe('half');
+    act(() => button().blur());
+    byKeyboard(true);
+    act(() => button().focus());
+    expect(gliding).toBeNull();
+    expect(visible()).toBe(760);
+    expect(body().scrollTop).toBe(900 + 44 - (760 - 137));
+
+    // At the peek, half is enough for what is near the top.
+    act(() => button().blur());
+    act(() => handle().snapTo('peek', { instant: true }));
+    show('taylor', section(20));
+    act(() => button().focus());
+    expect(visible()).toBe(418);
   });
 });
 

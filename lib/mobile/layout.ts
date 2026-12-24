@@ -87,6 +87,19 @@ export function handleTarget(state: SheetState): SheetState {
   return state === 'half' ? 'full' : 'half';
 }
 
+/** The lowest stop at which `px` of the sheet show, but no lower than the one it is at. Full, if none shows that much. */
+export function stopToShow(px: number, at: SheetState, stops: SheetStops): SheetState {
+  return ORDER.slice(ORDER.indexOf(at)).find(s => stops[s] >= px) ?? 'full';
+}
+
+/**
+ * How far to scroll a box `height` px tall to bring into sight what lies between `top` and `bottom` (px down from its upper
+ * edge): not at all if it can be seen, and never so far that its top is lost.
+ */
+export function scrollToShow(top: number, bottom: number, height: number): number {
+  return top < 0 ? top : Math.max(0, Math.min(top, bottom - height));
+}
+
 /** Where a building should land (a fraction of the stage height) to sit in the middle of the map left above the sheet. */
 export function visibleFocusY(stageHeight: number, visibleMapHeight: number): number {
   const y = visibleMapHeight / 2 / stageHeight;

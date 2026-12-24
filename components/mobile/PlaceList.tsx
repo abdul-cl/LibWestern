@@ -127,16 +127,14 @@ export function PlaceList({ rows, at, loading, query, onPick, ref }: ListProps) 
         <Link href={spotsHref(at)} className="plist__link">
           All spots
         </Link>
-        {keyOpen ? (
-          <ul id={keyId} className="plist__key">
-            {LEGEND_ORDER.map(l => (
-              <li key={l}>
-                <span className="dot" style={{ background: STATUS_COLORS[l] }} aria-hidden="true" />
-                {l}
-              </li>
-            ))}
-          </ul>
-        ) : null}
+        <ul id={keyId} className="plist__key" hidden={!keyOpen}>
+          {LEGEND_ORDER.map(l => (
+            <li key={l}>
+              <span className="dot" style={{ background: STATUS_COLORS[l] }} aria-hidden="true" />
+              {l}
+            </li>
+          ))}
+        </ul>
       </div>
     </div>
   );
