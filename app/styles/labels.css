@@ -251,7 +251,13 @@
   padding: 0 8px 0 6px;
   color: var(--muted);
   transform: translate(calc(-50% - 50% * var(--ex, 0)), calc(-50% - 50% * var(--ey, 0)));
-  transition: color 120ms, background-color 120ms;
+  transition: color 120ms, background-color 120ms, opacity 140ms ease-out;
+}
+
+/* The popup lies over it, or over part of it. */
+.edge-pin[data-covered] > .edge-chip:not(:focus-visible) {
+  pointer-events: none;
+  opacity: 0;
 }
 
 .edge-chip:focus-visible {

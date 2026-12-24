@@ -1,11 +1,12 @@
 'use client';
 
 import { type CSSProperties, type RefObject, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
-import { type Anchor, type AnchorStore, type Box, isAnchorSeen, onPixel } from '@/lib/map/anchors';
+import { type Anchor, type AnchorStore, type Box, isAnchorSeen, isNear, onPixel } from '@/lib/map/anchors';
 import { COMPACT_WIDTH, type EdgeInput, type EdgeOptions, type EdgePointer, createEdgeScratch, edgePointersInto, maxEdgeChips } from '@/lib/map/edges';
 import type { MarkerLabel } from '@/lib/map/markers';
 import { useCoarsePointer } from '@/lib/map/useCoarsePointer';
 import { CONTROLS_STRIP_PX, PEEK_PX } from '@/lib/mobile/layout';
+import { coverControls, coversOf } from './covers';
 import { useTap } from './useTap';
 
 // Pointers to study buildings that are out of view: small chips round the rim of the map. Plain DOM inside the map stage
@@ -35,6 +36,8 @@ export interface Chip extends ChipElements {
   /** The last layout in which it led a pointer. */
   round: number;
   shown: boolean;
+  /** Something lies over it, or over part of it: it fades out meanwhile. */
+  covered: boolean;
   x: number;
   y: number;
   angle: number;
@@ -44,7 +47,7 @@ export interface Chip extends ChipElements {
 }
 
 export function createChip(id: string, elements: ChipElements): Chip {
-  return { ...elements, input: { id, x: 0, y: 0, behind: false }, round: 0, shown: false, x: NaN, y: NaN, angle: NaN, label: null, ids: [] };
+  return { ...elements, input: { id, x: 0, y: 0, behind: false }, round: 0, shown: false, covered: false, x: NaN, y: NaN, angle: NaN, label: null, ids: [] };
 }
 
 function sameIds(a: readonly string[], b: readonly string[]): boolean {
@@ -62,13 +65,16 @@ export interface ChipLayer {
   resize(): void;
   /** The buildings moved. */
   update(): void;
+  /** What lies over the map changed. */
+  cover(): void;
 }
 
 const NONE: EdgePointer[] = [];
 
 /**
  * Lays out the chips in `view`: one per study building, shown only while it leads a pointer (see lib/map/edges).
- * `chips` holds those that are mounted. Each layout also goes to the anchor store, for the labels to keep clear of.
+ * `chips` holds those that are mounted. Each layout also goes to the anchor store, with whatever else lies over the map
+ * (see covers), for the labels to keep clear of.
  * `onHide` hears of every chip that goes.
  */
 export function createChipLayer(view: HTMLElement, chips: ReadonlyMap<string, Chip>, anchors: AnchorStore, onHide: (id: string) => void): ChipLayer {
@@ -85,7 +91,9 @@ export function createChipLayer(view: HTMLElement, chips: ReadonlyMap<string, Ch
   let compact = false;
   let pointers = NONE;
   let round = 0;
+  const covers = coversOf(anchors);
   // Reused between layouts.
+  const rim: Readonly<Box>[] = [];
   const inputs: EdgeInput[] = [];
   const scratch = createEdgeScratch();
   const opts: EdgeOptions = {};
@@ -173,6 +181,25 @@ export function createChipLayer(view: HTMLElement, chips: ReadonlyMap<string, Ch
     onHide(id);
   };
 
+  const isCovered = (p: EdgePointer): boolean => {
+    for (let i = 0; i < covers.boxes.length; i++) if (isNear(p, covers.boxes[i], 0)) return true;
+    return false;
+  };
+
+  const cover = () => {
+    rim.length = 0;
+    for (let i = 0; i < pointers.length; i++) {
+      rim.push(pointers[i]);
+      const chip = chips.get(pointers[i].ids[0]);
+      const covered = isCovered(pointers[i]);
+      if (!chip || chip.covered === covered) continue;
+      chip.pin.toggleAttribute('data-covered', covered);
+      chip.covered = covered;
+    }
+    for (let i = 0; i < covers.boxes.length; i++) rim.push(covers.boxes[i]);
+    anchors.setRim(rim, sightBottom());
+  };
+
   const update = () => {
     inputs.length = 0;
     anchors.forEach(collect);
@@ -181,7 +208,7 @@ export function createChipLayer(view: HTMLElement, chips: ReadonlyMap<string, Ch
     round++;
     for (let i = 0; i < pointers.length; i++) show(pointers[i]);
     chips.forEach(hideUnlessLeading);
-    anchors.setRim(pointers, sightBottom());
+    cover();
   };
 
   const writeOwnName = (chip: Chip, id: string) => {
@@ -212,6 +239,7 @@ export function createChipLayer(view: HTMLElement, chips: ReadonlyMap<string, Ch
       else update();
     },
     update,
+    cover,
   };
 }
 
@@ -258,11 +286,13 @@ export default function EdgePointers({ phone, anchors, labels, onGo, onOver }: P
     const mine = createChipLayer(el, chips.current, anchors, leave);
     layer.current = mine;
     const unsubscribe = anchors.subscribe(mine.update);
+    const uncover = coversOf(anchors).onChange(mine.cover);
     const sizes = new ResizeObserver(mine.resize);
     sizes.observe(el);
     document.fonts.addEventListener('loadingdone', mine.remeasure);
     return () => {
       unsubscribe();
+      uncover();
       sizes.disconnect();
       document.fonts.removeEventListener('loadingdone', mine.remeasure);
       anchors.setRim([], Infinity);
@@ -274,6 +304,12 @@ export default function EdgePointers({ phone, anchors, labels, onGo, onOver }: P
   useEffect(() => {
     layer.current?.set(labels, phone, touch);
   }, [labels, phone, touch, anchors, leave]);
+
+  // Not on phones, where they move with the sheet, in a strip of the map that is theirs.
+  useEffect(() => {
+    const stage = view.current?.offsetParent;
+    if (!phone && stage instanceof HTMLElement) return coverControls(stage, coversOf(anchors));
+  }, [phone, anchors]);
 
   return (
     <div ref={view} className="edge-pointers" style={phone ? PHONE_VIEW : undefined}>

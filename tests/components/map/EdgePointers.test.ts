@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { coversOf } from '@/components/map/covers';
 import { type Chip, createChip, createChipLayer } from '@/components/map/EdgePointers';
 import { createAnchorStore } from '@/lib/map/anchors';
 import type { MarkerLabel } from '@/lib/map/markers';
@@ -197,6 +198,40 @@ describe('a chip that hides', () => {
   });
 });
 
+describe('under the popup', () => {
+  /** Weldon's chip, on the right edge of the map from x 688 to 778, y 250 to 274, and a popup that can be laid over it. */
+  function withPopup() {
+    const map = setup(['weldon']);
+    map.place('weldon', 5000, 262);
+    map.start();
+    const covers = coversOf(map.anchors);
+    covers.onChange(map.layer.cover);
+    const popup = {};
+    const put = (left: number, right: number) => covers.put(popup, { left, top: 100, right, bottom: 400 });
+    return { ...map, put, close: () => covers.put(popup, null), aside: () => 'data-covered' in (map.els.weldon.pin.attributes as object) };
+  }
+
+  test('a chip it would cut steps aside, and is back when the popup goes', () => {
+    const { put, close, aside } = withPopup();
+    expect(aside()).toBe(false);
+    put(400, 752);
+    expect(aside()).toBe(true);
+    close();
+    expect(aside()).toBe(false);
+  });
+
+  test('one beside it stays, and it follows the popup as the map moves', () => {
+    const { put, aside, layer } = withPopup();
+    put(300, 652);
+    expect(aside()).toBe(false);
+    put(400, 752);
+    layer.update();
+    expect(aside()).toBe(true);
+    put(300, 652);
+    expect(aside()).toBe(false);
+  });
+});
+
 describe('keeping track', () => {
   test('a chip that is taken away and comes back starts afresh', () => {
     const { layer, chips, add, place, start, writes, els } = setup(['weldon']);
@@ -228,6 +263,26 @@ describe('keeping track', () => {
     const desktop = setup(['weldon']);
     desktop.start();
     expect(desktop.anchors.rim().bottom).toBe(Infinity);
+  });
+
+  test('and what else lies over the map, at once when that changes between frames', () => {
+    const { anchors, layer, place, start } = setup(['weldon']);
+    place('weldon', 5000, 262);
+    start();
+    const covers = coversOf(anchors);
+    covers.onChange(layer.cover);
+    const laidOut = vi.fn();
+    anchors.onRim(laidOut);
+    const popup = {};
+    const box = { left: 100, top: 100, right: 452, bottom: 400 };
+    covers.put(popup, box);
+    expect(laidOut).toHaveBeenCalledTimes(1);
+    expect(anchors.rim().chips).toHaveLength(2);
+    expect(anchors.rim().chips).toContain(box);
+    layer.update();
+    expect(anchors.rim().chips).toContain(box);
+    covers.put(popup, null);
+    expect(anchors.rim().chips).toHaveLength(1);
   });
 
   test('a hidden layer (the sheet covers the whole map) shows none', () => {

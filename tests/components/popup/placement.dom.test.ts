@@ -3,6 +3,7 @@ import { spotView } from '../../setup-dom';
 import { act, render } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { coversOf } from '@/components/map/covers';
 import BuildingPopup from '@/components/popup/BuildingPopup';
 import { createAnchorStore } from '@/lib/map/anchors';
 import { groupByBuilding } from '@/lib/map/buildings';
@@ -42,7 +43,7 @@ function open(x: number, y: number) {
   put(x, y);
   const noop = () => {};
   const [summary] = groupByBuilding([spotView({ id: 'weldon', name: 'D.B. Weldon Library', shortName: 'Weldon' }, 62)]).values();
-  const { container } = render(
+  const { container, unmount } = render(
     createElement(BuildingPopup, {
       buildingId: 'weldon',
       summary,
@@ -62,7 +63,7 @@ function open(x: number, y: number) {
   const popup = container.querySelector<HTMLElement>('.popup')!;
   /** Where it was put: px from its layer's corner. */
   const at = () => /translate3d\((-?[\d.]+)px, (-?[\d.]+)px/.exec(popup.style.transform)!.slice(1).map(Number);
-  return { popup, at, move: (ax: number, ay: number) => act(() => put(ax, ay)) };
+  return { popup, at, move: (ax: number, ay: number) => act(() => put(ax, ay)), over: () => coversOf(anchors).boxes, close: unmount };
 }
 
 afterEach(() => vi.restoreAllMocks());
@@ -74,6 +75,15 @@ describe('where the popup is put', () => {
     expect(at()).toEqual([640 - 176 - 8, 500 - 14 - 412 - 8]);
     move(700, 520);
     expect(at()).toEqual([700 - 176 - 8, 520 - 14 - 412 - 8]);
+  });
+
+  test('the map knows what it lies over, for as long as it is open', () => {
+    const { over, move, close } = open(640, 500);
+    expect(over()).toEqual([{ left: 464, top: 74, right: 816, bottom: 486 }]);
+    move(700, 520);
+    expect(over()).toEqual([{ left: 524, top: 94, right: 876, bottom: 506 }]);
+    close();
+    expect(over()).toEqual([]);
   });
 
   test('on whole screen pixels whatever the scale, so its text and hairlines stay sharp and nothing shows round its edges', () => {
