@@ -5,7 +5,7 @@ export interface OpenState {
   /** false when the hours for this day could not be determined. */
   known: boolean;
   open: boolean;
-  /** Next opening instant (when closed) within 7 days. */
+  /** Next opening instant (when closed) within LOOKAHEAD_DAYS. */
   opensAt?: Date;
   /** End of the current open stretch (when open). */
   closesAt?: Date;
@@ -53,11 +53,12 @@ function spansFor(dateISO: string, hours: DayHours): Span[] {
   });
 }
 
-const LOOKAHEAD_DAYS = 7;
+/** Long enough to see past the winter break. */
+const LOOKAHEAD_DAYS = 14;
 
 /**
  * Is it open at `at`? Includes the previous day's intervals that run past
- * midnight, and looks up to 7 days ahead for the next opening.
+ * midnight, and looks up to LOOKAHEAD_DAYS ahead for the next opening.
  */
 export function openState(lookup: HoursLookup, at: Date): OpenState {
   const todayISO = torontoParts(at).dateISO;

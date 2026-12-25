@@ -1,15 +1,16 @@
 'use client';
 
 import { useFrame, useThree } from '@react-three/fiber';
-import { type Ref, useCallback, useImperativeHandle, useLayoutEffect, useMemo, useRef } from 'react';
+import { type Ref, useCallback, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { anchorHeight } from '@/lib/map/anchors';
 import { controlSettings } from '@/lib/map/controls';
 import { focusShift } from '@/lib/map/focus';
-import { type CameraStart, cameraStart } from '@/lib/map/geometry';
+import { CAMERA_FOV, type CameraStart, cameraStart } from '@/lib/map/geometry';
 import type { CampusData } from '@/lib/map/types';
 import { CAMERA_EASE_MS, easeStep, opening, stepBack } from '@/lib/opening';
 import MapControls, { type MapControlsImpl } from './MapControls';
+import { MAX_STEP } from './motion';
 import type { Place } from './useStudyBuildings';
 
 /** What the rest of the app can ask of the camera. */
@@ -28,17 +29,28 @@ type Bounds = CampusData['bounds'];
 /** How far past the campus edge the camera target may go (m), so panning near the edge does not feel stuck. */
 const EDGE_MARGIN = 150;
 /** Camera glides close in on their goal at these rates (1/s): reset view about 500 ms to settle, focus about 450 ms. */
-const RESET_RATE = 9;
-const FOCUS_RATE = 10;
+const RESET_RATE = 13;
+const FOCUS_RATE = 14.5;
+/** The share of a glide that is left at `x`, its rate times how long it has run (s): it sets off gently, then closes in like a damped spring. */
+const glideLeft = (x: number): number => (1 + x) * Math.exp(-x);
+/** With reduced motion a glide is a cut: at this rate its first frame lands it. */
+const CUT_RATE = 1e6;
+const glideRate = (rate: number): number => (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? CUT_RATE : rate);
 
-/** The opening view: where the camera starts and Reset view returns to, and the Canvas's camera placed there. */
-export function useOpeningView(bounds: Bounds) {
-  const start = useMemo(() => cameraStart(bounds), [bounds]);
-  const camera = useMemo(() => ({ position: start.position, fov: 40, near: 3, far: 9000 }), [start]);
-  return { start, camera };
+/**
+ * The opening view, with Weldon `screenY` (a fraction of the stage height) down: `start` is where Reset view returns to, and the
+ * Canvas's camera is placed there with its `target`. They are placed once. If `screenY` changes (a phone is turned), only
+ * `start` follows, so the view does not jump.
+ */
+export function useOpeningView(bounds: Bounds, screenY: number) {
+  const start = useMemo(() => cameraStart(bounds, screenY), [bounds, screenY]);
+  const [first] = useState(start);
+  const camera = useMemo(() => ({ position: first.position, fov: CAMERA_FOV, near: 3, far: 9000 }), [first]);
+  return { start, camera, target: first.target };
 }
 
 interface ControlsProps {
+  /** Where the camera looks at first. */
   target: [number, number, number];
   bounds: Bounds;
   coarse: boolean;
@@ -104,8 +116,8 @@ export default function CameraRig({ handle, start, bounds, places }: RigProps) {
   const controls = useThree(s => s.controls) as MapControlsImpl | null;
   const camera = useThree(s => s.camera);
   const invalidate = useThree(s => s.invalidate);
-  // What is moving the camera, and where to. A glide closes in on its goal at `rate` (1/s); the opening lands on it in `left` s.
-  const glide = useRef({ motion: 'none' as Motion, rate: 0, left: 0, position: new THREE.Vector3(), target: new THREE.Vector3() });
+  // What is moving the camera, and where to. A glide has run for `time` s at `rate` (1/s); the opening lands in `left` s.
+  const glide = useRef({ motion: 'none' as Motion, rate: 0, time: 0, left: 0, position: new THREE.Vector3(), target: new THREE.Vector3() });
 
   // Touching the map takes over, also while the camera still waits for the opening.
   useLayoutEffect(() => {
@@ -119,10 +131,11 @@ export default function CameraRig({ handle, start, bounds, places }: RigProps) {
 
   // The opening starts from a little farther back. Nobody sees the step: the map is not shown until it has been drawn once.
   useLayoutEffect(() => {
-    if (!opening.willEase()) return;
+    if (!controls || !opening.willEase()) return;
     camera.position.set(...stepBack(start));
+    controls.target.set(...start.target);
     glide.current.motion = 'waiting';
-  }, [camera, start]);
+  }, [camera, controls, start]);
 
   useImperativeHandle(
     handle,
@@ -132,7 +145,8 @@ export default function CameraRig({ handle, start, bounds, places }: RigProps) {
         g.position.set(...start.position);
         g.target.set(...start.target);
         g.motion = 'glide';
-        g.rate = RESET_RATE;
+        g.rate = glideRate(RESET_RATE);
+        g.time = 0;
         invalidate();
       },
       focusBuilding(id, opts) {
@@ -148,7 +162,8 @@ export default function CameraRig({ handle, start, bounds, places }: RigProps) {
         g.target.z = THREE.MathUtils.clamp(g.target.z, bounds.minZ - EDGE_MARGIN, bounds.maxZ + EDGE_MARGIN);
         g.position.copy(camera.position).add(focusMove.subVectors(g.target, controls.target));
         g.motion = 'glide';
-        g.rate = FOCUS_RATE;
+        g.rate = glideRate(FOCUS_RATE);
+        g.time = 0;
         invalidate();
       },
     }),
@@ -158,9 +173,10 @@ export default function CameraRig({ handle, start, bounds, places }: RigProps) {
   useFrame(({ camera }, delta) => {
     const g = glide.current;
     if (!controls || g.motion === 'none' || g.motion === 'waiting') return;
-    const dt = Math.min(delta, 0.1);
-    const k = g.motion === 'opening' ? easeStep(g.left, dt) : 1 - Math.exp(-g.rate * dt);
+    const dt = Math.min(delta, g.motion === 'opening' ? 0.1 : MAX_STEP);
+    const k = g.motion === 'opening' ? easeStep(g.left, dt) : 1 - glideLeft(g.rate * (g.time + dt)) / glideLeft(g.rate * g.time);
     g.left -= dt;
+    g.time += dt;
     camera.position.lerp(g.position, k);
     controls.target.lerp(g.target, k);
     if (camera.position.distanceToSquared(g.position) + controls.target.distanceToSquared(g.target) < 0.01) {

@@ -66,6 +66,16 @@ describe('placePin', () => {
     expect(take()).toEqual(['visibility: visible', 'transform: translate3d(30px, 50px, 0)']);
   });
 
+  test('shows no label whose dot an edge of the map would cut', () => {
+    const shown = (x: number, y: number) => {
+      const { el, take } = pin();
+      placePin(el, at(x, y), 800, 600);
+      return take().includes('visibility: visible');
+    };
+    expect([shown(6, 300), shown(794, 300), shown(400, 21), shown(400, 609)]).toEqual([true, true, true, true]);
+    expect([shown(5, 300), shown(795, 300), shown(400, 20), shown(400, 610)]).toEqual([false, false, false, false]);
+  });
+
   test('a new element for the same building starts afresh', () => {
     const [first, second] = [pin(), pin()];
     placePin(first.el, at(100, 50), 800, 600);
@@ -103,6 +113,11 @@ describe('SpotMarker', () => {
     expect(render({ active: true, open: true, covered: 'pinned' })).toContain('class="spot-pin is-active is-open is-covered is-pinned"');
     expect(render({ active: true, open: true, covered: 'preview' })).toContain('class="spot-pin is-active is-open is-covered"');
     expect(render({ active: true, open: true })).toContain('class="spot-pin is-active is-open"');
+  });
+
+  test('says which building is the chosen one, not by its outline alone', () => {
+    expect(render({ open: true })).toContain('aria-current="true"');
+    expect(render()).not.toContain('aria-current');
   });
 
   test('can be found by its building, for an edge pointer to hand the focus to', () => expect(render()).toContain('data-building="weldon"'));

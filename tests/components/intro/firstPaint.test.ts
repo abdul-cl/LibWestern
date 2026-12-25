@@ -14,7 +14,7 @@ const props = { at: null, onAt: () => {} };
  */
 function boxes(markup: string): string {
   return (/<header.*<\/header>/.exec(markup)?.[0] ?? '')
-    .replace(/<div [^>]*hidden=""><\/div>|<p class="stale"[^>]*><\/p>/g, '')
+    .replace(/<div [^>]*hidden=""><\/div>|<p class="topbar-note"[^>]*><\/p>/g, '')
     .replace(/<(\/?)(?:a|button|span)\b/g, '<$1i')
     .replace(/ (?!(?:class|width|height|viewBox|d)=)[\w-]+="[^"]*"/g, '');
 }
@@ -29,7 +29,7 @@ describe('the first paint', () => {
     const phone = boxes(html)
       .replace('<i class="link">All spots</i>', '')
       .replace(/<div class="topbar-right">(.*)<\/div>/, '$1');
-    expect(phone).toBe(boxes(renderToStaticMarkup(createElement(PhoneTopBar, props))).replace(' topbar--phone', ''));
+    expect(phone).toBe(boxes(renderToStaticMarkup(createElement(PhoneTopBar, props))));
   });
 
   test('holds nothing to press or focus: it is about to be replaced', () => {
@@ -39,7 +39,7 @@ describe('the first paint', () => {
 
   test('is the page the app will fill, with one line for a slow load', () => {
     expect(html).toMatch(/^<div class="app"><header class="topbar">/);
-    expect(html).toContain('<main class="map-wrap"><div class="map-area">');
+    expect(html).toContain('<main class="map-wrap"><h1 class="sr-only">Study seats on a map of Western</h1><div class="map-area">');
     expect(html).toContain('>Loading the campus map</p>');
   });
 

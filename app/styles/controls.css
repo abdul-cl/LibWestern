@@ -78,14 +78,6 @@
   border-radius: 0 2px 2px 0;
 }
 
-.legend__name {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-
 .legend__ends {
   display: flex;
   justify-content: space-between;
@@ -111,18 +103,17 @@
   border-radius: 2px;
 }
 
-/* The map credit: no box, just a soft shade behind the words so they read over any building. */
+/* The map credit: a flat plate, the labels' in small, so it reads over any building. */
 .attribution {
   position: absolute;
-  left: calc(14px + env(safe-area-inset-left));
-  bottom: calc(6px + env(safe-area-inset-bottom));
-  padding: 0 2px;
+  left: calc(12px + env(safe-area-inset-left));
+  bottom: calc(5px + env(safe-area-inset-bottom));
+  padding: 0 5px;
   font-size: var(--t-label);
-  line-height: 15px;
+  line-height: 17px;
   color: var(--muted);
-  text-shadow: 0 0 3px var(--bg), 0 0 6px var(--bg);
-  background: color-mix(in srgb, var(--bg) 72%, transparent);
-  box-shadow: 0 0 8px 4px color-mix(in srgb, var(--bg) 72%, transparent);
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+  border-radius: var(--r-plate);
 }
 
 .attribution a:hover {
@@ -132,6 +123,7 @@
 .attribution a:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+  border-radius: var(--r-plate);
 }
 
 .reset-view {
@@ -160,6 +152,13 @@
 .reset-view:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .reset-view {
+    width: 44px;
+    height: 44px;
+  }
 }
 
 /* Beside the button, not above it, so it stays clear of a popup. */

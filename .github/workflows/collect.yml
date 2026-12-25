@@ -25,4 +25,10 @@ jobs:
             echo "::notice::LIBWESTERN_URL or COLLECT_SECRET is not set; skipping collection."
             exit 0
           fi
-          curl -fsS --connect-timeout 10 --max-time 70 -X POST "$LIBWESTERN_URL/api/collect" -H "x-collect-secret: $COLLECT_SECRET"
+          status=$(curl -sS --connect-timeout 10 --max-time 70 -o answer.json -w '%{http_code}' -X POST "$LIBWESTERN_URL/api/collect" -H "x-collect-secret: $COLLECT_SECRET")
+          cat answer.json
+          # A redirect is no error to curl, but it collects nothing. It is not followed, so the secret only goes to LIBWESTERN_URL.
+          if [ "$status" != 200 ]; then
+            echo "::error::/api/collect answered $status. For a 307 or 308, set LIBWESTERN_URL to the address the site ends up at."
+            exit 1
+          fi

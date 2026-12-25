@@ -37,6 +37,11 @@ export default function PhoneShell({ at, spots, placeId, browser, sheet, onSheet
     if (handle.state() !== 'full') handle.snapTo('full', { instant: true });
     setRaised(handle.state() === 'full');
   }, [sheet]);
+  // The sheet may have been lowered since the field was tapped. What a search finds is a new list: it starts at its top.
+  const showResults = (query: string) => {
+    if (query !== '') raiseForSearch();
+    sheet.current?.scrollToTop();
+  };
   const followSheet = useCallback(
     (state: SheetState) => {
       onSheetState(state);
@@ -58,11 +63,13 @@ export default function PhoneShell({ at, spots, placeId, browser, sheet, onSheet
       <PlaceBrowser
         ref={browser}
         summaries={spots.summaries}
+        viewsAt={spots.viewsAt}
         at={at}
         loading={spots.loading}
         error={spots.error}
         onPick={onPick}
         onSearchStart={raiseForSearch}
+        onSearch={showResults}
       >
         {({ header, body }) => (
           <PhoneSheet
@@ -71,23 +78,14 @@ export default function PhoneShell({ at, spots, placeId, browser, sheet, onSheet
             onStateChange={followSheet}
             header={
               placeId ? (
-                <PlaceDetailHeader buildingId={placeId} summary={spots.summaries.get(placeId)} at={at} error={spots.error} onBack={onClose} />
+                <PlaceDetailHeader buildingId={placeId} summary={spots.summaries.get(placeId)} viewsAt={spots.viewsAt} error={spots.error} onBack={onClose} />
               ) : (
                 header
               )
             }
           >
             {placeId ? (
-              <PlaceDetail
-                buildingId={placeId}
-                summary={spots.summaries.get(placeId)}
-                at={at}
-                loading={spots.loading}
-                error={spots.error}
-                onBack={onClose}
-                onPick={onPick}
-                canPick={canPick}
-              />
+              <PlaceDetail summary={spots.summaries.get(placeId)} at={at} loading={spots.loading} error={spots.error} onPick={onPick} canPick={canPick} />
             ) : (
               body
             )}

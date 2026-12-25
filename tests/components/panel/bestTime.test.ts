@@ -47,7 +47,7 @@ describe('bestTime slots', () => {
 
   test('a place open round the clock stops at 6 AM: the morning after is another day', () => {
     const { slots } = live(AT_1037, Array<number>(48).fill(50));
-    expect(clockRange(slots[0].start, slots[slots.length - 1].start + HALF_HOUR)).toBe('10:30 to 6 AM');
+    expect(clockRange(slots[0].start, slots[slots.length - 1].start + HALF_HOUR)).toBe('10:30 AM to 6 AM');
     expect(slots).toHaveLength(39);
   });
 });

@@ -43,10 +43,21 @@
   text-wrap: balance;
 }
 
-.pdetail-head__hours {
+.pdetail-head__hours,
+.pdetail-head__none {
   margin-top: 2px;
   font-size: var(--t-small);
   color: var(--muted);
+}
+
+.pdetail-head__hours {
+  text-wrap: balance;
+}
+
+/* All there is to say about a closed place, so it is not small print. */
+.pdetail-head__hours--closed {
+  font-size: var(--t-body);
+  color: var(--text);
 }
 
 .pdetail-head__chance {
@@ -57,11 +68,6 @@
   margin-top: 2px;
   line-height: 1.15;
   color: color-mix(in srgb, var(--status) 88%, var(--text));
-}
-
-.pdetail-head__chance[data-status='Closed'],
-.pdetail-head__chance[data-status='Unknown'] {
-  color: var(--muted);
 }
 
 .pdetail-head__pct {
@@ -82,17 +88,12 @@
 }
 
 .pdetail .psec__btn {
-  min-height: 44px;
-  padding-left: 0;
-  padding-right: 0;
-  font-size: var(--t-section);
-  letter-spacing: 0;
-  text-transform: none;
+  min-height: 40px;
 }
 
-.pdetail .psec__inner,
-.pdetail .is-open > .psec__body > .psec__inner {
-  padding-inline: 0;
+/* As wide as the sheet, for the strip a pressed row in it lights up as. Its padding keeps the text in line. */
+.pdetail .psec__inner {
+  margin-inline: -16px;
 }
 
 /* The small links (Book, Retry, the booking page) keep their look; a transparent box centred on each makes it 44 px to

@@ -12,12 +12,15 @@
 }
 
 .popup {
+  --popup-w: 352px;
+  /* The lines between its parts run as wide as the text. */
+  --rule: linear-gradient(to right, transparent 16px, var(--border) 16px calc(100% - 16px), transparent calc(100% - 16px)) 1;
   position: absolute;
   top: 0;
   left: 0;
   display: flex;
   flex-direction: column;
-  width: min(352px, 100%);
+  width: var(--popup-w);
   /* Script lowers this to the room beside the building whenever the contents need more than that. */
   max-height: 100%;
   pointer-events: none;
@@ -57,20 +60,55 @@
   transition: opacity 90ms, visibility 0s 90ms;
 }
 
-/* The scroller. The scrollbar's lane is always kept free, so opening a section never shifts the text sideways. */
+/* The scroller. */
 .popup__card {
+  --thumb: color-mix(in srgb, var(--muted) 40%, var(--panel));
   min-height: 0;
   overflow: hidden auto;
   overscroll-behavior: contain;
   scroll-padding-top: var(--head-h, 0px);
-  scrollbar-gutter: stable;
-  scrollbar-width: thin;
-  scrollbar-color: var(--border) transparent;
   touch-action: pan-y;
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: var(--r-panel);
   box-shadow: var(--shadow-float);
+}
+
+/* Its scrollbar: a slim one that starts below the header. */
+.popup__card::-webkit-scrollbar {
+  width: 8px;
+}
+
+.popup__card::-webkit-scrollbar-track {
+  margin: max(6px, var(--head-h, 0px)) 0 6px;
+}
+
+.popup__card::-webkit-scrollbar-thumb {
+  background: var(--thumb) padding-box;
+  border: 2px solid transparent;
+  border-radius: 4px;
+}
+
+.popup__card::-webkit-scrollbar-thumb:is(:hover, :active) {
+  background-color: var(--muted);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .popup__card {
+    scrollbar-width: thin;
+    scrollbar-color: var(--thumb) transparent;
+  }
+}
+
+/* The contents are always as wide as the card: a scrollbar covers the end of their right margin, so nothing shifts
+   sideways when it comes or goes. */
+.popup__contents {
+  overflow-x: clip;
+}
+
+.popup__head,
+.popup__body {
+  width: calc(var(--popup-w) - 2px);
 }
 
 .popup__head {
@@ -80,6 +118,7 @@
   padding: 14px 16px 12px;
   background: var(--panel);
   border-bottom: 1px solid var(--border);
+  border-image: var(--rule);
 }
 
 /* Too little height to spare for a header that stays in place: it scrolls away with the rest. */
@@ -109,16 +148,16 @@
   border-radius: var(--r-plate);
 }
 
-/* The margins centre it on the name's first line without making the header taller, and put its cross above the
-   sections' chevrons. */
+/* The margins centre it on the name's first line without making the header taller, put its cross above the sections'
+   chevrons, and keep it clear of a scrollbar. */
 .popup__close {
   position: relative;
   flex: none;
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
-  margin: -3px -10px -3px 0;
+  width: 28px;
+  height: 28px;
+  margin: -1px -8px -1px 0;
   color: var(--muted);
   cursor: pointer;
   background: none;
@@ -189,23 +228,41 @@
   color: var(--muted);
 }
 
-/* For screen readers only. */
-.popup__unseen {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 /* Script reads this box's height, so it has to hold its contents' margins too. */
 .popup__body {
   display: flow-root;
 }
 
+.popup .psec {
+  border-image: var(--rule);
+}
+
 .popup__body > .psec:last-child {
   border-bottom: 0;
+}
+
+/* A row that can be pressed lights up as a strip a little wider than its text, clear of the rules above and below it. Its
+   focus ring then shows whole: at the card's edge a scrollbar would cover its end. */
+.popup :is(.psec__btn, .rec__btn) {
+  margin: 2px 8px;
+  padding: 6px 8px;
+  border-radius: var(--r-control);
+}
+
+.popup .psec__btn {
+  width: calc(100% - 16px);
+  min-height: 38px;
+}
+
+.popup .rec__btn {
+  width: calc(100% + 16px);
+  margin-inline: -8px;
+}
+
+/* "Book" ends where its column does; its focus ring needs a little more room. */
+.popup .room__book {
+  padding-right: 6px;
+  margin-right: -6px;
 }
 
 .popup__note {
@@ -260,6 +317,10 @@
     width: 44px;
     height: 44px;
     margin: -9px -16px -9px 0;
+  }
+
+  .popup .psec__btn {
+    min-height: 44px;
   }
 
   .popup-error .btn {

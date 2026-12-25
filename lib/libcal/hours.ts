@@ -4,7 +4,9 @@ import type { HoursLookup } from '../hours';
 import type { DayHours, Interval } from '../types';
 
 // Only lib/libcal/ knows LibCal URLs and response shapes.
-const HOURS_URL = 'https://calendar.lib.uwo.ca/api_hours_grid.php?format=json&weeks=2';
+// Whole weeks, this one included: on its last day, six of them still reach 35 days ahead, past the 30 that can be picked.
+const HOURS_WEEKS = 6;
+const HOURS_URL = `https://calendar.lib.uwo.ca/api_hours_grid.php?format=json&weeks=${HOURS_WEEKS}`;
 const USER_AGENT = 'LibWestern/0.1 (+https://github.com/abdul-cl/LibWestern)';
 const REFERER = 'https://calendar.lib.uwo.ca/allspaces';
 

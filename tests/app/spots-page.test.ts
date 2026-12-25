@@ -204,7 +204,7 @@ describe('/spots', () => {
     });
 
     test('an empty or repeated ?at= is no trouble', async () => {
-      expect(textOf(await render({ at: '' }))).not.toContain("can't be shown");
+      expect(textOf(await render({ at: '' }))).not.toContain('out of range');
       expect(textOf(await render({ at: ['2026-12-18T10:30', 'x'] }))).toContain('Fri, Dec 18');
     });
   });

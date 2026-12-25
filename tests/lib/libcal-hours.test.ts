@@ -102,6 +102,8 @@ describe('fetchLibcalHours', () => {
     expect(r?.get(3003)?.get('2026-12-14')).toEqual([{ from: '08:00', to: '01:00' }]);
     const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toContain('api_hours_grid.php');
+    // On a Saturday this week has one day left, and the farthest time that can be picked is 30 days on.
+    expect((Number(new URL(String(url)).searchParams.get('weeks')) - 1) * 7).toBeGreaterThanOrEqual(30);
     const h = new Headers(init.headers);
     expect(h.get('User-Agent')).toBe('LibWestern/0.1 (+https://github.com/abdul-cl/LibWestern)');
     expect(h.get('Referer')).toBe('https://calendar.lib.uwo.ca/allspaces');

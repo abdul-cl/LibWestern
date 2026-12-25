@@ -11,11 +11,15 @@
 }
 
 .plist-search {
+  position: relative;
+  margin-top: 10px;
+}
+
+.plist-search__field {
   box-sizing: border-box;
   width: 100%;
   height: 44px;
-  margin-top: 10px;
-  padding: 0 14px;
+  padding: 0 44px 0 14px;
   font: inherit;
   font-size: 16px; /* 16px stops iOS zooming the page on focus */
   color: var(--text);
@@ -25,13 +29,43 @@
   appearance: none;
 }
 
-.plist-search::placeholder {
+.plist-search__field::placeholder {
   color: var(--muted);
 }
 
-.plist-search:focus-visible {
+.plist-search__field:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
+}
+
+/* The browser's own is too small to hit. */
+.plist-search__field::-webkit-search-cancel-button {
+  display: none;
+}
+
+.plist-search__clear {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  border-radius: var(--r-control);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.plist-search__clear:active {
+  color: var(--text);
+}
+
+.plist-search__clear:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
 }
 
 .plist .dot {
@@ -48,25 +82,29 @@
   list-style: none;
 }
 
+.plist__rows > li {
+  border-bottom: 1px solid var(--border);
+}
+
 .prow {
   display: flex;
   align-items: center;
   gap: 12px;
-  width: 100%;
-  min-height: 60px;
-  padding: 8px 0;
+  min-height: 55px;
   font: inherit;
   text-align: left;
   color: var(--text);
   background: none;
   border: 0;
-  border-bottom: 1px solid var(--border);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 
-.prow:active {
-  background: color-mix(in srgb, var(--text) 4%, transparent);
+/* Not on a touch screen, where a row would keep it after a tap. A pressed row's own colour wins over it. */
+@media (hover: hover) {
+  .prow:where(:hover) {
+    background: color-mix(in srgb, var(--text) 4%, transparent);
+  }
 }
 
 .prow:focus-visible,
@@ -91,24 +129,28 @@
   overflow-wrap: anywhere;
 }
 
-.prow__hours {
+.prow__hours,
+.prow__none {
   font-size: var(--t-small);
   color: var(--muted);
 }
 
-.prow__score {
+/* "Probably closed, opens Mon, Jan 4, 7:30 AM" can need a second line. Not one with just "AM" on it. */
+.prow__hours {
+  text-wrap: balance;
+}
+
+.prow__score,
+.prow__none {
   flex: none;
+}
+
+.prow__score {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   line-height: 1.15;
   color: color-mix(in srgb, var(--status) 88%, var(--text));
-}
-
-/* The closed and unknown greys are too dim to read as text; the dot keeps them. */
-.prow__score[data-status='Closed'],
-.prow__score[data-status='Unknown'] {
-  color: var(--muted);
 }
 
 .prow__pct {
@@ -175,6 +217,10 @@
   padding: 4px 0 8px;
   font-size: var(--t-small);
   color: var(--muted);
+}
+
+.plist__key[hidden] {
+  display: none;
 }
 
 .plist__key li {

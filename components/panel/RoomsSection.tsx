@@ -31,7 +31,7 @@ function Room({ line: { room, time }, building, free }: { line: RoomLine; buildi
         {name} <span className="room__seats">{room.capacity} seats</span>
       </span>
       <span className="room__time">
-        <span className="room__spoken">free </span>
+        <span className="sr-only">free </span>
         {free ? 'until' : 'from'} {formatTime(time)}
       </span>
       <a className="room__book" href={room.bookUrl} target="_blank" rel="noreferrer" aria-label={`Book ${name}`}>

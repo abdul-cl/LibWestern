@@ -24,10 +24,6 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.psec__btn:hover {
-  background: color-mix(in srgb, var(--text) 4%, transparent);
-}
-
 .psec__btn:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
@@ -245,18 +241,9 @@
 .room__book {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-end;
   min-width: 46px;
   min-height: 34px;
-}
-
-/* For screen readers only: the column says "until 3:00 PM", they hear "free until 3:00 PM". */
-.room__spoken {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
 }
 
 /* Best time: a line that answers, then the day as bars. */
@@ -338,8 +325,16 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.rec__btn:is(:hover, :active) {
+.rec__btn:active {
   background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+
+/* Not on a touch screen, where a row would keep it after a tap. */
+@media (hover: hover) {
+  .psec__btn:hover,
+  .rec__btn:hover {
+    background: color-mix(in srgb, var(--text) 4%, transparent);
+  }
 }
 
 .rec__btn:focus-visible {

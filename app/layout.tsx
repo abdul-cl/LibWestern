@@ -12,6 +12,8 @@ const archivo = Archivo({
 });
 
 export const metadata: Metadata = {
+  // The address the site ends up at, so a shared link's picture needs no redirect.
+  metadataBase: new URL("https://www.libwestern.com"),
   title: { default: "LibWestern", template: "%s | LibWestern" },
   description: "See where you're likely to find a study seat at Western University right now, on a 3D map of campus.",
   // Next fills in each page's own title and description, and the image from app/opengraph-image.png.

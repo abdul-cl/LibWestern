@@ -23,8 +23,8 @@
   overscroll-behavior: none;
 }
 
-/* With no 3D map there is no view to reset and nothing for the key to explain. */
-.map-wrap:has(.map-fallback) :is(.reset-view, .legend) {
+/* With no 3D map there is no view to reset, nothing for the key to explain and no map data to credit. */
+.map-wrap:has(.map-fallback) :is(.reset-view, .legend, .attribution) {
   display: none;
 }
 
@@ -34,11 +34,11 @@
   margin-top: 24px;
 }
 
-/* The stale-data line hangs about 32px into the map: the popup's area and the edge pointers start below it. */
-.app:has(.stale:not(:empty)) .popup-layer {
+/* The top bar's note hangs about 32px into the map: the popup's area and the edge pointers start below it. */
+.app:has(.topbar-note:not(:empty)) .popup-layer {
   top: 40px;
 }
 
-.app:has(.stale:not(:empty)) .edge-pointers {
+.app:has(.topbar-note:not(:empty)) .edge-pointers {
   top: 34px;
 }

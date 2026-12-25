@@ -1,5 +1,6 @@
+import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, test } from 'vitest';
-import { cameraStart, floorSlabs, MITER_LIMIT, ribbon, ribbons, ringRadius, ROAD_Y, settle, SLAB_GAP, stackHeight } from '@/lib/map/geometry';
+import { CAMERA_FOV, cameraStart, floorSlabs, MITER_LIMIT, ribbon, ribbons, ROAD_Y, settle, SLAB_GAP, stackHeight } from '@/lib/map/geometry';
 import type { XZ } from '@/lib/map/types';
 
 type V3 = [number, number, number];
@@ -145,13 +146,6 @@ describe('settle', () => {
   });
 });
 
-describe('ringRadius', () => {
-  test('farthest vertex distance from a centre', () => {
-    expect(ringRadius([[0, 0], [10, 0], [10, 10], [0, 10]], [5, 5])).toBeCloseTo(Math.hypot(5, 5), 9);
-    expect(ringRadius([[0, 0], [30, 0], [0, 4]], [0, 0])).toBe(30);
-  });
-});
-
 describe('cameraStart', () => {
   const bounds = { minX: -1586.2, maxX: 1751.3, minZ: -1013.4, maxZ: 1584.3 };
 
@@ -175,5 +169,20 @@ describe('cameraStart', () => {
     const { target, position } = cameraStart({ minX: 100, maxX: 300, minZ: -50, maxZ: 50 });
     expect(target).toEqual([100, 0, 0]);
     expect(position[0]).toBeGreaterThan(100);
+  });
+
+  test('can have Weldon higher or lower on the screen, from the same distance and angle', () => {
+    const level = cameraStart(bounds);
+    for (const screenY of [0.225, 0.4, 0.6]) {
+      const { position, target } = cameraStart(bounds, screenY);
+      const camera = new PerspectiveCamera(CAMERA_FOV, 0.5, 3, 9000);
+      camera.position.set(...position);
+      camera.lookAt(...target);
+      camera.updateMatrixWorld();
+      const weldon = new Vector3(0, 0, 0).project(camera);
+      expect(weldon.x).toBeCloseTo(0, 9);
+      expect((1 - weldon.y) / 2).toBeCloseTo(screenY, 9);
+      position.forEach((p, i) => expect(p - target[i]).toBeCloseTo(level.position[i] - level.target[i], 9));
+    }
   });
 });

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PlaceBrowserHandle } from '@/components/mobile/PlaceBrowser';
 import { usePopupState } from '@/components/popup/usePopupState';
 import DesktopShell from '@/components/shell/DesktopShell';
@@ -9,6 +9,8 @@ import PhoneShell from '@/components/shell/PhoneShell';
 import { usePlaceActions } from '@/components/shell/usePlaceActions';
 import TopBar, { PhoneTopBar } from '@/components/TopBar';
 import { createAnchorStore } from '@/lib/map/anchors';
+import { ALL_CLOSED_NOTE, allClosed } from '@/lib/map/buildings';
+import { lastPicked, rememberPicked } from '@/lib/map/pickedTime';
 import { useCampus } from '@/lib/map/useCampus';
 import { usePreventPageZoom } from '@/lib/map/usePreventPageZoom';
 import { useSpots } from '@/lib/map/useSpots';
@@ -21,7 +23,8 @@ import { usePhoneLayout } from '@/lib/mobile/usePhoneLayout';
  * that (its view, its WebGL context, the place that is open).
  */
 export default function MapApp() {
-  const [at, setAt] = useState<string | null>(null);
+  const [at, setAt] = useState(lastPicked);
+  useEffect(() => rememberPicked(at), [at]);
   const spots = useSpots(at);
   const [anchors] = useState(createAnchorStore);
   const [popup, send] = usePopupState();
@@ -37,12 +40,14 @@ export default function MapApp() {
   const pinnedId = popup.mode === 'pinned' ? openId : null;
   const { map, mapArea, sheet, glideTo, onHover, onSelect, onGoTo, choosePlace, closePlace } = usePlaceActions({ phone, popup, openId, pinnedId, browser, send });
   const sceneError = useCallback(() => setSceneFailed(true), []);
+  const note = spots.error ?? (!spots.stale && allClosed(spots.summaries) ? ALL_CLOSED_NOTE : null);
   const resetView = campus && !sceneFailed ? () => map.current?.resetView() : null;
 
   return (
     <div className={`app${phone ? ` is-phone${sheetState === 'full' ? ' sheet-full' : ''}` : ''}`} data-stale={spots.stale || undefined}>
-      {phone ? <PhoneTopBar at={at} onAt={setAt} /> : <TopBar at={at} onAt={setAt} error={spots.error} />}
+      {phone ? <PhoneTopBar at={at} onAt={setAt} /> : <TopBar at={at} onAt={setAt} note={note} />}
       <main className="map-wrap">
+        <h1 className="sr-only">Study seats on a map of Western</h1>
         <MapArea
           ref={mapArea}
           map={map}

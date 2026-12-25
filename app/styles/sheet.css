@@ -49,6 +49,25 @@
   pointer-events: auto;
 }
 
+/* Over a home indicator the peek reaches past the header. What would show there, cut off, stays covered until the sheet
+   is raised. */
+.psheet__card::after {
+  content: '';
+  position: sticky;
+  bottom: 0;
+  display: block;
+  height: env(safe-area-inset-bottom, 0px);
+  margin-top: calc(-1 * env(safe-area-inset-bottom, 0px));
+  background: var(--panel);
+  opacity: 0;
+  transition: opacity 120ms ease;
+  pointer-events: none;
+}
+
+.psheet[data-sheet='peek'] .psheet__card::after {
+  opacity: 1;
+}
+
 /* What the sheet shows: a header, and a body under it that scrolls at full. */
 .psheet__page {
   display: flex;
@@ -56,7 +75,7 @@
   height: 100%;
 }
 
-/* The top padding is where the handle's bar is drawn: 12px of air under it. With its header the list fills the peek. */
+/* The top padding is where the handle's bar is drawn: 12px of air under it. The peek is as tall as the header. */
 .psheet__header {
   position: relative;
   flex: none;
@@ -166,7 +185,31 @@
   }
 }
 
+/* A row that can be pressed lights up as a strip a little wider than its text, clear of the rules above and below it, as in
+   the popup. It still takes a tap right up to those rules and to the edges of the sheet. */
+.prow,
+.pdetail :is(.psec__btn, .rec__btn) {
+  position: relative;
+  width: calc(100% + 16px);
+  margin: 2px -8px;
+  padding: 6px 8px;
+  border-radius: var(--r-control);
+}
+
+.prow::before,
+.pdetail :is(.psec__btn, .rec__btn)::before {
+  content: '';
+  position: absolute;
+  inset: -3px -8px;
+}
+
+.prow:active,
+.pdetail :is(.psec__btn, .rec__btn):active {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+
 .psheet__empty {
+  padding: 14px 0 6px;
   font-size: var(--t-section);
   color: var(--muted);
 }
@@ -178,15 +221,17 @@
   color: var(--accent);
 }
 
-/* Reset view and the attribution ride just above the sheet, and hide when it is full. */
+/* Reset view and the attribution ride just above the sheet, and hide when it is full. In a quick swipe they can be a frame
+   behind it: they pass under its edge. */
+.app.is-phone .reset-view,
+.app.is-phone .attribution {
+  bottom: calc(var(--sheet-visible, 136px) + 10px);
+  z-index: 5;
+}
+
 .app.is-phone .reset-view {
   width: 44px;
   height: 44px;
-  bottom: calc(var(--sheet-visible, 136px) + 10px);
-}
-
-.app.is-phone .attribution {
-  bottom: calc(var(--sheet-visible, 136px) + 10px);
 }
 
 /* The pointers' view ends a strip above the sheet, clear of Reset view and the attribution (EdgePointers sets its bottom
@@ -205,12 +250,6 @@
    page scrolls. */
 @media (max-width: 700px), (max-height: 500px) and (pointer: coarse) {
   @media (min-width: 560px) and (max-height: 500px) {
-    /* iPhones enlarge some text by themselves when they are turned. */
-    .app {
-      -webkit-text-size-adjust: 100%;
-      text-size-adjust: 100%;
-    }
-
     .map-wrap {
       --sheet-column: min(380px, 50%);
     }
@@ -232,7 +271,8 @@
 
     .psheet__spacer,
     .psheet__snap,
-    .psheet__handle {
+    .psheet__handle,
+    .psheet__card::after {
       display: none;
     }
 

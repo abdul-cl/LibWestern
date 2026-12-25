@@ -2,6 +2,10 @@
    study rooms all use --spots-cols, so every seat chance stands in the same place and reads straight down. Below 760px
    there are two columns, what a row is and its seat chance; above it the other facts get their own, and from 960px a
    building's line fits on one baseline. */
+html:has(.spots) {
+  scrollbar-color: color-mix(in srgb, var(--muted) 40%, var(--panel)) var(--bg);
+}
+
 .spots,
 .spots-foot {
   max-width: 1080px;
@@ -132,7 +136,7 @@
   font-weight: var(--w-medium);
 }
 
-/* As wide as "100%", so the words line up too. */
+/* As wide as "100%", so the words line up too. From 760px the building's own figure does the same. */
 .spots-table .spots-chance__figure {
   flex: 0 0 2.6em;
   color: var(--text);
@@ -270,7 +274,6 @@
 }
 
 /* For screen readers only: every row says all its facts, also those shown once for several floors. */
-.spots-hidden,
 .spots-table caption,
 .spots-table .is-same :is(.spots-table__estimate, .spots-table__why),
 .is-single .spots-table :is(thead, .spots-table__chance) {
@@ -529,6 +532,10 @@
 
   .spots-chance__word {
     font-size: var(--t-section);
+  }
+
+  .spots-line .spots-chance__figure {
+    min-width: 2.6em;
   }
 
   .spots-table thead th {

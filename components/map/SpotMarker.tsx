@@ -2,7 +2,7 @@
 
 import { invalidate } from '@react-three/fiber';
 import { type CSSProperties, type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { type Anchor, isAnchorSeen, onPixel } from '@/lib/map/anchors';
+import { type Anchor, type Box, boxAbove, LABEL_DOT_PX, onPixel } from '@/lib/map/anchors';
 import type { LabelBox } from '@/lib/map/declutter';
 import type { MarkerLabel } from '@/lib/map/markers';
 import type { SpotHandlers } from './SpotBuilding';
@@ -23,6 +23,17 @@ export function labelBoxOf(pin: HTMLElement): LabelBox | undefined {
   return boxes.get(pin);
 }
 
+const dot: Box = { left: 0, top: 0, right: 0, bottom: 0 };
+
+/**
+ * Whether a building has a label on a `width` x `height` map: there is room for the whole of the dot that a label shrinks
+ * to near an edge. An edge pointer stands in for the label otherwise.
+ */
+export function hasLabel(a: Readonly<Anchor>, width: number, height: number): boolean {
+  boxAbove(a, LABEL_DOT_PX, LABEL_DOT_PX, dot);
+  return !a.behind && dot.left >= 0 && dot.right <= width && dot.top >= 0 && dot.bottom <= height;
+}
+
 /** The anchor a pin was last given, and what was written to it (NaN: nothing yet). */
 interface PinWrite {
   anchorX: number;
@@ -38,9 +49,8 @@ const writes = new WeakMap<HTMLElement, PinWrite>();
 const SETTLING_PX = 0.05;
 
 /**
- * Keeps a pin on its building's anchor, and hides it while the building is off the stage (an edge pointer stands in for
- * it then). A moving pin follows exactly; one coming to rest sits on a whole pixel, where its text is sharp. Writes to
- * the DOM only what changes.
+ * Keeps a pin on its building's anchor, and hides it while the building has no label (see hasLabel). A moving pin follows
+ * exactly; one coming to rest sits on a whole pixel, where its text is sharp. Writes to the DOM only what changes.
  */
 export function placePin(pin: HTMLElement, a: Readonly<Anchor>, width: number, height: number): void {
   let last = writes.get(pin);
@@ -48,7 +58,7 @@ export function placePin(pin: HTMLElement, a: Readonly<Anchor>, width: number, h
   const moving = Math.abs(a.x - last.anchorX) > SETTLING_PX || Math.abs(a.y - last.anchorY) > SETTLING_PX;
   last.anchorX = a.x;
   last.anchorY = a.y;
-  const shown = isAnchorSeen(a, width, height);
+  const shown = hasLabel(a, width, height);
   if (shown !== last.shown) {
     pin.style.visibility = shown ? 'visible' : 'hidden';
     last.shown = shown;
@@ -150,6 +160,7 @@ export default function SpotMarker({ id, label, active, open, covered, handlers,
         className="spot-marker"
         data-building={id}
         aria-label={label.spoken}
+        aria-current={open ? 'true' : undefined}
         onPointerEnter={e => {
           if (e.pointerType === 'touch') return;
           over.current = true;

@@ -79,9 +79,15 @@ describe('timeChipLabel', () => {
   });
 
   it('shows the weekday and 12-hour time', () => {
-    expect(timeChipLabel('2026-12-18T15:00')).toBe('Fri 3 PM');
-    expect(timeChipLabel('2026-12-19T00:05')).toBe('Sat 12:05 AM');
-    expect(timeChipLabel('2026-12-19T10:00')).toBe('Sat 10 AM');
+    expect(timeChipLabel('2026-12-18T15:00', now)).toBe('Fri 3 PM');
+    expect(timeChipLabel('2026-12-19T00:05', now)).toBe('Sat 12:05 AM');
+    expect(timeChipLabel('2026-12-24T23:59', now)).toBe('Thu 11:59 PM');
+  });
+
+  it('shows the date where a weekday could mean two days', () => {
+    expect(timeChipLabel('2026-12-17T15:00', now)).toBe('Dec 17, 3 PM'); // yesterday; next Thursday is "Thu"
+    expect(timeChipLabel('2026-12-25T10:30', now)).toBe('Dec 25, 10:30 AM'); // Friday, as today is
+    expect(timeChipLabel('2027-01-12T14:00', now)).toBe('Jan 12, 2 PM');
   });
 
   it('falls back to Now for text that is not a time', () => {
@@ -91,7 +97,7 @@ describe('timeChipLabel', () => {
 
 describe('timeChipLabel with a zone', () => {
   it('shows the Toronto time of an instant', () => {
-    expect(timeChipLabel('2026-12-18T20:00:00Z')).toBe('Fri 3 PM');
-    expect(timeChipLabel('2026-12-18T15:00-05:00')).toBe('Fri 3 PM');
+    expect(timeChipLabel('2026-12-18T20:00:00Z', now)).toBe('Fri 3 PM');
+    expect(timeChipLabel('2026-12-18T15:00-05:00', now)).toBe('Fri 3 PM');
   });
 });

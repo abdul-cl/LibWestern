@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { coversOf } from '@/components/map/covers';
 import { type Chip, createChip, createChipLayer } from '@/components/map/EdgePointers';
 import { createAnchorStore } from '@/lib/map/anchors';
 import type { MarkerLabel } from '@/lib/map/markers';
@@ -6,7 +7,7 @@ import type { MarkerLabel } from '@/lib/map/markers';
 const LABELS: Record<string, MarkerLabel> = {
   weldon: { name: 'Weldon', percent: '82%', color: '#9cbf8e', chance: 82, seats: 900, spoken: 'Weldon, 82% seat chance' },
   taylor: { name: 'Taylor', percent: '40%', color: '#e0b25c', chance: 40, seats: 500, spoken: 'Taylor, 40% seat chance' },
-  law: { name: 'Law Library', percent: null, color: '#6b6157', chance: -1, seats: 200, spoken: 'Law Library, closed' },
+  law: { name: 'Law Library', percent: null, color: '#746a5f', chance: -1, seats: 200, spoken: 'Law Library, closed' },
 };
 
 /** The page's focus, as the browser keeps it: an element that is hidden cannot take it. */
@@ -137,6 +138,23 @@ describe('chips', () => {
     expect([...narrow.classes]).toEqual(['is-compact']);
   });
 
+  test('one stands in for a label whose dot an edge of the map would cut', () => {
+    const { layer, place, start, els } = setup(['weldon']);
+    const shown = (x: number, y: number) => {
+      place('weldon', x, y);
+      layer.update();
+      return els.weldon.pin.style.visibility === 'visible';
+    };
+    place('weldon', 400, 300);
+    start();
+    expect([shown(6, 300), shown(794, 300), shown(400, 21), shown(400, 609)]).toEqual([false, false, false, false]);
+    expect([shown(5, 300), shown(795, 300), shown(400, 20), shown(400, 610)]).toEqual([true, true, true, true]);
+    // It points out past that edge.
+    place('weldon', 797, 262);
+    layer.update();
+    expect(els.weldon.pin.style.transform).toBe('translate3d(778px, 262px, 0)');
+  });
+
   test('on a phone a building just above the sheet is in sight, though chips keep out of that strip', () => {
     const { layer, place, start, els } = setup(['weldon'], { clientWidth: 390, clientHeight: 280 }, { clientWidth: 390, clientHeight: 740 });
     place('weldon', 200, 330); // the view ends at 280, the sheet begins at 336
@@ -197,6 +215,40 @@ describe('a chip that hides', () => {
   });
 });
 
+describe('under the popup', () => {
+  /** Weldon's chip, on the right edge of the map from x 688 to 778, y 250 to 274, and a popup that can be laid over it. */
+  function withPopup() {
+    const map = setup(['weldon']);
+    map.place('weldon', 5000, 262);
+    map.start();
+    const covers = coversOf(map.anchors);
+    covers.onChange(map.layer.cover);
+    const popup = {};
+    const put = (left: number, right: number) => covers.put(popup, { left, top: 100, right, bottom: 400 });
+    return { ...map, put, close: () => covers.put(popup, null), aside: () => 'data-covered' in (map.els.weldon.pin.attributes as object) };
+  }
+
+  test('a chip it would cut steps aside, and is back when the popup goes', () => {
+    const { put, close, aside } = withPopup();
+    expect(aside()).toBe(false);
+    put(400, 752);
+    expect(aside()).toBe(true);
+    close();
+    expect(aside()).toBe(false);
+  });
+
+  test('one beside it stays, and it follows the popup as the map moves', () => {
+    const { put, aside, layer } = withPopup();
+    put(300, 652);
+    expect(aside()).toBe(false);
+    put(400, 752);
+    layer.update();
+    expect(aside()).toBe(true);
+    put(300, 652);
+    expect(aside()).toBe(false);
+  });
+});
+
 describe('keeping track', () => {
   test('a chip that is taken away and comes back starts afresh', () => {
     const { layer, chips, add, place, start, writes, els } = setup(['weldon']);
@@ -230,10 +282,38 @@ describe('keeping track', () => {
     expect(desktop.anchors.rim().bottom).toBe(Infinity);
   });
 
+  test('and what else lies over the map, at once when that changes between frames', () => {
+    const { anchors, layer, place, start } = setup(['weldon']);
+    place('weldon', 5000, 262);
+    start();
+    const covers = coversOf(anchors);
+    covers.onChange(layer.cover);
+    const laidOut = vi.fn();
+    anchors.onRim(laidOut);
+    const popup = {};
+    const box = { left: 100, top: 100, right: 452, bottom: 400 };
+    covers.put(popup, box);
+    expect(laidOut).toHaveBeenCalledTimes(1);
+    expect(anchors.rim().chips).toHaveLength(2);
+    expect(anchors.rim().chips).toContain(box);
+    layer.update();
+    expect(anchors.rim().chips).toContain(box);
+    covers.put(popup, null);
+    expect(anchors.rim().chips).toHaveLength(1);
+  });
+
   test('a hidden layer (the sheet covers the whole map) shows none', () => {
     const { anchors, place, start } = setup(['weldon'], { clientWidth: 0, clientHeight: 0 });
     place('weldon', 5000, 262);
     start();
     expect(anchors.rim().chips).toEqual([]);
+  });
+
+  test('a chip measured while hidden keeps its last width', () => {
+    const { layer, chips, els, start } = setup(['weldon']);
+    start();
+    els.weldon.button.offsetWidth = 0;
+    layer.remeasure();
+    expect(chips.get('weldon')?.input.width).toBe(90);
   });
 });

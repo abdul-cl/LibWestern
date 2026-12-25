@@ -51,6 +51,10 @@ describe('matchesQuery', () => {
 
 describe('listSubtitle', () => {
   test('now', () => expect(listSubtitle(null)).toBe('Seat chances right now'));
+  test('with everything closed there are no chances to announce', () => {
+    expect(listSubtitle(null, true)).toBe('Nothing looks open right now');
+    expect(listSubtitle('2026-12-25T10:30', true)).toBe('Nothing looks open on Fri, Dec 25 at 10:30 AM');
+  });
   test('a picked Toronto time, with plain spaces', () => {
     const s = listSubtitle('2026-12-18T15:00');
     expect(s).toBe('Seat chances for Fri, Dec 18 at 3 PM');
@@ -109,6 +113,8 @@ describe('placeRows', () => {
   test('a closed place says Closed once', () => {
     const [row] = placeRows([place('x', 'Hall', shut)], null, now);
     expect(row.spoken).toBe('Hall, Closed, opens 5 PM');
+    const [guess] = placeRows([place('x', 'Hall', { ...shut, confidence: 'low' })], null, now);
+    expect(guess.spoken).toBe('Hall, Probably closed, opens 5 PM');
   });
   test('closed with no next opening', () => {
     const [row] = placeRows([place('x', 'Hall', { status: 'closed', label: 'Closed', percent: null })], null, now);

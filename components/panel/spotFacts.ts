@@ -66,6 +66,7 @@ export function goodToKnow(spots: readonly Spot[], building: Pick<Building, 'nam
   return [...groups.values()].map(({ spots: same, facts }) => {
     const name = joinNames(same.map(s => nameWithin(s.name, building)));
     const { tip } = same[0];
-    return { ids: same.map(s => s.id), name: name === displayName(building) ? null : name, facts, ...(tip ? { tip } : {}) };
+    const repeats = name === displayName(building) || building.name.toLowerCase().includes(name.toLowerCase());
+    return { ids: same.map(s => s.id), name: repeats ? null : name, facts, ...(tip ? { tip } : {}) };
   });
 }

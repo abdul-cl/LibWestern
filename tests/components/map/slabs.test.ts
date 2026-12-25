@@ -36,6 +36,13 @@ describe('slabsOf', () => {
     expect(slabs[2].y + slabs[2].height).toBeCloseTo(12, 9);
   });
 
+  test('a closed building has no sand, so it does not look lit beside its neighbours', () => {
+    for (const slab of [...slabsOf(12, summary('Closed')), ...slabsOf(12, summary('Closed', 'Closed'))]) {
+      expect(slab).toMatchObject({ top: paint('Closed'), wall: paint('Closed') });
+    }
+    expect(slabsOf(12, summary('Lots of space', 'Closed'))[1]).toMatchObject({ top: sand, wall: paint('Closed') });
+  });
+
   test('coming apart, the top slab rises to the height the anchors expect', () => {
     const slabs = slabsOf(12, summary('Tight', 'Tight', 'Tight', 'Tight'));
     expect(slabs.map(s => s.rise)).toEqual([0, SLAB_GAP, 2 * SLAB_GAP, 3 * SLAB_GAP]);

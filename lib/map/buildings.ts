@@ -72,6 +72,14 @@ function summarize(buildingId: string, views: SpotView[]): BuildingSummary {
   return summary;
 }
 
+/** Said wherever seat chances would be, when there are none to show because everything is closed. */
+export const ALL_CLOSED_NOTE = 'Nothing looks open at this time. Pick another time to see seat chances.';
+
+/** Whether every building is closed; false until there are any. */
+export function allClosed(summaries: ReadonlyMap<string, BuildingSummary>): boolean {
+  return summaries.size > 0 && [...summaries.values()].every(s => s.best.status === 'closed');
+}
+
 /** Groups views by physical building (MAP_ALIASES folds e.g. ivey into business). */
 export function groupByBuilding(views: readonly SpotView[]): Map<string, BuildingSummary> {
   const groups = new Map<string, SpotView[]>();

@@ -1,7 +1,8 @@
 'use client';
 
 import { type RefObject, useLayoutEffect } from 'react';
-import type { Anchor, AnchorStore } from '@/lib/map/anchors';
+import { coversOf } from '@/components/map/covers';
+import { type Anchor, type AnchorStore, type Box, onPixel } from '@/lib/map/anchors';
 import { type Placement, placePopup, type PopupSide } from '@/lib/map/popup';
 
 interface Parts {
@@ -21,7 +22,7 @@ const BORDERS = 2;
  * moves (the anchor store fires once per frame that changed something), and whenever the popup's contents or the area
  * it may use change size. Its height follows the room beside the building all the way, so there is nothing to fit again
  * after a pan, a zoom or a glide. Writes the position, the height limit, the side and the tail to the DOM, each only
- * when it changes; React leaves them alone.
+ * when it changes; React leaves them alone. The map is told what the popup lies over, for the labels there to make way.
  */
 export function useAnchoredPlacement({ layerRef, popupRef, headRef, bodyRef }: Parts, anchors: AnchorStore, id: string, shown: boolean): void {
   useLayoutEffect(() => {
@@ -41,6 +42,8 @@ export function useAnchoredPlacement({ layerRef, popupRef, headRef, bodyRef }: P
     const placed: Placement = { left: 0, top: 0, side: 'above', tailX: null, maxHeight: 0, tight: false };
     let side: PopupSide | null = null;
     const written = { x: NaN, y: NaN, limit: NaN, cover: NaN, tail: NaN, side: '' };
+    const covers = coversOf(anchors);
+    const over: Box = { left: NaN, top: NaN, right: NaN, bottom: NaN };
 
     const measure = () => {
       view.left = layer.offsetLeft;
@@ -63,8 +66,8 @@ export function useAnchoredPlacement({ layerRef, popupRef, headRef, bodyRef }: P
     const place = () => {
       placePopup(locate(anchors.getAnchor(id)), size, view, side, placed);
       side = placed.side;
-      const x = placed.left - view.left;
-      const y = placed.top - view.top;
+      const x = onPixel(placed.left - view.left);
+      const y = onPixel(placed.top - view.top);
       if (x !== written.x || y !== written.y) {
         el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
         written.x = x;
@@ -93,6 +96,15 @@ export function useAnchoredPlacement({ layerRef, popupRef, headRef, bodyRef }: P
         el.style.setProperty('--head-h', `${cover}px`);
         written.cover = cover;
       }
+      const right = placed.left + size.w;
+      const bottom = placed.top + Math.min(size.h, placed.maxHeight);
+      if (placed.left !== over.left || placed.top !== over.top || right !== over.right || bottom !== over.bottom) {
+        over.left = placed.left;
+        over.top = placed.top;
+        over.right = right;
+        over.bottom = bottom;
+        covers.put(el, over);
+      }
     };
 
     measure();
@@ -106,6 +118,7 @@ export function useAnchoredPlacement({ layerRef, popupRef, headRef, bodyRef }: P
     return () => {
       unsubscribe();
       resized.disconnect();
+      covers.put(el, null);
     };
   }, [layerRef, popupRef, headRef, bodyRef, anchors, id, shown]);
 }

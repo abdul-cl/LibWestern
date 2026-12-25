@@ -1,6 +1,7 @@
 'use client';
 
 import { type CSSProperties, type ReactNode, type Ref, useId, useRef } from 'react';
+import { useMinute } from '@/components/panel/useMinute';
 import PlaceSections from '@/components/place/PlaceSections';
 import { BUILDINGS } from '@/data/buildings';
 import { confidenceText } from '@/lib/confidence';
@@ -43,7 +44,7 @@ export function PopupFallback({ onClose }: { onClose(): void }) {
 
 /** The header's facts, all from one estimate so they never disagree: the hours, the seat chance, and how sure it is. */
 function Facts({ best, at }: { best: Estimate; at: string | null }) {
-  const hours = hoursLine(best, viewedAt(at, new Date()));
+  const hours = hoursLine(best, viewedAt(at, new Date(useMinute())));
   // The hours already say that it is closed, and there is no chance to give.
   if (best.status === 'closed') return <p className="popup__hours popup__hours--closed">{hours}</p>;
   return (
@@ -54,7 +55,7 @@ function Facts({ best, at }: { best: Estimate; at: string | null }) {
       ) : (
         <p className="popup__chance" style={{ '--status': statusColor(best.label) } as CSSProperties}>
           <span className="popup__figure">{best.percent}%</span>
-          <span className="popup__unseen"> seat chance, </span>
+          <span className="sr-only"> seat chance, </span>
           <span className="popup__word">{best.label}</span>
           <span className="popup__sure">{confidenceText(best.confidence)}</span>
         </p>
@@ -66,6 +67,8 @@ function Facts({ best, at }: { best: Estimate; at: string | null }) {
 interface Props {
   buildingId: string;
   summary: BuildingSummary | undefined;
+  /** The time the summary is for; it lags behind `at` while a newly picked time loads. */
+  viewsAt: string | null;
   at: string | null;
   /** /api/spots is still answering the first time for this `at`. */
   loading: boolean;
@@ -93,7 +96,7 @@ interface Props {
 }
 
 /** A card beside a study building: its name, hours and seat chance, then the dropdown sections. */
-export default function BuildingPopup({ buildingId, summary, at, loading, error, pinned, coarse, glideTo, anchors, onClose, onPointerEnter, onPointerLeave, onPress, onPick, canPick }: Props) {
+export default function BuildingPopup({ buildingId, summary, viewsAt, at, loading, error, pinned, coarse, glideTo, anchors, onClose, onPointerEnter, onPointerLeave, onPress, onPick, canPick }: Props) {
   const layer = useRef<HTMLDivElement>(null);
   const popup = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
@@ -125,28 +128,30 @@ export default function BuildingPopup({ buildingId, summary, at, loading, error,
           }}
         >
           <div className="popup__card">
-            <header ref={head} className="popup__head">
-              <div className="popup__titlerow">
-                <h2 ref={title} id={titleId} className="popup__title" tabIndex={-1}>
-                  {name}
-                </h2>
-                {/* Always laid out, so pinning a preview (which shows it) never shifts the content under the pointer. */}
-                <button type="button" className={coarse || pinned ? 'popup__close' : 'popup__close is-hidden'} onClick={onClose} aria-label="Close">
-                  <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
-                    <path d="m2 2 8 8M10 2l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-                  </svg>
-                </button>
+            <div className="popup__contents">
+              <header ref={head} className="popup__head">
+                <div className="popup__titlerow">
+                  <h2 ref={title} id={titleId} className="popup__title" tabIndex={-1}>
+                    {name}
+                  </h2>
+                  {/* Always laid out, so pinning a preview (which shows it) never shifts the content under the pointer. */}
+                  <button type="button" className={coarse || pinned ? 'popup__close' : 'popup__close is-hidden'} onClick={onClose} aria-label="Close">
+                    <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+                      <path d="m2 2 8 8M10 2l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+                    </svg>
+                  </button>
+                </div>
+                {summary ? <Facts best={summary.best} at={viewsAt} /> : null}
+              </header>
+              <div ref={body} className="popup__body">
+                {summary ? (
+                  <PlaceSections summary={summary} at={at} floorsOpen={!coarse} onPick={onPick} canPick={canPick} />
+                ) : (
+                  <p className={`pnote popup__note${error ? ' pnote--error' : ''}`} role="status">
+                    {liveDataNote(loading, error)}
+                  </p>
+                )}
               </div>
-              {summary ? <Facts best={summary.best} at={at} /> : null}
-            </header>
-            <div ref={body} className="popup__body">
-              {summary ? (
-                <PlaceSections summary={summary} at={at} floorsOpen={!coarse} onPick={onPick} canPick={canPick} />
-              ) : (
-                <p className={`pnote popup__note${error ? ' pnote--error' : ''}`} role="status">
-                  {liveDataNote(loading, error)}
-                </p>
-              )}
             </div>
           </div>
           <svg className="popup__tail" viewBox="0 0 18 9" width="18" height="9" aria-hidden="true">
