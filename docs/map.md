@@ -36,7 +36,7 @@ Every study building out of view has a pointer at the edge of the map, which tak
 
 ## Looking at another time
 
-The chip in the top bar shows "Now" or the picked time, such as "Fri 3 PM", or "Jan 12, 3 PM" from a week ahead, always in Toronto time. It offers now, in an hour, in three hours and tomorrow at 10 AM (this morning, before 6 AM), and a date field that takes any time from the start of yesterday to 30 days ahead.
+The chip in the top bar shows "Now" or the picked time, such as "Fri 3 PM", or "Jan 12, 3 PM" from a week ahead, always in Toronto time. It offers now, in an hour, in three hours and tomorrow at 10 AM (this morning, before 6 AM), and a date field that takes any time from the start of yesterday to 30 days ahead. The time stays picked when you go to All spots and back.
 
 While a new time loads, the old figures stay up, dimmed, until the new ones arrive. If the new ones can't be loaded, the old ones are taken away. Study rooms are only listed from now to 7 days ahead, and for any other time the section says so.
 

@@ -2,6 +2,7 @@
 // (matchMedia, ResizeObserver, element scrolling, CSS.escape, document.fonts) and unmounts after each test. No layout is faked.
 import { cleanup } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
+import { rememberPicked } from '@/lib/map/pickedTime';
 import { PHONE_QUERY } from '@/lib/mobile/layout';
 import type { SpotView } from '@/lib/service';
 import type { Estimate, Label, Spot } from '@/lib/types';
@@ -34,6 +35,7 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  rememberPicked(null);
   screenIs.phone = false;
   screenIs.coarse = false;
 });

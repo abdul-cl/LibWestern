@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PlaceBrowserHandle } from '@/components/mobile/PlaceBrowser';
 import { usePopupState } from '@/components/popup/usePopupState';
 import DesktopShell from '@/components/shell/DesktopShell';
@@ -10,6 +10,7 @@ import { usePlaceActions } from '@/components/shell/usePlaceActions';
 import TopBar, { PhoneTopBar } from '@/components/TopBar';
 import { createAnchorStore } from '@/lib/map/anchors';
 import { ALL_CLOSED_NOTE, allClosed } from '@/lib/map/buildings';
+import { lastPicked, rememberPicked } from '@/lib/map/pickedTime';
 import { useCampus } from '@/lib/map/useCampus';
 import { usePreventPageZoom } from '@/lib/map/usePreventPageZoom';
 import { useSpots } from '@/lib/map/useSpots';
@@ -22,7 +23,8 @@ import { usePhoneLayout } from '@/lib/mobile/usePhoneLayout';
  * that (its view, its WebGL context, the place that is open).
  */
 export default function MapApp() {
-  const [at, setAt] = useState<string | null>(null);
+  const [at, setAt] = useState(lastPicked);
+  useEffect(() => rememberPicked(at), [at]);
   const spots = useSpots(at);
   const [anchors] = useState(createAnchorStore);
   const [popup, send] = usePopupState();

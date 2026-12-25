@@ -1,9 +1,10 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { type ReactNode, useOptimistic, useTransition } from 'react';
+import { type ReactNode, useEffect, useOptimistic, useTransition } from 'react';
 import { spotsHref } from '@/components/spots/href';
 import TopBar from '@/components/TopBar';
+import { rememberPicked } from '@/lib/map/pickedTime';
 
 interface Props {
   /** The picked time, or null for now. */
@@ -16,6 +17,7 @@ export default function SpotsShell({ at, children }: Props) {
   const router = useRouter();
   const [loading, startTransition] = useTransition();
   const [shownAt, showAt] = useOptimistic(at);
+  useEffect(() => rememberPicked(shownAt), [shownAt]);
 
   const onAt = (next: string | null) =>
     startTransition(() => {
