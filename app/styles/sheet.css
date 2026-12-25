@@ -7,6 +7,7 @@
   z-index: 10;
   overflow-y: auto;
   overflow-x: hidden;
+  overflow-anchor: none; /* only its stops say where it is, also when they change */
   overscroll-behavior: contain;
   scroll-snap-type: y mandatory;
   scrollbar-width: none;
@@ -15,10 +16,6 @@
 
 .psheet::-webkit-scrollbar {
   display: none;
-}
-
-.psheet__spacer {
-  flex: none;
 }
 
 /* Measures the bottom safe area (env() is only readable through layout): the peek adds it, so the home indicator never
@@ -44,24 +41,29 @@
 
 .psheet__card {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
+  height: 100%;
   background: var(--panel);
   border-top: 1px solid var(--border);
-  border-radius: 16px 16px 0 0;
-  box-shadow: 0 -8px 28px rgb(0 0 0 / 0.45);
+  border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+  box-shadow: var(--shadow-float);
   pointer-events: auto;
 }
 
-/* The header's top padding is where the handle's bar is drawn. Both sides keep clear of a landscape notch. */
+/* What the sheet shows: a header, and a body under it that scrolls at full. */
+.psheet__page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* The top padding is where the handle's bar is drawn: 12px of air under it. With its header the list fills the peek. */
 .psheet__header {
   position: relative;
   flex: none;
-  padding: 22px calc(16px + env(safe-area-inset-right)) 8px calc(16px + env(safe-area-inset-left));
+  padding: 24px 16px 12px;
 }
 
-/* The handle: a 72 x 44 button over the top of the header, drawn as the usual small bar. Tapping it steps the sheet. */
+/* The handle: a 72 x 44 button over the top of the header, drawn as a small bar. Tapping it steps the sheet. */
 .psheet__handle {
   position: absolute;
   top: 0;
@@ -72,7 +74,7 @@
   padding: 0;
   background: none;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--r-control);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
@@ -85,8 +87,12 @@
   width: 36px;
   height: 4px;
   margin-left: -18px;
-  background: var(--border);
-  border-radius: 2px;
+  background: color-mix(in srgb, var(--muted) 60%, var(--border));
+  border-radius: 1px;
+}
+
+.psheet__handle:active::before {
+  background: var(--text);
 }
 
 .psheet__handle:focus-visible {
@@ -95,9 +101,8 @@
 }
 
 .psheet__title {
-  margin: 0;
-  font-size: 17px;
-  font-weight: 650;
+  font-size: var(--t-lead);
+  font-weight: var(--w-strong);
   color: var(--text);
 }
 
@@ -111,13 +116,20 @@
 .psheet[data-sheet='full'] .psheet__body {
   overflow-x: hidden;
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+/* The edge the body slides under. */
+.psheet[data-sheet='full'] .psheet__header {
+  box-shadow: 0 1px var(--border);
 }
 
 /* The body's content: it carries the padding and fills the body, so a touch anywhere on the body lands in it. */
 .psheet__content {
   display: flow-root;
   min-height: 100%;
-  padding: 0 calc(16px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+  padding: 0 16px calc(12px + env(safe-area-inset-bottom));
 }
 
 /* iOS never scrolls a pointer-events: none scroller (the sheet) from a touch on its pointer-events: auto child (the card):
@@ -125,7 +137,8 @@
    overflow; iOS then hands vertical drags on to the sheet. Only iOS WebKit passes this test.
    Not on the body itself: next to overflow-x: scroll its clip would compute to hidden, which script and focus can still
    scroll below full. The content wrapper takes it instead: its overflow-y computes to auto, but it grows with its content,
-   so it never scrolls vertically, and the body still scrolls only at full. Known cost: a possible 1 px sideways scroll. */
+   so it never scrolls vertically, and the body still scrolls only at full. Known cost: a possible 1 px sideways scroll.
+   Beside the map (below) it does no harm: the page scrolls there, and gets its drags in the same way. */
 @supports (-webkit-touch-callout: none) {
   .psheet__header,
   .psheet__content {
@@ -154,15 +167,14 @@
 }
 
 .psheet__empty {
-  margin: 0;
-  font-size: 14px;
+  font-size: var(--t-section);
   color: var(--muted);
 }
 
 /* Live data is missing or out of date: one line in either header. */
 .psheet__warn {
-  margin: 6px 0 0;
-  font-size: 13px;
+  margin-top: 6px;
+  font-size: var(--t-small);
   color: var(--accent);
 }
 
@@ -186,4 +198,78 @@
 .app.is-phone.sheet-full .reset-view,
 .app.is-phone.sheet-full .attribution {
   display: none;
+}
+
+/* A phone turned sideways (SHEET_BESIDE_QUERY within PHONE_QUERY, both in lib/mobile/layout): the sheet is a column with
+   the map beside it, not behind it, and is always open. A short screen has no room for a header that stays, so the whole
+   page scrolls. */
+@media (max-width: 700px), (max-height: 500px) and (pointer: coarse) {
+  @media (min-width: 560px) and (max-height: 500px) {
+    /* iPhones enlarge some text by themselves when they are turned. */
+    .app {
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+    }
+
+    .map-wrap {
+      --sheet-column: min(380px, 50%);
+    }
+
+    /* Also before the app has loaded, so the line for a slow load stays put when the column arrives. */
+    .map-area {
+      left: var(--sheet-column);
+    }
+
+    .map-note {
+      bottom: 0;
+    }
+
+    .psheet {
+      right: auto;
+      width: var(--sheet-column);
+      overflow: hidden;
+    }
+
+    .psheet__spacer,
+    .psheet__snap,
+    .psheet__handle {
+      display: none;
+    }
+
+    .psheet__card {
+      border-top: 0;
+      border-right: 1px solid var(--border);
+      border-radius: 0;
+      box-shadow: none;
+    }
+
+    .psheet__page {
+      display: block;
+      overflow-x: hidden;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+    }
+
+    .psheet__header {
+      padding: 12px 16px 12px calc(16px + env(safe-area-inset-left));
+    }
+
+    .psheet__body {
+      overflow: visible;
+    }
+
+    .psheet__content {
+      padding-left: calc(16px + env(safe-area-inset-left));
+    }
+
+    .app.is-phone .attribution {
+      left: calc(var(--sheet-column) + 14px);
+    }
+
+    .app.is-phone .edge-pointers {
+      left: 0;
+    }
+  }
 }

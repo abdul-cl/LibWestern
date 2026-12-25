@@ -1,6 +1,12 @@
 /** The phone layout: a narrow window, or a short touch screen (a phone turned sideways). */
 export const PHONE_QUERY = '(max-width: 700px), (max-height: 500px) and (pointer: coarse)';
 
+/**
+ * Within it, a phone turned sideways: too short for a sheet over the map, but wide enough for one beside it. The width
+ * also keeps out a phone held upright whose keyboard leaves the window shorter than it is wide.
+ */
+export const SHEET_BESIDE_QUERY = '(min-width: 560px) and (max-height: 500px)';
+
 /** The sheet's peek height, in px, and the most of a short stage it may cover. */
 export const PEEK_PX = 136;
 export const PEEK_MAX_RATIO = 0.4;
@@ -11,7 +17,7 @@ export const CONTROLS_STRIP_PX = 56;
 
 export type SheetState = 'peek' | 'half' | 'full';
 
-/** The card's visible height in px at each stop. */
+/** How much of the map the sheet covers at each stop, in px up from the bottom. */
 export interface SheetStops {
   peek: number;
   half: number;
@@ -22,15 +28,20 @@ const ORDER: readonly SheetState[] = ['peek', 'half', 'full'];
 
 /**
  * The stops for a sheet scroller `height` px tall. `bottomInset` (the safe area under the home indicator, in px) is added to
- * the peek, so the same header still shows above the indicator; the peek never exceeds the full height.
+ * the peek, so the same header still shows above the indicator; the peek never exceeds the full height. A sheet `beside`
+ * the map covers only the strip under the indicator, whatever its stop, and so has nothing to scroll between.
  */
-export function sheetStops(height: number, bottomInset = 0): SheetStops {
+export function sheetStops(height: number, bottomInset = 0, beside = false): SheetStops {
+  if (beside) {
+    const strip = Math.round(bottomInset);
+    return { peek: strip, half: strip, full: strip };
+  }
   const peek = Math.min(height, Math.round(Math.min(PEEK_PX, height * PEEK_MAX_RATIO) + bottomInset));
   const half = Math.max(peek, Math.round(height * HALF_RATIO));
   return { peek, half, full: height };
 }
 
-/** The scroller's scrollTop that shows the card at a stop. */
+/** The scroller's scrollTop that puts the sheet at a stop. */
 export function scrollTopFor(state: SheetState, stops: SheetStops): number {
   return stops[state] - stops.peek;
 }
@@ -43,6 +54,25 @@ export function sheetStateAt(scrollTop: number, stops: SheetStops): SheetState {
     if (Math.abs(stops[s] - visible) < Math.abs(stops[best] - visible)) best = s;
   }
   return best;
+}
+
+/** The stop the sheet belongs at, which a resize returns it to, and whether it is still gliding there. */
+export interface SheetAim {
+  readonly stop: SheetState;
+  readonly gliding: boolean;
+}
+
+/**
+ * The aim once the sheet has been seen at a scrollTop. Left alone, it belongs wherever it comes to rest. A glide keeps its
+ * goal until it arrives: its first pixel is as good as at rest on the stop it is leaving, and it may pass another. Where
+ * there is nothing to scroll between, its position says nothing.
+ */
+export function settleSheet(aim: SheetAim, scrollTop: number, stops: SheetStops): SheetAim {
+  if (stops.full === stops.peek) return aim;
+  const at = sheetStateAt(scrollTop, stops);
+  const resting = Math.abs(scrollTop - scrollTopFor(at, stops)) < 1;
+  if (!resting || (aim.gliding ? at !== aim.stop : at === aim.stop)) return aim;
+  return { stop: at, gliding: false };
 }
 
 /** Where the handle button takes the sheet: peek to half, half to full, and full back down to half. */

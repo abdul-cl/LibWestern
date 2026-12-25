@@ -4,12 +4,12 @@ import { useEffect, useState } from 'react';
 import { FetchError, type FetchFailure, fetchJson } from '@/lib/map/fetchJson';
 
 const TIMEOUT_MS = 10_000;
-// Each reads inside a caller's "Couldn't load … (reason)." sentence.
+// Each follows a caller's "Couldn't load …." sentence.
 const REASONS: Record<FetchFailure, string> = {
-  timeout: 'it took too long',
-  network: 'check your connection',
-  http: 'the server had a problem',
-  data: 'the answer was unreadable',
+  timeout: 'It took too long.',
+  network: 'Check your connection.',
+  http: 'The server had a problem.',
+  data: 'The server sent something unexpected.',
 };
 const CACHE_MS = 60_000;
 const cache = new Map<string, { at: number; data: unknown }>();

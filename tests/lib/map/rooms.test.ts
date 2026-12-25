@@ -26,7 +26,7 @@ describe('roomStatusAt', () => {
 describe('roomsHint', () => {
   const rooms = [r, room([['2026-12-17T10:00:00.000Z', '2026-12-17T12:00:00.000Z']])];
   test('now', () => expect(roomsHint(rooms, new Date('2026-12-17T16:00:00Z'), false)).toBe('1 of 2 free'));
-  test('at a picked time', () => expect(roomsHint(rooms, new Date('2026-12-17T16:00:00Z'), true)).toBe('1 of 2 free at 11:00 AM'));
+  test('at a picked time', () => expect(roomsHint(rooms, new Date('2026-12-17T16:00:00Z'), true)).toBe('1 of 2 free at 11 AM'));
 });
 
 describe('arrangeRooms', () => {

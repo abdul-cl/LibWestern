@@ -1,6 +1,9 @@
 html {
   height: 100%;
   color-scheme: dark;
+  /* Turned sideways, iPhones otherwise enlarge some text and not the rest. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 html,

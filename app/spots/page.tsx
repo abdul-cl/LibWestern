@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 // work without any.
 export const dynamic = 'force-dynamic';
 
-const dayFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Toronto', weekday: 'long', month: 'long', day: 'numeric' });
+const dayFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Toronto', weekday: 'short', month: 'short', day: 'numeric' });
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ at?: string | string[] }> }) {
   const raw = (await searchParams).at;
@@ -39,7 +39,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
         </noscript>
         {parsed.ok ? null : (
           <p className="spots__note">
-            That time can&apos;t be shown, so this is right now instead. Pick a time from yesterday to 30 days ahead.
+            That time is out of range, so this shows right now. Pick a time from yesterday to 30 days ahead.
           </p>
         )}
         {places ? (

@@ -33,7 +33,7 @@ export default function StudyRooms({ name, rooms }: { name: string; rooms: Rooms
                   Status
                 </th>
                 <th role="columnheader" scope="col">
-                  Hours
+                  When
                 </th>
               </>
             ) : null}

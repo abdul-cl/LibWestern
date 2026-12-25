@@ -25,9 +25,9 @@ describe('theme', () => {
     expect(THEME).toEqual({
       bg: '#12100d',
       ground: '#1a1612',
-      campusGround: '#1f1a15',
-      road: '#2e271f',
-      path: '#262019',
+      campusGround: '#2b2219',
+      road: '#3b3127',
+      path: '#342b21',
       grass: '#1e261b',
       water: '#172227',
       building: '#2b241d',

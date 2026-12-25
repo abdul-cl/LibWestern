@@ -14,7 +14,7 @@ vi.mock('@/lib/service', async importOriginal => {
   return { ...real, getSpotsView: vi.fn(real.getSpotsView), getRooms: vi.fn(real.getRooms) };
 });
 
-const now = new Date('2026-12-16T20:00:00Z'); // Wed 3:00 PM Toronto
+const now = new Date('2026-12-16T20:00:00Z'); // Wed 3 PM Toronto
 
 function hoursMap(h: DayHours): HoursMap {
   const days = new Map(Array.from({ length: 21 }, (_, i) => [`2026-12-${10 + i}`, h] as const));
@@ -77,7 +77,7 @@ describe('/spots', () => {
     expect(html).toMatch(/<h1[^>]*>Every study spot<\/h1>/);
     expect(html).toMatch(/<a[^>]*aria-current="page"[^>]*>\s*All spots/);
     expect(text).toContain('Each percentage is an estimate of how likely you are to find a seat, not a count of empty chairs.');
-    expect(text).toContain('Seat chances right now, Wednesday, December 16 at 3:00 PM');
+    expect(text).toContain('Seat chances right now, Wed, Dec 16 at 3 PM');
     expect(text).toContain("LibWestern is a student project and isn't affiliated with Western University.");
   });
 
@@ -131,8 +131,8 @@ describe('/spots', () => {
     for (const g of groups) expect(g).not.toMatch(/<details[^>]*\sopen/);
     const text = textOf(groups.join(' '));
     expect(text).toMatch(/Study rooms \d+ of \d+ free/);
-    expect(text).toContain('Free Until 8:00 PM');
-    expect(text).toContain('Booked Free at 4:00 PM');
+    expect(text).toContain('Free Until 8 PM');
+    expect(text).toContain('Booked Free at 4 PM');
   });
 
   test("in the evening, room times still come from the campus day, not tomorrow's UTC date", async () => {
@@ -141,7 +141,7 @@ describe('/spots', () => {
     await serve({ now: () => evening });
     const text = textOf(await render());
     expect(vi.mocked(getRooms).mock.calls.map(([, dateISO]) => dateISO)).toEqual(['2026-12-16', '2026-12-16', '2026-12-16']);
-    expect(text).toContain('Free Until 8:00 PM');
+    expect(text).toContain('Free Until 8 PM');
   });
 
   test('without live bookings the rooms are listed and the gap is explained', async () => {
@@ -173,7 +173,7 @@ describe('/spots', () => {
     test('?at= is read as campus time', async () => {
       const text = textOf(await render({ at: '2026-12-18T10:30' }));
       expect(vi.mocked(getSpotsView).mock.calls[0][0].toISOString()).toBe('2026-12-18T15:30:00.000Z');
-      expect(text).toContain('Seat chances for Friday, December 18 at 10:30 AM');
+      expect(text).toContain('Seat chances for Fri, Dec 18 at 10:30 AM');
       expect(text).toContain('Fri 10:30 AM'); // the chip in the top bar
     });
 
@@ -198,14 +198,14 @@ describe('/spots', () => {
       const html = await render({ at });
       const text = textOf(html);
       expect(vi.mocked(getSpotsView).mock.calls[0][0]).toEqual(now);
-      expect(text).toContain("That time can't be shown, so this is right now instead. Pick a time from yesterday to 30 days ahead.");
+      expect(text).toContain("That time is out of range, so this shows right now. Pick a time from yesterday to 30 days ahead.");
       expect(text).toContain('Seat chances right now');
       expect(html).not.toContain(at);
     });
 
     test('an empty or repeated ?at= is no trouble', async () => {
       expect(textOf(await render({ at: '' }))).not.toContain("can't be shown");
-      expect(textOf(await render({ at: ['2026-12-18T10:30', 'x'] }))).toContain('Friday, December 18');
+      expect(textOf(await render({ at: ['2026-12-18T10:30', 'x'] }))).toContain('Fri, Dec 18');
     });
   });
 

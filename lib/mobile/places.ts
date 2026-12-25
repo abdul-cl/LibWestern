@@ -2,6 +2,7 @@ import type { BuildingSummary } from '@/lib/map/buildings';
 import { hoursLine } from '@/lib/map/panel';
 import { viewedAt } from '@/lib/map/time';
 import { displayName } from '@/lib/names';
+import { formatTime } from '@/lib/recommend';
 import type { Label } from '@/lib/types';
 
 function byName(a: BuildingSummary, b: BuildingSummary): number {
@@ -102,7 +103,7 @@ export interface PlaceRow extends PlaceFacts {
 
 function chanceText({ hours, label, percent }: PlaceFacts): string | null {
   if (percent !== null) return `${percent}% ${label}`;
-  if (label === 'Unknown') return 'seat chance unknown';
+  if (label === 'Unknown') return 'no seat estimate';
   return hours.startsWith(label) ? null : label;
 }
 
@@ -121,12 +122,11 @@ const whenFormat = new Intl.DateTimeFormat('en-US', {
   weekday: 'short',
   month: 'short',
   day: 'numeric',
-  hour: 'numeric',
-  minute: '2-digit',
 });
 
-/** "Seat chances right now", or "Seat chances for Fri, Dec 18, 3:00 PM" (Toronto time) for a picked `at`. */
+/** "Seat chances right now", or "Seat chances for Fri, Dec 18 at 3 PM" (Toronto time) for a picked `at`. */
 export function listSubtitle(at: string | null, now: Date = new Date()): string {
   if (at === null) return 'Seat chances right now';
-  return `Seat chances for ${whenFormat.format(viewedAt(at, now)).replace(/[\u202f\u00a0]/g, ' ')}`;
+  const when = viewedAt(at, now);
+  return `Seat chances for ${whenFormat.format(when)} at ${formatTime(when.toISOString())}`;
 }

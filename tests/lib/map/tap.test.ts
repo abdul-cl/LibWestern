@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { isTap, tapSlop, TAP_MAX_MS } from '@/lib/map/tap';
+import { isTap, nearestBox, tapSlop, TAP_MAX_MS } from '@/lib/map/tap';
 
 const down = { x: 100, y: 100, t: 0 };
 
@@ -17,5 +17,25 @@ describe('isTap', () => {
   test('pen counts as a mouse', () => {
     expect(tapSlop('pen')).toBe(tapSlop('mouse'));
     expect(tapSlop('touch')).toBeGreaterThan(tapSlop('mouse'));
+  });
+});
+
+describe('nearestBox', () => {
+  const plate = { left: 100, top: 100, right: 154, bottom: 124 };
+  const dot = { left: 160, top: 128, right: 182, bottom: 152 };
+
+  test('the box under the finger wins, whichever is on top', () => {
+    expect(nearestBox(150, 110, [dot, plate])).toBe(1);
+    expect(nearestBox(170, 140, [plate, dot])).toBe(1);
+  });
+
+  test('between boxes it is the nearer one, measured to its edge', () => {
+    expect(nearestBox(156, 124, [dot, plate])).toBe(1); // 2px from the plate, 5.7px from the dot
+    expect(nearestBox(159, 128, [plate, dot])).toBe(1);
+  });
+
+  test('of equals the first, and none of none', () => {
+    expect(nearestBox(110, 110, [plate, plate])).toBe(0);
+    expect(nearestBox(110, 110, [])).toBe(-1);
   });
 });

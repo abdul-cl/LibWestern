@@ -53,7 +53,7 @@ describe('listSubtitle', () => {
   test('now', () => expect(listSubtitle(null)).toBe('Seat chances right now'));
   test('a picked Toronto time, with plain spaces', () => {
     const s = listSubtitle('2026-12-18T15:00');
-    expect(s).toBe('Seat chances for Fri, Dec 18, 3:00 PM');
+    expect(s).toBe('Seat chances for Fri, Dec 18 at 3 PM');
     expect(s).not.toMatch(/[\u202f\u00a0]/);
   });
 });
@@ -61,7 +61,7 @@ describe('listSubtitle', () => {
 describe('hoursLine', () => {
   test('joins closed and the opening time with a comma', () => {
     const now = new Date('2026-12-17T15:00:00Z');
-    expect(hoursLine({ status: 'closed', opensAt: '2026-12-17T22:00:00Z' }, now)).toBe('Closed, opens 5:00 PM');
+    expect(hoursLine({ status: 'closed', opensAt: '2026-12-17T22:00:00Z' }, now)).toBe('Closed, opens 5 PM');
   });
 });
 
@@ -97,18 +97,18 @@ describe('rankPlaces by the name shown', () => {
 });
 
 describe('placeRows', () => {
-  const now = new Date('2026-12-17T15:00:00Z'); // 10:00 AM in Toronto
+  const now = new Date('2026-12-17T15:00:00Z'); // 10 AM in Toronto
   const open = { status: 'open', label: 'Filling up', percent: 61.6, closesAt: '2026-12-18T02:00:00Z' };
   const shut = { status: 'closed', label: 'Closed', percent: null, opensAt: '2026-12-17T22:00:00Z' };
 
   test('the short name, and hours, chance and word all from the best estimate', () => {
     const [row] = placeRows([place('weldon', 'D.B. Weldon Library', open, { shortName: 'Weldon' })], null, now);
-    expect(row).toMatchObject({ id: 'weldon', name: 'Weldon', hours: 'Open until 9:00 PM', label: 'Filling up', percent: 62 });
-    expect(row.spoken).toBe('Weldon, Open until 9:00 PM, 62% Filling up');
+    expect(row).toMatchObject({ id: 'weldon', name: 'Weldon', hours: 'Open until 9 PM', label: 'Filling up', percent: 62 });
+    expect(row.spoken).toBe('Weldon, Open until 9 PM, 62% Filling up');
   });
   test('a closed place says Closed once', () => {
     const [row] = placeRows([place('x', 'Hall', shut)], null, now);
-    expect(row.spoken).toBe('Hall, Closed, opens 5:00 PM');
+    expect(row.spoken).toBe('Hall, Closed, opens 5 PM');
   });
   test('closed with no next opening', () => {
     const [row] = placeRows([place('x', 'Hall', { status: 'closed', label: 'Closed', percent: null })], null, now);
@@ -116,7 +116,7 @@ describe('placeRows', () => {
   });
   test('no estimate', () => {
     const [row] = placeRows([place('x', 'Hall', { status: 'unknown-hours', label: 'Unknown', percent: null })], null, now);
-    expect(row.spoken).toBe('Hall, Hours unknown, seat chance unknown');
+    expect(row.spoken).toBe('Hall, Hours unknown, no seat estimate');
   });
   test('rows come ranked', () => {
     expect(placeRows([place('c', 'C', shut), place('o', 'O', open)], null, now).map(r => r.id)).toEqual(['o', 'c']);
@@ -126,6 +126,6 @@ describe('placeRows', () => {
 describe('placeFacts', () => {
   test('hours as seen at the picked time, and the rounded chance', () => {
     const best = { status: 'open', label: 'Tight', percent: 30.4, closesAt: '2026-12-19T02:00:00Z' };
-    expect(placeFacts(place('x', 'Hall', best), '2026-12-18T15:00')).toEqual({ hours: 'Open until 9:00 PM', label: 'Tight', percent: 30 });
+    expect(placeFacts(place('x', 'Hall', best), '2026-12-18T15:00')).toEqual({ hours: 'Open until 9 PM', label: 'Tight', percent: 30 });
   });
 });

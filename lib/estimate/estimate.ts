@@ -60,7 +60,7 @@ function labelFor(percent: number): Label {
   return 'Very unlikely';
 }
 
-const APPROXIMATE_HOURS = 'Hours approximate';
+const APPROXIMATE_HOURS = 'Hours are approximate';
 
 function lowered(c: Confidence): Confidence {
   return c === 'high' ? 'medium' : 'low';
@@ -102,12 +102,12 @@ export function estimateSpot(spot: Spot, ctx: EstimateContext): Estimate {
   const phaseLabel = PHASE_LABEL[ctx.phase];
   if (phaseLabel) why.push(phaseLabel);
   // The tolerance absorbs float error: (0.6 - 0.5) * 0.5 comes out just under 0.05.
-  if (ctx.signal && Math.abs(nudge) >= LIVE_REASON_MIN_NUDGE - Number.EPSILON) why.push(`Rooms here ${Math.round(ctx.signal.bookedRatio * 100)}% booked`);
+  if (ctx.signal && Math.abs(nudge) >= LIVE_REASON_MIN_NUDGE - Number.EPSILON) why.push(`${Math.round(ctx.signal.bookedRatio * 100)}% of rooms here are booked`);
   if (occ0 >= BUSY_OCCUPANCY) why.push('Usually busy at this hour');
   else if (occ0 <= QUIET_OCCUPANCY) why.push('Usually quiet at this hour');
 
   const known = ctx.open.known;
-  if (!known) why.push('Hours unavailable');
+  if (!known) why.push('Hours unknown');
   if (ctx.hoursApproximate) why.push(APPROXIMATE_HOURS);
   // Unknown or approximate hours each cost one confidence step, but never two.
   const confidence = known && !ctx.hoursApproximate ? spot.confidence : lowered(spot.confidence);
@@ -127,7 +127,7 @@ export function estimateBookable(free: boolean | null, open: OpenState): Estimat
   const status = open.known ? 'open' : 'unknown-hours';
   const closes = open.closesAt ? { closesAt: open.closesAt.toISOString() } : {};
   if (free === null) {
-    return { status, percent: null, label: 'Unknown', confidence: 'low', why: ['Live room data unavailable'], ...closes };
+    return { status, percent: null, label: 'Unknown', confidence: 'low', why: ['Live bookings aren\'t available'], ...closes };
   }
   return free
     ? { status, percent: 100, label: 'Lots of space', confidence: 'high', why: [], ...closes }

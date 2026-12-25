@@ -1,18 +1,27 @@
-import { describe, expect, test, vi } from 'vitest';
-import { type Anchor, ANCHOR_RISE, anchorFromNdc, anchorHeight, createAnchorStore } from '@/lib/map/anchors';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { type Anchor, ANCHOR_RISE, anchorFromNdc, anchorHeight, createAnchorStore, isAnchorSeen, onPixel } from '@/lib/map/anchors';
 
 const a = (x: number, y: number, onScreen = true, behind = false): Anchor => ({ x, y, onScreen, behind });
 
 describe('anchor store', () => {
-  test('setAnchor reports a change: first sight, a move of more than 0.1 px, or a flag flip', () => {
+  test('setAnchor reports a change: first sight, any real move, or a flag flip', () => {
     const store = createAnchorStore();
     expect(store.setAnchor('weldon', a(10, 20))).toBe(true);
     expect(store.setAnchor('weldon', a(10, 20))).toBe(false);
-    expect(store.setAnchor('weldon', a(10.05, 19.95))).toBe(false); // sub-pixel wobble
-    expect(store.setAnchor('weldon', a(10, 20.5))).toBe(true);
-    expect(store.setAnchor('weldon', a(10, 20.5, false))).toBe(true);
-    expect(store.setAnchor('weldon', a(10, 20.5, false, true))).toBe(true);
-    expect(store.setAnchor('taylor', a(10, 20.5, false, true))).toBe(true); // per building
+    expect(store.setAnchor('weldon', a(10 + 1e-9, 20 - 1e-9))).toBe(false); // float noise from a still camera
+    expect(store.setAnchor('weldon', a(10.05, 20))).toBe(true);
+    expect(store.setAnchor('weldon', a(10.05, 20.05))).toBe(true);
+    expect(store.setAnchor('weldon', a(10.05, 20.05, false))).toBe(true);
+    expect(store.setAnchor('weldon', a(10.05, 20.05, false, true))).toBe(true);
+    expect(store.setAnchor('taylor', a(10.05, 20.05, false, true))).toBe(true); // per building
+  });
+
+  test('an anchor that drifts to a stop ends where the building is', () => {
+    // The tail of the camera's damping: every step is smaller than the last, and well under a tenth of a pixel.
+    const store = createAnchorStore();
+    let x = 100;
+    for (let step = 0.09; step > 1e-4; step *= 0.92) store.setAnchor('weldon', a((x += step), 50));
+    expect(Math.abs((store.getAnchor('weldon')?.x ?? 0) - x)).toBeLessThan(0.002);
   });
 
   test('getAnchor returns a copy of the last change, not the object passed in', () => {
@@ -22,8 +31,42 @@ describe('anchor store', () => {
     store.setAnchor('weldon', scratch);
     scratch.x = 500;
     expect(store.getAnchor('weldon')).toEqual(a(10, 20));
-    store.setAnchor('weldon', a(10.05, 20));
-    expect(store.getAnchor('weldon')).toEqual(a(10, 20)); // a wobble below the threshold is not recorded
+  });
+
+  test('carries what the edge pointers leave over to the labels', () => {
+    const store = createAnchorStore();
+    expect(store.rim()).toEqual({ chips: [], bottom: Infinity });
+    const chips = [{ left: 22, top: 40, right: 100, bottom: 64 }];
+    store.setRim(chips, 333);
+    expect(store.rim()).toEqual({ chips, bottom: 333 });
+  });
+
+  test('announces a rim laid out between frames, but not during a flush, which the anchor loop follows up itself', () => {
+    const store = createAnchorStore();
+    const heard = vi.fn();
+    const stop = store.onRim(heard);
+    store.subscribe(() => store.setRim([], 333));
+    store.setAnchor('weldon', a(1, 1));
+    store.flush();
+    expect(heard).not.toHaveBeenCalled();
+    store.setRim([], 500); // the sheet moved, say
+    expect(heard).toHaveBeenCalledTimes(1);
+    stop();
+    store.setRim([], 333);
+    expect(heard).toHaveBeenCalledTimes(1);
+  });
+
+  test('a subscriber that throws does not silence the rim afterwards', () => {
+    const store = createAnchorStore();
+    const heard = vi.fn();
+    store.onRim(heard);
+    store.subscribe(() => {
+      throw new Error('popup');
+    });
+    store.setAnchor('weldon', a(1, 1));
+    expect(() => store.flush()).toThrow('popup');
+    store.setRim([], 333);
+    expect(heard).toHaveBeenCalledTimes(1);
   });
 
   test('forEach visits every recorded anchor with its id', () => {
@@ -104,6 +147,37 @@ describe('anchorFromNdc', () => {
     expect(inf.y).toBe(300);
     const nan = anchorFromNdc(NaN, 0, true, 800, 600, a(0, 0));
     expect(nan).toEqual(a(400, 300, false, true));
+  });
+});
+
+describe('isAnchorSeen', () => {
+  const seen = (x: number, y: number, behind = false) => isAnchorSeen({ x, y, behind }, 800, 600);
+
+  test('a building whose anchor is on the stage needs no pointer', () => {
+    expect([seen(0, 0), seen(400, 300), seen(800, 600)]).toEqual([true, true, true]);
+  });
+
+  test('off either side or the top it does: at its smallest, its label is a dot right above the anchor', () => {
+    expect([seen(-1, 300), seen(801, 300), seen(400, -1)]).toEqual([false, false, false]);
+  });
+
+  test('just below the bottom edge its label still shows', () => {
+    expect(seen(400, 615)).toBe(true);
+    expect(seen(400, 616)).toBe(false);
+  });
+
+  test('behind the camera it is never seen', () => expect(seen(400, 300, true)).toBe(false));
+});
+
+describe('onPixel', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  test('rounds to whole pixels, or to device pixels on a denser screen', () => {
+    expect(onPixel(10.4)).toBe(10);
+    vi.stubGlobal('devicePixelRatio', 2);
+    expect(onPixel(10.4)).toBe(10.5);
+    vi.stubGlobal('devicePixelRatio', 1.25);
+    expect(onPixel(10.5)).toBeCloseTo(10.4);
   });
 });
 

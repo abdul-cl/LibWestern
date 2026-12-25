@@ -13,16 +13,36 @@ export interface Anchor {
   behind: boolean;
 }
 
-/** Metres between the top of a building's floor stack and its anchor (the tip of its pill's stem). */
+/** A box on the stage, in stage px. */
+export interface Box {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/** Metres between the top of a building's floor stack and its anchor (the foot of its label's stem). */
 export const ANCHOR_RISE = 4;
+
+/** A label rides on a stem this tall (px) above its anchor, and shrinks to a dot this wide, ring included. As drawn in labels.css. */
+export const LABEL_STEM_PX = 9;
+export const LABEL_DOT_PX = 12;
 
 /** Height (m) of a building's anchor: the top of its stack of `floors` (opened by `explode`, 0..1) plus ANCHOR_RISE. */
 export function anchorHeight(height: number, floors: number, explode: number): number {
   return stackHeight(height, floors, explode) + ANCHOR_RISE;
 }
 
+/** What the edge pointers leave over for the labels. */
+export interface Rim {
+  /** The boxes their chips fill, for the labels to keep clear of. */
+  chips: ReadonlyArray<Readonly<Box>>;
+  /** Where the map in sight ends, in px down the stage: on phones the sheet covers the rest. */
+  bottom: number;
+}
+
 export interface AnchorStore {
-  /** Records building `id`'s anchor (copied). True if it changed: first sight, a move of more than 0.1 px, or a flag. */
+  /** Records building `id`'s anchor (copied). True if it changed: first sight, a move, or a flag. */
   setAnchor(id: string, a: Readonly<Anchor>): boolean;
   /** The anchor as last recorded; read-only. */
   getAnchor(id: string): Readonly<Anchor> | undefined;
@@ -32,17 +52,31 @@ export interface AnchorStore {
   subscribe(fn: () => void): () => void;
   /** Ends a frame: tells subscribers, once, if any anchor changed since the last flush. */
   flush(): void;
+  /** EdgePointers sets the rim whenever it lays its chips out (`chips` is kept, not copied); live and read-only to the rest. */
+  setRim(chips: Rim['chips'], bottom: number): void;
+  rim(): Readonly<Rim>;
+  /**
+   * Runs `fn` when the rim is set between frames (the phone's sheet moved, or a name changed): no frame need follow, so
+   * the labels have to be told. Returns the undo.
+   */
+  onRim(fn: () => void): () => void;
 }
 
-/** Smaller moves (px) are not worth a DOM write. */
-const MOVE_PX = 0.1;
+/**
+ * Moves smaller than this (px) are float noise: the map controls rebuild the camera from its angles every frame, so even a
+ * still camera's anchors wobble in their last digits. Any real move is recorded, so a building at rest has its exact anchor.
+ */
+const NOISE_PX = 1e-3;
 
 /** A per-frame store of anchors by building id. Setting and flushing allocate nothing once every building is known. */
 export function createAnchorStore(): AnchorStore {
   const anchors = new Map<string, Anchor>();
   // Replaced, never mutated, so a flush can run the list it started with while a subscriber unsubscribes.
   let listeners: ReadonlyArray<() => void> = [];
+  const rim: Rim = { chips: [], bottom: Infinity };
+  let rimListener: (() => void) | null = null;
   let dirty = false;
+  let flushing = false;
   // forEach hands Map.forEach one shared function (no closure per call).
   let visitor: (id: string, a: Readonly<Anchor>) => void = () => {};
   const visit = (a: Anchor, id: string) => visitor(id, a);
@@ -52,7 +86,7 @@ export function createAnchorStore(): AnchorStore {
       if (!cur) {
         anchors.set(id, { x: a.x, y: a.y, onScreen: a.onScreen, behind: a.behind });
       } else {
-        const same = Math.abs(cur.x - a.x) <= MOVE_PX && Math.abs(cur.y - a.y) <= MOVE_PX && cur.onScreen === a.onScreen && cur.behind === a.behind;
+        const same = Math.abs(cur.x - a.x) <= NOISE_PX && Math.abs(cur.y - a.y) <= NOISE_PX && cur.onScreen === a.onScreen && cur.behind === a.behind;
         if (same) return false;
         cur.x = a.x;
         cur.y = a.y;
@@ -77,9 +111,55 @@ export function createAnchorStore(): AnchorStore {
       if (!dirty) return;
       dirty = false;
       const current = listeners;
-      for (let i = 0; i < current.length; i++) current[i]();
+      flushing = true;
+      try {
+        for (let i = 0; i < current.length; i++) current[i]();
+      } finally {
+        flushing = false;
+      }
+    },
+    setRim(chips, bottom) {
+      rim.chips = chips;
+      rim.bottom = bottom;
+      if (!flushing) rimListener?.();
+    },
+    rim: () => rim,
+    onRim(fn) {
+      rimListener = fn;
+      return () => {
+        if (rimListener === fn) rimListener = null;
+      };
     },
   };
+}
+
+/**
+ * Whether a building shows on a `width` x `height` stage: its anchor is on it, or so little below it that its label
+ * still is. Otherwise its label hides and an edge pointer stands in for it. (Off a side or the top there is no such
+ * margin: a label there has shrunk to its dot, right above the anchor.)
+ */
+export function isAnchorSeen(a: Pick<Anchor, 'x' | 'y' | 'behind'>, width: number, height: number): boolean {
+  return !a.behind && a.x >= 0 && a.x <= width && a.y >= 0 && a.y <= height + LABEL_STEM_PX + LABEL_DOT_PX / 2;
+}
+
+/** The nearest whole device pixel (in CSS px): text is only sharp on one. */
+export function onPixel(v: number): number {
+  const density = globalThis.devicePixelRatio || 1;
+  return Math.round(v * density) / density;
+}
+
+/** Fills `out` with a `w` x `h` box standing on a label's stem above an anchor: its plate, or its dot. */
+export function boxAbove(a: Readonly<Pick<Anchor, 'x' | 'y'>>, w: number, h: number, out: Box): Box {
+  out.left = a.x - w / 2;
+  out.right = a.x + w / 2;
+  out.bottom = a.y - LABEL_STEM_PX;
+  out.top = out.bottom - h;
+  return out;
+}
+
+/** Whether two boxes are less than `gap` px apart. */
+export function isNear(a: Readonly<Box>, b: Readonly<Box>, gap: number): boolean {
+  return a.left < b.right + gap && b.left < a.right + gap && a.top < b.bottom + gap && b.top < a.bottom + gap;
 }
 
 /** Offsets from the stage centre are capped at this (px), keeping the direction, so a point near the camera plane stays finite. */
