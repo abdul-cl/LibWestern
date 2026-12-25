@@ -1,0 +1,104 @@
+/* The opening: once per page load the map eases in instead of popping up. lib/opening.ts writes how far it is on
+   <html data-opening>: loading, map, labels, then done. Every rule names the phases it is for, so nothing is left on the page
+   once it is done, and nothing is hidden where the attribute is missing. Imported after base.css. */
+
+:root {
+  --opening-map: 420ms;
+  --opening-labels: 260ms;
+  --opening-sheet: 280ms;
+  --opening-rise: 14px;
+}
+
+/* One short fade, and nothing moves. (lib/opening.ts lets the labels in with the map, and leaves the camera where it is.) */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --opening-map: 160ms;
+    --opening-labels: 160ms;
+    --opening-sheet: 160ms;
+    --opening-rise: 0px;
+  }
+}
+
+/* Both run to wherever the element already is, so they leave nothing behind. */
+@keyframes opening-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes opening-rise {
+  from {
+    transform: translateY(var(--opening-rise));
+  }
+}
+
+[data-opening='loading'] .map-stage canvas {
+  opacity: 0;
+}
+
+:is([data-opening='map'], [data-opening='labels']) .map-stage canvas {
+  animation: opening-fade var(--opening-map) ease-out;
+}
+
+/* What lies over the map comes in as one group, after it. Until then it is hidden, not just clear: a key press must not land on
+   something unseen. (Placed labels carry their own visibility, so they need the opacity too.) */
+:is([data-opening='loading'], [data-opening='map']) .map-wrap :is(.spot-markers, .edge-pointers, .legend, .reset-view, .attribution) {
+  visibility: hidden;
+  opacity: 0;
+}
+
+[data-opening='labels'] .map-wrap :is(.spot-markers, .edge-pointers, .legend, .reset-view, .attribution) {
+  animation: opening-fade var(--opening-labels) ease-out;
+}
+
+/* The phone sheet does not wait for the map: its list is of use before that. */
+:is([data-opening='loading'], [data-opening='map'], [data-opening='labels']) .psheet {
+  animation: opening-fade var(--opening-sheet) ease-out, opening-rise var(--opening-sheet) var(--ease-out);
+}
+
+/* A line of text in the empty map area: what it is waiting for, or why it stays empty. */
+.map-note {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  color: var(--muted);
+}
+
+/* A slow load gets one quiet line. The wait is timed on the page's wrapper (MapLoader), not on the line: React puts in a new
+   line twice while the page starts, when it hydrates and when the app takes over, and each would start waiting afresh. */
+.map-page {
+  animation: map-slow 1ms 1.2s forwards;
+}
+
+@keyframes map-slow {
+  from {
+    --map-slow: 0;
+  }
+
+  to {
+    --map-slow: 1;
+  }
+}
+
+.map-wait {
+  font-size: var(--t-small);
+  opacity: var(--map-slow, 0);
+  transition: opacity 200ms linear;
+}
+
+[data-opening='map'] .map-wait {
+  opacity: 0;
+}
+
+:is([data-opening='labels'], [data-opening='done']) .map-area[data-campus='ready'] .map-wait {
+  display: none;
+}
+
+/* PHONE_QUERY (lib/mobile/layout): in the middle of the map above the half-open sheet (HALF_RATIO), with or without the sheet
+   there yet, so it does not move when the sheet arrives. */
+@media (max-width: 700px), (max-height: 500px) and (pointer: coarse) {
+  .map-note {
+    bottom: 55%;
+  }
+}

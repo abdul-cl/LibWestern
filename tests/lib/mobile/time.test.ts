@@ -88,3 +88,10 @@ describe('timeChipLabel', () => {
     expect(timeChipLabel('nonsense')).toBe('Now');
   });
 });
+
+describe('timeChipLabel with a zone', () => {
+  it('shows the Toronto time of an instant', () => {
+    expect(timeChipLabel('2026-12-18T20:00:00Z')).toBe('Fri 3:00 PM');
+    expect(timeChipLabel('2026-12-18T15:00-05:00')).toBe('Fri 3:00 PM');
+  });
+});

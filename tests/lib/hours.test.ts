@@ -37,6 +37,12 @@ describe('openState', () => {
     expect(s.closesAt!.getTime()).toBeGreaterThan(L('2026-11-01 00:30').getTime());
   });
 
+  test('fall-back night: a 01:00 closing is the first 01:00', () => {
+    const before = new Date('2026-11-01T04:59:00Z');
+    expect(openState(weldon, before)).toMatchObject({ open: true, closesAt: new Date('2026-11-01T05:00:00Z') });
+    expect(openState(weldon, new Date('2026-11-01T05:00:00Z')).open).toBe(false);
+  });
+
   test('DST spring-forward night (2027-03-14): open at 00:30, closed at 01:30, opens 08:00', () => {
     const s = openState(weldon, L('2027-03-14 00:30'));
     expect(s.open).toBe(true);

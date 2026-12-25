@@ -33,6 +33,9 @@ export interface SnapshotStore {
 /** Any Postgres Drizzle database (neon-http in production, pglite in tests). */
 export type AnyPgDb = PgDatabase<PgQueryResultHKT>;
 
+/** A first run writes every slot of every room, too many for one statement over HTTP. */
+const INSERT_CHUNK = 500;
+
 export function drizzleStore(db: AnyPgDb): SnapshotStore {
   return {
     async lastStatuses(lid, sinceISO) {
@@ -48,8 +51,10 @@ export function drizzleStore(db: AnyPgDb): SnapshotStore {
       return new Map(rows.map(r => [`${r.eid}|${r.slotStart.toISOString()}`, r.booked]));
     },
     async insertChanges(rows) {
-      if (rows.length === 0) return;
-      await db.insert(slotChanges).values(rows);
+      // Not one transaction: rows missed by a failed chunk differ again on the next run.
+      for (let i = 0; i < rows.length; i += INSERT_CHUNK) {
+        await db.insert(slotChanges).values(rows.slice(i, i + INSERT_CHUNK));
+      }
     },
     async insertSummary(row) {
       await db.insert(buildingSummaries).values(row);

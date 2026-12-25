@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { BuildingSummary } from '@/lib/map/buildings';
 import { hoursLine } from '@/lib/map/panel';
-import { listSubtitle, matchesQuery, normalizeText, rankPlaces } from '@/lib/mobile/places';
+import { listSubtitle, matchesQuery, normalizeText, placeFacts, placeRows, rankPlaces } from '@/lib/mobile/places';
 
 function summary(name: string, label: string, percent: number | null, spotNames: string[] = []): BuildingSummary {
   return {
@@ -58,13 +58,74 @@ describe('listSubtitle', () => {
   });
 });
 
-describe('hoursLine separator', () => {
-  const now = new Date('2026-12-17T15:00:00Z');
-  const closed = { status: 'closed' as const, opensAt: '2026-12-17T22:00:00Z' };
-  test('phone rows pass a comma and get no dot', () => {
-    const s = hoursLine(closed, now, ', ');
-    expect(s).toBe('Closed, opens 5:00 PM');
-    expect(s).not.toContain('·');
+describe('hoursLine', () => {
+  test('joins closed and the opening time with a comma', () => {
+    const now = new Date('2026-12-17T15:00:00Z');
+    expect(hoursLine({ status: 'closed', opensAt: '2026-12-17T22:00:00Z' }, now)).toBe('Closed, opens 5:00 PM');
   });
-  test('the default is unchanged', () => expect(hoursLine(closed, now)).toBe('Closed · opens 5:00 PM'));
+});
+
+/** A summary with the fields a row reads; `extra` overrides them. */
+function place(buildingId: string, name: string, best: object, extra: object = {}): BuildingSummary {
+  return { buildingId, name, best, views: [], ...extra } as unknown as BuildingSummary;
+}
+
+describe('matchesQuery: names students use', () => {
+  const at = (id: string, name: string, shortName?: string) => place(id, name, { label: 'Tight', percent: 1 }, { shortName });
+  test('the short name matches', () => expect(matchesQuery(at('x', 'Official Hall', 'Nickname'), 'nick')).toBe(true));
+  test('the official name still matches beside a short one', () => expect(matchesQuery(at('x', 'Official Hall', 'Nickname'), 'offic')).toBe(true));
+  test.each([
+    ['business', 'C.B. "Bud" Johnston Library (Business)', 'ivey'],
+    ['law', 'John and Dotsa Bitove Family Law Library', 'law'],
+    ['music', 'Music Library (Talbot College)', 'music'],
+    ['rec-centre', 'Western Student Recreation Centre', 'gym'],
+    ['ucc', 'University Community Centre (UCC)', 'student centre'],
+    ['nsc', 'Natural Sciences Centre', 'nat sci'],
+    ['weldon', 'D.B. Weldon Library', 'dbw'],
+  ])('%s is found by "%s"', (id, name, query) => expect(matchesQuery(at(id, name), query)).toBe(true));
+  test('another building is not', () => expect(matchesQuery(at('music', 'Music Library (Talbot College)'), 'ivey')).toBe(false));
+});
+
+describe('rankPlaces by the name shown', () => {
+  test('equal chances go by short name', () => {
+    const list = [
+      place('a', 'Allyn & Betty Taylor Library', { label: 'Tight', percent: 40 }, { shortName: 'Taylor' }),
+      place('b', 'John Law Library', { label: 'Tight', percent: 40 }, { shortName: 'Law Library' }),
+    ];
+    expect(rankPlaces(list).map(s => s.buildingId)).toEqual(['b', 'a']);
+  });
+});
+
+describe('placeRows', () => {
+  const now = new Date('2026-12-17T15:00:00Z'); // 10:00 AM in Toronto
+  const open = { status: 'open', label: 'Filling up', percent: 61.6, closesAt: '2026-12-18T02:00:00Z' };
+  const shut = { status: 'closed', label: 'Closed', percent: null, opensAt: '2026-12-17T22:00:00Z' };
+
+  test('the short name, and hours, chance and word all from the best estimate', () => {
+    const [row] = placeRows([place('weldon', 'D.B. Weldon Library', open, { shortName: 'Weldon' })], null, now);
+    expect(row).toMatchObject({ id: 'weldon', name: 'Weldon', hours: 'Open until 9:00 PM', label: 'Filling up', percent: 62 });
+    expect(row.spoken).toBe('Weldon, Open until 9:00 PM, 62% Filling up');
+  });
+  test('a closed place says Closed once', () => {
+    const [row] = placeRows([place('x', 'Hall', shut)], null, now);
+    expect(row.spoken).toBe('Hall, Closed, opens 5:00 PM');
+  });
+  test('closed with no next opening', () => {
+    const [row] = placeRows([place('x', 'Hall', { status: 'closed', label: 'Closed', percent: null })], null, now);
+    expect(row.spoken).toBe('Hall, Closed');
+  });
+  test('no estimate', () => {
+    const [row] = placeRows([place('x', 'Hall', { status: 'unknown-hours', label: 'Unknown', percent: null })], null, now);
+    expect(row.spoken).toBe('Hall, Hours unknown, seat chance unknown');
+  });
+  test('rows come ranked', () => {
+    expect(placeRows([place('c', 'C', shut), place('o', 'O', open)], null, now).map(r => r.id)).toEqual(['o', 'c']);
+  });
+});
+
+describe('placeFacts', () => {
+  test('hours as seen at the picked time, and the rounded chance', () => {
+    const best = { status: 'open', label: 'Tight', percent: 30.4, closesAt: '2026-12-19T02:00:00Z' };
+    expect(placeFacts(place('x', 'Hall', best), '2026-12-18T15:00')).toEqual({ hours: 'Open until 9:00 PM', label: 'Tight', percent: 30 });
+  });
 });

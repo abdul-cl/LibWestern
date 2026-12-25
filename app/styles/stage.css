@@ -1,0 +1,44 @@
+.map-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.map-area {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+}
+
+/* The one gesture surface: the 3D canvas and the marker overlay. The map handles every pan, pinch and wheel itself. */
+.map-stage {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  overscroll-behavior: none;
+}
+
+/* With no 3D map there is no view to reset and nothing for the key to explain. */
+.map-wrap:has(.map-fallback) :is(.reset-view, .legend) {
+  display: none;
+}
+
+/* On phones the half sheet covers the middle of the map, so the card sits at the top. */
+.app.is-phone .map-area > .map-fallback {
+  align-self: start;
+  margin-top: 24px;
+}
+
+/* The stale-data line hangs about 32px into the map: the popup's area and the edge pointers start below it. */
+.app:has(.stale:not(:empty)) .popup-layer {
+  top: 40px;
+}
+
+.app:has(.stale:not(:empty)) .edge-pointers {
+  top: 34px;
+}

@@ -12,7 +12,7 @@ import FloorStack from './FloorStack';
 import { extrudeFootprint } from './footprint';
 import { EDGE_ANGLE, GLOW_HOVER, GLOW_REST, SAND, SAND_EDGE, SAND_HOVER, SPOT_FINISH } from './look';
 
-/** What pointer input on a spot building or its marker does (implemented by CampusCanvas). */
+/** What pointer input on a spot building or its marker does (implemented by useSceneRouter). */
 export interface SpotHandlers {
   /** The pointer (mouse or pen) entered or left the building. */
   over(id: string): void;

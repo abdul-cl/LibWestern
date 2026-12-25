@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { alternativesFor, asciiSpaces, recommend, walkMinutes, type Candidate } from '@/lib/recommend';
 import type { Building, Estimate, Label, LatLng, Spot } from '@/lib/types';
 import type { RoomStatus } from '@/lib/libcal/grid';
@@ -154,28 +154,18 @@ describe('recommend', () => {
     expect(p.score).toBeCloseTo(0.8 - 0.3);
   });
 
-  test('unknown hours adds "hours unknown" as the last reason part', () => {
-    const c = cand('u', 'b', 80, { spot: { gem: true }, est: { status: 'unknown-hours' } });
-    expect(recommend([c], {})[0].reason).toBe('quiet · usually has space at this hour · hidden gem · hours unknown');
-    expect(recommend([cand('k', 'b', 80)], {})[0].reason).not.toContain('hours unknown');
+  test('names the place and its building, so nobody needs the catalogue to show it', () => {
+    const c = cand('taylor-3', 'taylor', 80, { spot: { name: 'Taylor Stacks 3' } });
+    expect(recommend([c], {})[0]).toMatchObject({ spotId: 'taylor-3', name: 'Taylor Stacks 3', buildingId: 'taylor' });
   });
 
-  test('reason format', () => {
-    const c = cand('a', 'b1', 80, { spot: { gem: true, noise: 'quiet' }, b: building('b1', TAYLOR) });
-    const [r] = recommend([c], { from: { lat: 43.0105, lng: -81.2735 } });
-    expect(r.reason).toBe(`${r.walkMinutes} min walk · quiet · usually has space at this hour · hidden gem`);
-    expect(r.reason).toMatch(/^\d+ min walk · quiet · usually has space at this hour · hidden gem$/);
-    expect(recommend([c], {})[0].reason).toBe('quiet · usually has space at this hour · hidden gem');
-  });
-
-  test('label phrases and free-until in Toronto time', () => {
-    const filling = cand('f', 'b1', 50);
-    const tight = cand('t', 'b2', 20);
-    const r = cand('r', 'b3', 70, { spot: { kind: 'bookable-room', noise: 'social' }, room: room() });
-    const out = Object.fromEntries(recommend([filling, tight, r], {}).map(x => [x.spotId, x.reason]));
-    expect(out.f).toBe('quiet · some space likely');
-    expect(out.t).toBe('quiet · might be tight');
-    expect(out.r).toBe('social · free until 3:00 PM');
+  test('a group size only rules out spots that state a smaller maximum', () => {
+    const open = cand('open', 'b1', 80);
+    const six = cand('six', 'b2', 80, { spot: { groupMax: 6 } });
+    const ids = (group: number) => recommend([open, six], { group }).map(r => r.spotId);
+    expect(ids(6)).toEqual(['open', 'six']);
+    expect(ids(7)).toEqual(['open']);
+    expect(ids(30)).toEqual(['open']);
   });
 
   test('ties: shorter walk, then id', () => {
@@ -190,6 +180,65 @@ describe('recommend', () => {
     expect(recommend(many, { limit: 100 })).toHaveLength(20);
     expect(recommend(many, { limit: 0 })).toHaveLength(1);
     expect(recommend(many, { limit: 3 })).toHaveLength(3);
+  });
+});
+
+describe('reasons', () => {
+  const reasonsOf = (c: Candidate) => recommend([c], {})[0].reasons;
+  const freeRoom = (over: Partial<RoomStatus> = {}) => cand('r', 'b', 100, { spot: { kind: 'bookable-room', noise: 'social' }, room: room(over) });
+
+  test('the seat chance in the words used everywhere else, then the noise', () => {
+    expect(reasonsOf(cand('a', 'b', 80))).toEqual(['lots of space', 'quiet']);
+    expect(reasonsOf(cand('a', 'b', 50, { spot: { noise: 'silent' } }))).toEqual(['filling up', 'silent']);
+    expect(reasonsOf(cand('a', 'b', 20, { spot: { noise: 'social' } }))).toEqual(['tight', 'talking is fine']);
+  });
+
+  test('lesser-known places and unknown hours are said last', () => {
+    const c = cand('a', 'b', 80, { spot: { gem: true }, est: { status: 'unknown-hours' } });
+    expect(reasonsOf(c)).toEqual(['lots of space', 'quiet', 'lesser known', 'hours unknown']);
+  });
+
+  test('the walk has its own field and is not repeated', () => {
+    const [r] = recommend([cand('a', 'b', 80)], { from: WELDON });
+    expect(r.walkMinutes).toBe(7);
+    expect(r.reasons.join(' ')).not.toContain('walk');
+  });
+
+  test('a free room can be booked until its block ends, in Toronto time', () =>
+    expect(reasonsOf(freeRoom())).toEqual(['free to book until 3:00 PM', 'talking is fine']));
+
+  test('a room free until closing at midnight', () => expect(reasonsOf(freeRoom({ freeUntil: '2026-12-17T05:00:00.000Z' }))[0]).toBe('free to book until midnight'));
+
+  test('a free room with no known end', () => expect(reasonsOf(freeRoom({ freeUntil: null }))).toEqual(['free to book', 'talking is fine']));
+
+  describe('on a runtime that puts a narrow space before PM', () => {
+    afterEach(() => vi.restoreAllMocks());
+    test('the time still has a plain one', () => {
+      // `format` is a getter that returns the bound function, though its type says method.
+      const formatter = Intl.DateTimeFormat.prototype as unknown as { format: object };
+      vi.spyOn(formatter, 'format', 'get').mockReturnValue(() => '3:00\u202fPM');
+      expect(reasonsOf(freeRoom())[0]).toBe('free to book until 3:00 PM');
+    });
+  });
+});
+
+describe('going somewhere else (awayFrom)', () => {
+  const inWeldon = (id: string, percent: number, spotOver: Partial<Spot> = {}) => cand(id, 'weldon', percent, { b: building('weldon', WELDON, true), spot: spotOver });
+
+  test('leaves the building out, whatever its spots offer', () => {
+    const own = [inWeldon('weldon-4', 99), { ...inWeldon('room', 100, { kind: 'bookable-room' }), room: room() }];
+    const out = recommend([...own, cand('taylor-3', 'taylor', 75)], { from: WELDON, awayFrom: 'weldon' });
+    expect(out.map(r => r.spotId)).toEqual(['taylor-3']);
+  });
+
+  test('offers each other building once, by its best spot, before the limit applies', () => {
+    const cands = [cand('t1', 'taylor', 90), cand('t2', 'taylor', 95), cand('t3', 'taylor', 92), cand('u', 'ucc', 80)];
+    expect(recommend(cands, { awayFrom: 'weldon', limit: 2 }).map(r => r.spotId)).toEqual(['t2', 'u']);
+    expect(recommend(cands, { limit: 2 }).map(r => r.spotId)).toEqual(['t2', 't3']);
+  });
+
+  test('never sends anyone somewhere tight', () => {
+    expect(recommend([cand('tight', 'ucc', 20), cand('ok', 'taylor', 45)], { awayFrom: 'weldon' }).map(r => r.spotId)).toEqual(['ok']);
   });
 });
 
@@ -216,6 +265,11 @@ describe('alternativesFor', () => {
       near('ok', 50),
     ];
     expect(alternativesFor('packed', cands).map(r => r.spotId)).toEqual(['ok']);
+  });
+
+  test('three different buildings, not three rooms of the nearest one', () => {
+    const rooms = ['r1', 'r2', 'r3'].map(id => cand(id, 'b-near', 100, { spot: { kind: 'bookable-room' }, room: room() }));
+    expect(alternativesFor('packed', [origin, ...rooms, near('a', 80), near('b', 75)]).map(r => r.buildingId)).toEqual(['b-near', 'b-a', 'b-b']);
   });
 
   test('uses spot coords over building coords for the origin', () => {

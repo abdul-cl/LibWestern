@@ -13,6 +13,7 @@ export interface FloorSummary {
 export interface BuildingSummary {
   buildingId: string;
   name: string;
+  shortName?: string;
   multiFloor: boolean;
   floors: FloorSummary[];
   best: Estimate;
@@ -40,7 +41,7 @@ function floorEstimate(views: SpotView[]): Estimate {
 }
 
 function summarize(buildingId: string, views: SpotView[]): BuildingSummary {
-  const name = (views.find(v => v.building.id === buildingId) ?? views[0]).building.name;
+  const { name, shortName } = (views.find(v => v.building.id === buildingId) ?? views[0]).building;
 
   const byFloor = new Map<string, SpotView[]>();
   for (const v of views) {
@@ -65,6 +66,7 @@ function summarize(buildingId: string, views: SpotView[]): BuildingSummary {
     : (floors[0]?.estimate ?? views[0].estimate);
 
   const summary: BuildingSummary = { buildingId, name, multiFloor: floors.length >= 2, floors, best, views };
+  if (shortName) summary.shortName = shortName;
   const rooms = views.find(v => v.rooms)?.rooms;
   if (rooms) summary.rooms = rooms;
   return summary;

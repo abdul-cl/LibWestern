@@ -56,6 +56,8 @@ export interface LatLng {
 export interface Building {
   id: string;
   name: string;
+  /** What Western or its students call it, at most 18 characters. Absent when there is no name they really use. */
+  shortName?: string;
   coords: LatLng;
   hours: HoursRef;
   isLibrary: boolean;

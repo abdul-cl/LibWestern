@@ -25,6 +25,13 @@ export const FIND_SCALE = 8;
 /** Occupancy ceiling, so a spot with seats is never exactly 0%. */
 export const MAX_OCCUPANCY = 0.98;
 export const LABEL_THRESHOLDS = { lots: 70, filling: 40, tight: 15 } as const;
+/** Smallest live adjustment to occupancy that is given as a reason. */
+export const LIVE_REASON_MIN_NUDGE = 0.05;
+/** Profile occupancy at or above / at or below which the hour itself is given as a reason. */
+export const BUSY_OCCUPANCY = 0.7;
+export const QUIET_OCCUPANCY = 0.25;
+export const FORECAST_STEP_MS = 30 * 60_000;
+export const FORECAST_MAX_POINTS = 48;
 
 /** [hour 0-24, occupancy 0-1] anchors; must include hour 0 and 24. */
 type Anchors = readonly (readonly [number, number])[];
@@ -53,8 +60,8 @@ const BIG_WEEKDAY: Anchors = [
  * Saturday are lighter, especially in the evening; Sunday afternoon and evening
  * is the weekend catch-up peak for big libraries. Quiet libraries run slightly
  * lower but later into the evening. Student centres follow meals and the day;
- * faculty lounges are mostly weekday-daytime; lecture halls are only usable
- * between class blocks, so they dip around the on-the-hour class peaks.
+ * faculty lounges are mostly weekday-daytime; lecture halls are full of
+ * classes through the weekday daytime and free up in the evening and weekend.
  */
 export const PROFILES: Record<ProfileId, Record<DayType, number[]>> = {
   'big-library': {

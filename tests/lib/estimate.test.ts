@@ -308,3 +308,46 @@ describe('approximate hours', () => {
     expect(e.why).toContain('Hours unavailable');
   });
 });
+
+describe('live booking reason', () => {
+  const why = (bookedRatio: number) =>
+    estimateSpot(spotWith(), ctx({ halfHour: 20, signal: { bookedRatio, normalRatio: 0.5, hoursAhead: 0 } })).why;
+
+  test('a 10 point gap from normal is worth mentioning in either direction', () => {
+    expect(why(0.6)).toContain('Rooms here 60% booked');
+    expect(why(0.4)).toContain('Rooms here 40% booked');
+  });
+
+  test('a smaller gap is not', () => {
+    expect(why(0.59).join()).not.toContain('Rooms here');
+  });
+});
+
+describe('a closure with an end date', () => {
+  const spot = spotWith({ closed: { reason: 'Renovation', until: '2026-10-14' } });
+
+  test('holds until the last minute of that Toronto day, and lifts at midnight', () => {
+    // 2026-10-15T03:59Z is 23:59 on the 14th in Toronto, already the 15th in UTC.
+    expect(estimateSpot(spot, ctx({ at: new Date('2026-10-15T03:59:00Z') })).label).toBe('Closed');
+    expect(estimateSpot(spot, ctx({ at: new Date('2026-10-15T04:00:00Z') })).label).not.toBe('Closed');
+  });
+});
+
+describe('forecast across a clock change', () => {
+  const run = (from: string, closes: string) => {
+    const open: OpenState = { known: true, open: true, closesAt: fromTorontoLocal(closes) };
+    return forecast(spotWith(), fromTorontoLocal(from), d => ctx({ at: d, halfHour: torontoParts(d).halfHour, open }));
+  };
+  const wall = (points: { at: string }[]) => points.map(p => torontoParts(new Date(p.at)).minutes);
+
+  test('fall back: the repeated hour appears twice, in real half hours', () => {
+    const points = run('2026-10-31 23:00', '2026-11-01 03:00');
+    expect(points).toHaveLength(10);
+    expect(wall(points)).toEqual([1380, 1410, 0, 30, 60, 90, 60, 90, 120, 150]);
+  });
+
+  test('spring forward: the skipped hour does not appear', () => {
+    const points = run('2027-03-13 23:00', '2027-03-14 03:00');
+    expect(wall(points)).toEqual([1380, 1410, 0, 30, 60, 90]);
+  });
+});

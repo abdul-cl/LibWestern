@@ -1,0 +1,390 @@
+/* The dropdown sections of an open place, in the popup and in the phone sheet. Laid out to read at 266px, the inside of a
+   300px popup. */
+.psec {
+  border-bottom: 1px solid var(--border);
+}
+
+.psec__title {
+  font: inherit;
+}
+
+.psec__btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 16px;
+  font: 600 var(--t-section) / 1.3 var(--font-ui);
+  text-align: left;
+  color: var(--text);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.psec__btn:hover {
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+
+.psec__btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.psec__btn > span:first-child {
+  flex: 1;
+}
+
+.psec__hint {
+  font-size: var(--t-small);
+  font-weight: var(--w-body);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--muted);
+}
+
+.psec__chev {
+  flex: none;
+  color: var(--muted);
+  transition: transform 220ms var(--ease-out);
+}
+
+.is-open > .psec__title .psec__chev {
+  transform: rotate(180deg);
+}
+
+.psec__body {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 220ms var(--ease-out);
+}
+
+.is-open > .psec__body {
+  grid-template-rows: 1fr;
+}
+
+.psec__inner {
+  min-height: 0;
+  overflow: hidden;
+  padding: 0 16px;
+  font-size: var(--t-section);
+  opacity: 0;
+  transition: opacity 160ms ease, padding 220ms var(--ease-out);
+}
+
+.is-open > .psec__body > .psec__inner {
+  padding: 2px 16px 16px;
+  opacity: 1;
+}
+
+.psec__inner ul {
+  list-style: none;
+}
+
+/* Small print, and the lines that stand in for data. */
+.pnote {
+  font-size: var(--t-small);
+  line-height: 1.5;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+.pnote--error {
+  color: color-mix(in srgb, var(--accent) 60%, var(--text));
+}
+
+:is(.rooms, .why) + .pnote {
+  margin-top: 8px;
+}
+
+.pload {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 14px;
+}
+
+/* Most answers come sooner than this, and then nothing flashes past. */
+.pload__wait {
+  animation: pload-wait 1ms 400ms backwards;
+}
+
+@keyframes pload-wait {
+  from {
+    visibility: hidden;
+  }
+}
+
+/* Text that acts: Retry, Book, the booking page. */
+.plink,
+.room__book {
+  font: inherit;
+  font-weight: var(--w-medium);
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--text) 40%, transparent);
+  text-underline-offset: 3px;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.plink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  font-size: var(--t-small);
+}
+
+.plink:hover,
+.room__book:hover {
+  text-decoration-color: currentcolor;
+}
+
+.plink:focus-visible,
+.room__book:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--r-plate);
+}
+
+/* Its box already leaves room round the word, and the row's edge would clip a ring outside it. */
+.room__book:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Floors: one grid for the whole list, so every bar starts and ends on the same lines. */
+.floors {
+  display: grid;
+  grid-template-columns: max-content minmax(24px, 1fr) max-content max-content;
+  column-gap: 10px;
+}
+
+.floor {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: 90px minmax(24px, 1fr) 36px 78px; /* without subgrid: the widest of each */
+  grid-template-columns: subgrid;
+  align-items: center;
+  column-gap: 10px;
+  min-height: 28px;
+}
+
+.floor__bar {
+  height: 3px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+  border-radius: 1.5px;
+}
+
+.floor__bar > span {
+  display: block;
+  height: 100%;
+  background: var(--status);
+}
+
+.floor__pct {
+  font-weight: var(--w-strong);
+  font-stretch: 90%;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.floor__label {
+  font-size: var(--t-small);
+  color: color-mix(in srgb, var(--status) 88%, var(--text));
+}
+
+.floor:is([data-status='Closed'], [data-status='Unknown']) .floor__label {
+  color: var(--muted);
+}
+
+/* Study rooms: name and seats, the time in one column, Book. */
+.rooms {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content max-content;
+}
+
+.room {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr) 104px 46px; /* without subgrid */
+  grid-template-columns: subgrid;
+  align-items: center;
+  padding: 5px 0;
+  line-height: 1.35;
+}
+
+.room + .room,
+.recs > li + li {
+  border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+}
+
+.room__seats {
+  display: block;
+  font-size: var(--t-small);
+  color: var(--muted);
+}
+
+.room__time {
+  position: relative;
+  padding: 0 6px 0 12px;
+  font-size: var(--t-small);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.room--later .room__name,
+.room--later .room__time {
+  color: var(--muted);
+}
+
+.room__book {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 46px;
+  min-height: 34px;
+}
+
+/* For screen readers only: the column says "until 3:00 PM", they hear "free until 3:00 PM". */
+.room__spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* Best time: a line that answers, then the day as bars. */
+.besttime {
+  font-weight: var(--w-medium);
+}
+
+.strip {
+  display: grid;
+  grid-template-rows: 44px 2px auto;
+  row-gap: 3px;
+  margin-top: 10px;
+}
+
+.strip__bar {
+  grid-row: 1;
+  align-self: end;
+  min-height: 2px;
+}
+
+.strip__best {
+  grid-row: 2;
+  background: var(--text);
+}
+
+.strip__tick {
+  grid-row: 3;
+  justify-self: start;
+  font-size: var(--t-label);
+  line-height: 1.3;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+/* What this is based on */
+.why {
+  line-height: 1.5;
+}
+
+/* Try instead: the place and the walk on one line, why under them. */
+.rec {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1px 12px;
+  align-items: baseline;
+  width: 100%;
+  padding: 8px 0;
+  line-height: 1.35;
+}
+
+.rec__name {
+  font-weight: var(--w-medium);
+}
+
+.rec__walk,
+.rec__why {
+  font-size: var(--t-small);
+  color: var(--muted);
+}
+
+.rec__walk {
+  font-variant-numeric: tabular-nums;
+}
+
+.rec__why {
+  grid-column: 1 / -1;
+}
+
+/* On phones a row opens the place it names. */
+.rec__btn {
+  min-height: 44px;
+  font: inherit;
+  line-height: 1.35;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.rec__btn:is(:hover, :active) {
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+
+.rec__btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* Good to know: the tip first, the facts as small print. */
+.fact + .fact {
+  margin-top: 14px;
+}
+
+.fact__name {
+  font: inherit;
+  font-weight: var(--w-medium);
+}
+
+.fact__tip {
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.fact__facts {
+  margin-top: 2px;
+  font-size: var(--t-small);
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+@media (pointer: coarse) {
+  .psec__btn,
+  .plink,
+  .room__book {
+    min-height: 44px;
+  }
+
+  .room {
+    padding: 2px 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .psec__body,
+  .psec__inner,
+  .psec__chev {
+    transition: none;
+  }
+}

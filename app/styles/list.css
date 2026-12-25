@@ -1,0 +1,184 @@
+/* The place list: the header's search, then quiet rows. The big percentage is the one bold thing here. */
+.plist-head .psheet__title {
+  font-size: var(--t-lead);
+  font-weight: var(--w-strong);
+}
+
+.plist-head__sub {
+  margin: 2px 0 0;
+  font-size: var(--t-small);
+  color: var(--muted);
+}
+
+.plist-search {
+  box-sizing: border-box;
+  width: 100%;
+  height: 44px;
+  margin-top: 10px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 16px; /* 16px stops iOS zooming the page on focus */
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--r-control);
+  appearance: none;
+}
+
+.plist-search::placeholder {
+  color: var(--muted);
+}
+
+.plist-search:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.plist .dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.plist__rows,
+.plist__key {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.prow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 8px 0;
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.prow:active {
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+
+.prow:focus-visible,
+.plist__key-btn:focus-visible,
+.plist__link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.prow__text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.prow__name {
+  font-size: var(--t-body);
+  font-weight: var(--w-medium);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.prow__hours {
+  font-size: var(--t-small);
+  color: var(--muted);
+}
+
+.prow__score {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.15;
+  color: color-mix(in srgb, var(--status) 88%, var(--text));
+}
+
+/* The closed and unknown greys are too dim to read as text; the dot keeps them. */
+.prow__score[data-status='Closed'],
+.prow__score[data-status='Unknown'] {
+  color: var(--muted);
+}
+
+.prow__pct {
+  font-size: var(--t-name);
+  font-weight: var(--w-strong);
+  font-stretch: 90%;
+  font-variant-numeric: tabular-nums;
+}
+
+.prow__label {
+  font-size: var(--t-label);
+}
+
+.plist__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 12px;
+  padding-top: 8px;
+}
+
+.plist__key-btn,
+.plist__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 8px;
+  font: inherit;
+  font-size: var(--t-section);
+  color: var(--muted);
+  background: none;
+  border: 0;
+  border-radius: var(--r-control);
+  cursor: pointer;
+}
+
+.plist__key-btn {
+  margin-left: -8px;
+}
+
+.plist__link {
+  margin-right: -8px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* A quick load shows no text at all. */
+.plist__loading {
+  animation: plist-late 1ms 1.2s both;
+}
+
+@keyframes plist-late {
+  from {
+    opacity: 0;
+  }
+}
+
+.plist__key {
+  flex-basis: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 12px;
+  padding: 4px 0 8px;
+  font-size: var(--t-small);
+  color: var(--muted);
+}
+
+.plist__key li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

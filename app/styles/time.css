@@ -1,0 +1,161 @@
+/* The time chip and its panel. The phone query is PHONE_QUERY (lib/mobile/layout). */
+
+.time {
+  position: relative;
+  display: flex;
+  flex: none;
+}
+
+.time-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: var(--t-section);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--r-control);
+  cursor: pointer;
+}
+
+.time-chip--set {
+  border-color: var(--accent);
+}
+
+.time-chip[aria-expanded='true'] .time-chip__chevron {
+  transform: rotate(180deg);
+}
+
+.time-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 39;
+}
+
+.time-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 320px;
+  padding: 14px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--r-panel);
+  box-shadow: var(--shadow-float);
+}
+
+.time-panel[hidden] {
+  display: none;
+}
+
+.time-panel__title {
+  font-size: var(--t-section);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.time-panel__picks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.time-pick,
+.time-input {
+  min-height: 36px;
+  font: inherit;
+  font-size: var(--t-section);
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--r-control);
+}
+
+.time-pick {
+  padding: 6px;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.time-pick[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.time-panel__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: var(--t-small);
+  color: var(--muted);
+}
+
+.time-input {
+  width: 100%;
+  min-width: 0;
+  padding: 0 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.time-input[aria-invalid='true'] {
+  border-color: var(--accent);
+}
+
+.time-panel__hint {
+  font-size: var(--t-small);
+  color: var(--text);
+}
+
+.time-panel__hint:empty {
+  margin-top: -12px;
+}
+
+.time-chip:focus-visible,
+.time-pick:focus-visible,
+.time-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .time-chip,
+  .time-pick,
+  .time-input {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 700px), (max-height: 500px) and (pointer: coarse) {
+  /* The panel hangs from the whole bar, not from the chip. */
+  .time {
+    position: static;
+  }
+
+  .time-chip,
+  .time-pick,
+  .time-input {
+    min-height: 44px;
+  }
+
+  .time-panel {
+    right: calc(10px + env(safe-area-inset-right));
+    left: calc(10px + env(safe-area-inset-left));
+    width: auto;
+    max-width: 360px;
+    margin-left: auto;
+  }
+
+  /* Below 16px, iOS zooms the page when the field takes focus. */
+  .time-input {
+    font-size: 16px;
+  }
+}

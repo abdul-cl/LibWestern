@@ -1,7 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  redirects() {
+    return [{ source: "/check", destination: "/spots", permanent: true }];
+  },
 };
 
 export default nextConfig;

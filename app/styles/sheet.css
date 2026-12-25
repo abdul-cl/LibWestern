@@ -1,0 +1,189 @@
+/* The swipe-up sheet. The scroller covers the map but lets touches through (pointer-events: none); only the card takes
+   them. It scrolls natively and snaps to peek, half and full: the spacer is what moves, and the card is as tall as the
+   scroller, so its visible part is the stop. */
+.psheet {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  pointer-events: none;
+}
+
+.psheet::-webkit-scrollbar {
+  display: none;
+}
+
+.psheet__spacer {
+  flex: none;
+}
+
+/* Measures the bottom safe area (env() is only readable through layout): the peek adds it, so the home indicator never
+   covers the peeking header. */
+.psheet__inset {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: env(safe-area-inset-bottom, 0px);
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.psheet__snap {
+  position: absolute;
+  left: 0;
+  width: 100%; /* a zero-area box is ignored as a snap area, a zero-height full-width one is not */
+  height: 0;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+.psheet__card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+  border-radius: 16px 16px 0 0;
+  box-shadow: 0 -8px 28px rgb(0 0 0 / 0.45);
+  pointer-events: auto;
+}
+
+/* The header's top padding is where the handle's bar is drawn. Both sides keep clear of a landscape notch. */
+.psheet__header {
+  position: relative;
+  flex: none;
+  padding: 22px calc(16px + env(safe-area-inset-right)) 8px calc(16px + env(safe-area-inset-left));
+}
+
+/* The handle: a 72 x 44 button over the top of the header, drawn as the usual small bar. Tapping it steps the sheet. */
+.psheet__handle {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 72px;
+  height: 44px;
+  margin-left: -36px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 12px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.psheet__handle::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  width: 36px;
+  height: 4px;
+  margin-left: -18px;
+  background: var(--border);
+  border-radius: 2px;
+}
+
+.psheet__handle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.psheet__title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+  color: var(--text);
+}
+
+.psheet__body {
+  flex: 1;
+  min-height: 0;
+  /* clip, not hidden: a hidden box is a scroll container that swallows the swipe, so the sheet would never move. */
+  overflow: clip;
+}
+
+.psheet[data-sheet='full'] .psheet__body {
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+/* The body's content: it carries the padding and fills the body, so a touch anywhere on the body lands in it. */
+.psheet__content {
+  display: flow-root;
+  min-height: 100%;
+  padding: 0 calc(16px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+}
+
+/* iOS never scrolls a pointer-events: none scroller (the sheet) from a touch on its pointer-events: auto child (the card):
+   https://bugs.webkit.org/show_bug.cgi?id=183870. The thread's workaround gives the touched sections a 1 px sideways
+   overflow; iOS then hands vertical drags on to the sheet. Only iOS WebKit passes this test.
+   Not on the body itself: next to overflow-x: scroll its clip would compute to hidden, which script and focus can still
+   scroll below full. The content wrapper takes it instead: its overflow-y computes to auto, but it grows with its content,
+   so it never scrolls vertically, and the body still scrolls only at full. Known cost: a possible 1 px sideways scroll. */
+@supports (-webkit-touch-callout: none) {
+  .psheet__header,
+  .psheet__content {
+    position: relative;
+    overflow-x: scroll;
+    overscroll-behavior-x: none;
+    scrollbar-width: none;
+  }
+
+  .psheet__header::-webkit-scrollbar,
+  .psheet__content::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* One pixel wider than the box, at no layout cost. */
+  .psheet__header::after,
+  .psheet__content::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: calc(100% + 1px);
+    height: 1px;
+    pointer-events: none;
+  }
+}
+
+.psheet__empty {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+/* Live data is missing or out of date: one line in either header. */
+.psheet__warn {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--accent);
+}
+
+/* Reset view and the attribution ride just above the sheet, and hide when it is full. */
+.app.is-phone .reset-view {
+  width: 44px;
+  height: 44px;
+  bottom: calc(var(--sheet-visible, 136px) + 10px);
+}
+
+.app.is-phone .attribution {
+  bottom: calc(var(--sheet-visible, 136px) + 10px);
+}
+
+/* The pointers' view ends a strip above the sheet, clear of Reset view and the attribution (EdgePointers sets its bottom
+   from CONTROLS_STRIP_PX), and goes away with the map at full. */
+.app.is-phone.sheet-full .edge-pointers {
+  display: none;
+}
+
+.app.is-phone.sheet-full .reset-view,
+.app.is-phone.sheet-full .attribution {
+  display: none;
+}

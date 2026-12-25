@@ -1,0 +1,41 @@
+:root {
+  --bg: #12100d;
+  --ground: #1a1612;
+  --campus-ground: #1f1a15;
+  --road: #2e271f;
+  --path: #262019;
+  --grass: #1e261b;
+  --water: #172227;
+  --building: #2b241d;
+  --building-edge: #3d342a;
+  --context-building: #1d1813;
+  --spot: #cbb49a;
+  --spot-hover: #e8c9a0;
+  --accent: #d4a373;
+  --text: #efe6d8;
+  --muted: #a89a86;
+  --panel: #1b1713;
+  --border: #3a3128;
+
+  --font-ui: var(--font-archivo), system-ui, sans-serif;
+
+  --r-plate: 4px;
+  --r-control: 7px;
+  --r-panel: 10px;
+  --r-sheet: 16px;
+
+  --t-label: 12.5px;
+  --t-small: 13px;
+  --t-section: 14px;
+  --t-body: 15px;
+  --t-lead: 18px;
+  --t-name: 22px;
+  --t-figure: 28px;
+
+  --w-body: 420;
+  --w-medium: 560;
+  --w-strong: 640;
+
+  --shadow-float: 0 14px 40px rgb(8 5 2 / 0.5), 0 2px 8px rgb(8 5 2 / 0.35);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}

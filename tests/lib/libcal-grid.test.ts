@@ -228,3 +228,49 @@ describe('bookedRatio', () => {
     expect(bookedRatio([slot('2026-12-16 09:00:00', '2026-12-16 09:30:00', 1, true)], at('2026-12-16 12:00:00'))).toBeNull();
   });
 });
+
+describe('half-open boundaries', () => {
+  const slots = [
+    slot('2026-12-16 10:00:00', '2026-12-16 10:30:00', 1, false),
+    slot('2026-12-16 12:00:00', '2026-12-16 12:30:00', 1, true),
+  ];
+
+  test('bookedRatio counts a slot starting at the instant, not one starting at the end of the window', () => {
+    expect(bookedRatio(slots, at('2026-12-16 10:00'))).toBe(0);
+    expect(bookedRatio(slots, at('2026-12-16 10:01'))).toBe(1);
+  });
+
+  test('a room is free at the start of a run and no longer at its end', () => {
+    const [start] = summarizeRooms(slots, [room(1)], at('2026-12-16 10:00'));
+    expect(start.freeNow).toBe(true);
+    const [end] = summarizeRooms(slots, [room(1)], at('2026-12-16 10:30'));
+    expect(end).toMatchObject({ freeNow: false, freeBlocks: [] });
+  });
+});
+
+describe('slot times', () => {
+  const one = (start: string) => ({ slots: [{ start, end: '2026-12-16 10:30:00', itemId: 1 }] });
+
+  test('rejects an impossible date at the parse boundary', () => {
+    expect(() => parseGrid(one('2026-02-30 10:00:00'))).toThrow(LibcalShapeError);
+  });
+
+  test('accepts fractional seconds', () => {
+    expect(parseGrid(one('2026-12-16 10:00:00.000'))).toHaveLength(1);
+  });
+});
+
+describe('fetch timeout', () => {
+  test('gives up after 8 s and reports why', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort(new DOMException('timed out', 'TimeoutError')));
+    const f = vi.fn(async (_: unknown, init?: RequestInit) => {
+      init?.signal?.throwIfAborted();
+      return new Response('{"slots":[]}');
+    });
+    expect(await fetchGridUncached(1349, '2026-12-16', f as unknown as typeof fetch)).toEqual({ ok: false, reason: 'timed out' });
+    expect(timeout).toHaveBeenCalledWith(8000);
+    timeout.mockRestore();
+    warn.mockRestore();
+  });
+});

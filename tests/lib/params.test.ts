@@ -33,10 +33,10 @@ describe('recommendQuerySchema', () => {
     expect(parse({ from: '43.0,-81.27' })).toMatchObject({ success: true, data: { from: { lat: 43, lng: -81.27 } } });
   });
   test('coerces numbers and booleans', () => {
-    const r = parse({ group: '4', limit: '7', outlets: 'true', food: '0', noLibraries: '1', noise: 'quiet' });
+    const r = parse({ group: '4', limit: '7', outlets: 'true', food: '0', noLibraries: '1', elsewhere: 'true', noise: 'quiet' });
     expect(r).toMatchObject({
       success: true,
-      data: { group: 4, limit: 7, outlets: true, food: false, noLibraries: true, noise: 'quiet' },
+      data: { group: 4, limit: 7, outlets: true, food: false, noLibraries: true, elsewhere: true, noise: 'quiet' },
     });
   });
   test.each<Record<string, string>>([
@@ -63,5 +63,20 @@ describe('parseRoomsQuery', () => {
     expect(q('lid=1349&date=2026-12-24').ok).toBe(false);
     expect(q('lid=1349&date=2026-12-23').ok).toBe(true);
     expect(q('lid=1349&date=2026-02-31').ok).toBe(false);
+  });
+});
+
+describe('parseAt edge cases', () => {
+  test.each(['2026-12-16T10:30:00.123', '2026-12-16T10:30:00.123456Z', '2026-12-16T10:30:00.5-05:00'])(
+    'accepts fractional seconds: %s',
+    raw => expect(parseAt(raw, now).ok).toBe(true),
+  );
+  test.each(['2026-12-32T10:00', '2027-01-00T10:00Z', '2026-12-32T10:00:00-05:00'])('rejects impossible date %s', raw => {
+    expect(parseAt(raw, now).ok).toBe(false);
+  });
+  test('rejects 30 February even when it is inside the allowed range', () => {
+    const feb = new Date('2027-02-20T15:00:00Z');
+    expect(parseAt('2027-02-30T10:00:00Z', feb).ok).toBe(false);
+    expect(parseAt('2027-02-30T10:00', feb).ok).toBe(false);
   });
 });

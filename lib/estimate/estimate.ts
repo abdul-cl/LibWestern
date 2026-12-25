@@ -3,14 +3,19 @@ import { PHASE_LABEL } from '@/lib/phase';
 import { addDaysISO, fromTorontoLocal, torontoParts } from '@/lib/time';
 import type { Confidence, DayType, Estimate, Label, Phase, Spot } from '@/lib/types';
 import {
+  BUSY_OCCUPANCY,
   FIND_SCALE,
+  FORECAST_MAX_POINTS,
+  FORECAST_STEP_MS,
   LABEL_THRESHOLDS,
   LIVE_FADE_HOURS,
   LIVE_GAIN,
   LIVE_MAX_NUDGE,
+  LIVE_REASON_MIN_NUDGE,
   MAX_OCCUPANCY,
   PHASE_MULTIPLIER,
   PROFILES,
+  QUIET_OCCUPANCY,
 } from './config';
 
 export interface LiveSignal {
@@ -72,8 +77,13 @@ function closedEstimate(why: string[], opensAt?: Date, confidence: Confidence = 
   };
 }
 
+/** A spot closure is in effect on the Toronto date of `at` (`until` is inclusive). */
+export function spotClosed(spot: Spot, at: Date): boolean {
+  return !!spot.closed && (!spot.closed.until || torontoParts(at).dateISO <= spot.closed.until);
+}
+
 export function estimateSpot(spot: Spot, ctx: EstimateContext): Estimate {
-  if (spot.closed && (!spot.closed.until || torontoParts(ctx.at).dateISO <= spot.closed.until)) {
+  if (spot.closed && spotClosed(spot, ctx.at)) {
     // No opensAt: the building's next opening says nothing about when this spot reopens.
     return closedEstimate([spot.closed.reason]);
   }
@@ -91,9 +101,10 @@ export function estimateSpot(spot: Spot, ctx: EstimateContext): Estimate {
   const why: string[] = [];
   const phaseLabel = PHASE_LABEL[ctx.phase];
   if (phaseLabel) why.push(phaseLabel);
-  if (ctx.signal && Math.abs(nudge) >= 0.05) why.push(`Rooms here ${Math.round(ctx.signal.bookedRatio * 100)}% booked`);
-  if (occ0 >= 0.7) why.push('Usually busy at this hour');
-  else if (occ0 <= 0.25) why.push('Usually quiet at this hour');
+  // The tolerance absorbs float error: (0.6 - 0.5) * 0.5 comes out just under 0.05.
+  if (ctx.signal && Math.abs(nudge) >= LIVE_REASON_MIN_NUDGE - Number.EPSILON) why.push(`Rooms here ${Math.round(ctx.signal.bookedRatio * 100)}% booked`);
+  if (occ0 >= BUSY_OCCUPANCY) why.push('Usually busy at this hour');
+  else if (occ0 <= QUIET_OCCUPANCY) why.push('Usually quiet at this hour');
 
   const known = ctx.open.known;
   if (!known) why.push('Hours unavailable');
@@ -123,9 +134,6 @@ export function estimateBookable(free: boolean | null, open: OpenState): Estimat
     : { status, percent: 0, label: 'Very unlikely', confidence: 'high', why: [], ...closes };
 }
 
-const STEP_MS = 30 * 60 * 1000;
-const MAX_POINTS = 48;
-
 /** Half-hourly estimates from `from` until close (or until Toronto midnight if not open at `from`). */
 export function forecast(
   spot: Spot,
@@ -139,7 +147,7 @@ export function forecast(
       ? first.closesAt
       : fromTorontoLocal(`${addDaysISO(torontoParts(from).dateISO, 1)} 00:00`);
   const points: { at: string; percent: number | null; label: Label }[] = [];
-  for (let t = from.getTime(); t < end.getTime() && points.length < MAX_POINTS; t += STEP_MS) {
+  for (let t = from.getTime(); t < end.getTime() && points.length < FORECAST_MAX_POINTS; t += FORECAST_STEP_MS) {
     const at = new Date(t);
     const e = estimateAt(ctxAt(at));
     points.push({ at: at.toISOString(), percent: e.percent, label: e.label });

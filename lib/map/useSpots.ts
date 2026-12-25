@@ -2,12 +2,12 @@
 
 import { useEffect, useMemo, useReducer } from 'react';
 import { groupByBuilding, type BuildingSummary } from '@/lib/map/buildings';
+import { FetchError, fetchJson } from '@/lib/map/fetchJson';
 import { GENERIC_ERROR, httpErrorMessage, initialSpotsState, presentSpots, spotsReducer } from '@/lib/map/spotsState';
 import { parseSpotsBody } from '@/lib/map/validate';
 import type { SpotView } from '@/lib/service';
 
 const POLL_MS = 60_000;
-const REQUEST_TIMEOUT_MS = 12_000;
 
 export function spotsUrl(at: string | null): string {
   return at ? `/api/spots?at=${encodeURIComponent(at)}` : '/api/spots';
@@ -19,57 +19,71 @@ export interface UseSpots {
   at: string | null;
   loading: boolean;
   error: string | null;
+  /** `views` still belong to the previously picked time; show them as loading. */
+  stale: boolean;
 }
 
-/** Polls /api/spots. Keeps the last good data when a refresh of the same time fails; never shows another time's data. */
+interface Visibility {
+  readonly hidden: boolean;
+  addEventListener(type: 'visibilitychange', listener: () => void): void;
+  removeEventListener(type: 'visibilitychange', listener: () => void): void;
+}
+
+/** Runs `run` now and every `ms`, pausing while the page is hidden and running again on return. Returns a stop. */
+export function startPolling(run: () => void, ms: number, doc: Visibility): () => void {
+  let timer: ReturnType<typeof setInterval> | undefined;
+  const pause = () => {
+    clearInterval(timer);
+    timer = undefined;
+  };
+  const resume = () => {
+    timer ??= setInterval(run, ms);
+  };
+  const onChange = () => {
+    if (doc.hidden) {
+      pause();
+      return;
+    }
+    run();
+    resume();
+  };
+  run();
+  if (!doc.hidden) resume();
+  doc.addEventListener('visibilitychange', onChange);
+  return () => {
+    pause();
+    doc.removeEventListener('visibilitychange', onChange);
+  };
+}
+
+/** Polls /api/spots. Keeps the last good data when a refresh of the same time fails. */
 export function useSpots(at: string | null): UseSpots {
   const [state, dispatch] = useReducer(spotsReducer, initialSpotsState);
 
   useEffect(() => {
     dispatch({ type: 'request', at });
-    let current: { ctrl: AbortController; cancelled: boolean } | null = null;
+    let current: AbortController | null = null;
     const load = async () => {
-      if (current) {
-        current.cancelled = true;
-        current.ctrl.abort();
-      }
-      const req = { ctrl: new AbortController(), cancelled: false };
-      current = req;
-      let timedOut = false;
-      const timer = setTimeout(() => {
-        timedOut = true;
-        req.ctrl.abort();
-      }, REQUEST_TIMEOUT_MS);
+      current?.abort();
+      const ctrl = new AbortController();
+      current = ctrl;
       try {
-        const res = await fetch(spotsUrl(at), { signal: req.ctrl.signal, cache: 'no-store' });
-        if (!res.ok) {
-          const body: unknown = await res.json().catch(() => null);
-          throw new Error(httpErrorMessage(res.status, body));
-        }
-        const views = parseSpotsBody(await res.json());
-        if (req.cancelled || timedOut) throw new Error('aborted');
-        if (!views) throw new Error(GENERIC_ERROR);
-        dispatch({ type: 'success', at, views });
+        const views = await fetchJson(spotsUrl(at), parseSpotsBody, { signal: ctrl.signal, cache: 'no-store' });
+        if (!ctrl.signal.aborted) dispatch({ type: 'success', at, views });
       } catch (e) {
-        if (req.cancelled) return;
-        const message = timedOut ? 'Live data timed out' : e instanceof Error && e.message !== '' && !(e instanceof TypeError) ? e.message : GENERIC_ERROR;
+        if (ctrl.signal.aborted) return;
+        const message = e instanceof FetchError && e.status !== undefined ? httpErrorMessage(e.status, e.body) : GENERIC_ERROR;
         dispatch({ type: 'failure', at, message });
-      } finally {
-        clearTimeout(timer);
       }
     };
-    void load();
-    const interval = setInterval(() => void load(), POLL_MS);
+    const stop = startPolling(() => void load(), POLL_MS, document);
     return () => {
-      clearInterval(interval);
-      if (current) {
-        current.cancelled = true;
-        current.ctrl.abort();
-      }
+      stop();
+      current?.abort();
     };
   }, [at]);
 
-  const { views, loading, error } = presentSpots(state, at);
+  const { views, loading, error, stale } = presentSpots(state, at);
   const summaries = useMemo(() => groupByBuilding(views), [views]);
-  return { views, summaries, at, loading, error };
+  return { views, summaries, at, loading, error, stale };
 }

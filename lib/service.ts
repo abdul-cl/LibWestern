@@ -8,6 +8,7 @@ import {
   estimateBookable,
   estimateSpot,
   forecast,
+  spotClosed,
   type EstimateContext,
   type LiveSignal,
 } from '@/lib/estimate/estimate';
@@ -15,6 +16,7 @@ import { openState, staticLookup, type HoursLookup, type OpenState } from '@/lib
 import { bookedRatio, fetchGrid, summarizeRooms, type GridResult, type RoomStatus } from '@/lib/libcal/grid';
 import { fetchLibcalHoursCached, libcalLookup, type HoursMap } from '@/lib/libcal/hours';
 import { phaseAt } from '@/lib/phase';
+import { ROOM_WINDOW_DAYS } from '@/lib/roomWindow';
 import {
   alternativesFor,
   recommend,
@@ -22,8 +24,8 @@ import {
   type Recommendation,
   type RecommendQuery,
 } from '@/lib/recommend';
-import { addDaysISO, dayTypeOf, fromTorontoLocal, torontoParts } from '@/lib/time';
-import type { Building, Estimate, LatLng, LibcalRoom, Spot } from '@/lib/types';
+import { addDaysISO, dayTypeOf, fromTorontoLocal, torontoParts, type TorontoParts } from '@/lib/time';
+import type { Building, DayType, Estimate, LatLng, LibcalRoom, Phase, Spot } from '@/lib/types';
 
 export interface Deps {
   fetchGrid: typeof fetchGrid;
@@ -43,7 +45,7 @@ export const defaultDeps: Deps = {
 
 export interface SpotView {
   spot: Spot & { coords: LatLng };
-  building: { id: string; name: string };
+  building: { id: string; name: string; shortName?: string };
   estimate: Estimate;
   /** 'low' when the building's hours are approximate or could not be determined for the requested date. */
   hoursConfidence: 'high' | 'low';
@@ -58,7 +60,6 @@ export interface SpotDetail extends SpotView {
 
 /** A requested time at most this far behind now still counts as now. */
 const PAST_GRACE_MS = 5 * 60_000;
-const GRID_DAYS_AHEAD = 7;
 const HOUR_MS = 3_600_000;
 
 interface Entry {
@@ -70,6 +71,11 @@ interface Entry {
   rooms?: { free: number; total: number; liveAvailable: boolean };
 }
 
+interface DayInfo {
+  phase: Phase;
+  dayType: DayType;
+}
+
 /** Everything one request shares: catalogue, hours, and each spaces lid's grid (fetched once). */
 interface RequestContext {
   at: Date;
@@ -77,7 +83,9 @@ interface RequestContext {
   spots: readonly Spot[];
   buildings: ReadonlyMap<string, Building>;
   hoursMap: HoursMap | null;
-  /** Grids by spaces lid; empty when `at` is in the past or beyond the 7 day room window. */
+  /** Phase and day type of a Toronto date, looked up once per request. */
+  dayInfo: (parts: TorontoParts) => DayInfo;
+  /** Grids by spaces lid; empty when `at` is in the past or beyond the room window. */
   grids: ReadonlyMap<number, GridResult>;
   roomsByLid: (lid: number) => readonly LibcalRoom[];
   statusesByLid: (lid: number) => RoomStatus[] | null;
@@ -94,16 +102,11 @@ function hoursApproximate(b: Building): boolean {
   return b.hours.source === 'static' && STATIC_SCHEDULES[b.hours.scheduleId]?.approximate === true;
 }
 
-/** A spot closure is in effect on the Toronto date of `at` (`until` is inclusive). */
-function spotClosed(spot: Spot, at: Date): boolean {
-  return !!spot.closed && (!spot.closed.until || torontoParts(at).dateISO <= spot.closed.until);
-}
-
 function gridWindowOpen(at: Date, now: Date): boolean {
   if (at.getTime() < now.getTime() - PAST_GRACE_MS) return false;
   const today = torontoParts(now).dateISO;
   const day = torontoParts(at).dateISO;
-  return day >= today && day <= addDaysISO(today, GRID_DAYS_AHEAD);
+  return day >= today && day <= addDaysISO(today, ROOM_WINDOW_DAYS);
 }
 
 async function safeGrid(deps: Deps, lid: number, dateISO: string): Promise<GridResult> {
@@ -146,7 +149,16 @@ async function buildContext(at: Date, deps: Deps): Promise<RequestContext> {
     }
     return statusCache.get(lid) ?? null;
   };
-  return { at, now, spots, buildings, hoursMap, grids, roomsByLid, statusesByLid };
+  const days = new Map<string, DayInfo>();
+  const dayInfo = (parts: TorontoParts): DayInfo => {
+    let info = days.get(parts.dateISO);
+    if (!info) {
+      info = { phase: phaseAt(parts.dateISO), dayType: dayTypeOf(parts, HOLIDAYS) };
+      days.set(parts.dateISO, info);
+    }
+    return info;
+  };
+  return { at, now, spots, buildings, hoursMap, dayInfo, grids, roomsByLid, statusesByLid };
 }
 
 /** The estimate context for one spot's building at instant `t`. */
@@ -167,8 +179,7 @@ function contextAt(rc: RequestContext, spot: Spot, building: Building, t: Date):
   }
   return {
     at: t,
-    phase: phaseAt(parts.dateISO),
-    dayType: dayTypeOf(parts, HOLIDAYS),
+    ...rc.dayInfo(parts),
     halfHour: parts.halfHour,
     open,
     ...(hoursApproximate(building) ? { hoursApproximate: true } : {}),
@@ -222,7 +233,11 @@ function toCandidates(entries: Entry[]): Candidate[] {
 function toView(e: Entry, candidates: Candidate[]): SpotView {
   const view: SpotView = {
     spot: { ...e.spot, coords: e.spot.coords ?? e.building.coords },
-    building: { id: e.building.id, name: e.building.name },
+    building: {
+      id: e.building.id,
+      name: e.building.name,
+      ...(e.building.shortName ? { shortName: e.building.shortName } : {}),
+    },
     estimate: e.estimate,
     hoursConfidence: e.hoursConfidence,
   };
@@ -246,6 +261,7 @@ export async function getSpotsView(at: Date, deps: Deps = defaultDeps): Promise<
 }
 
 export async function getSpotDetail(id: string, at: Date, deps: Deps = defaultDeps): Promise<SpotDetail | null> {
+  if (!(deps.spots ?? SPOTS).some(s => s.id === id)) return null;
   const rc = await buildContext(at, deps);
   const entries = buildEntries(rc);
   const entry = entries.find(e => e.spot.id === id);
@@ -295,13 +311,13 @@ export async function getRecommendations(
   deps: Deps = defaultDeps,
 ): Promise<Recommendation[] | null> {
   const { fromSpotId, ...query } = q;
-  const rc = await buildContext(at, deps);
   let from = query.from;
   if (fromSpotId !== undefined) {
-    const origin = rc.spots.find(s => s.id === fromSpotId);
-    const building = origin && rc.buildings.get(origin.buildingId);
+    const origin = (deps.spots ?? SPOTS).find(s => s.id === fromSpotId);
+    const building = origin && (deps.buildings ?? BUILDINGS).find(b => b.id === origin.buildingId);
     if (!origin || !building) return null;
     from = origin.coords ?? building.coords;
   }
+  const rc = await buildContext(at, deps);
   return recommend(toCandidates(buildEntries(rc)), { ...query, ...(from ? { from } : {}) });
 }

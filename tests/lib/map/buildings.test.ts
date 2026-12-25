@@ -64,6 +64,12 @@ describe('floorLevel', () => {
 });
 
 describe('groupByBuilding', () => {
+  test('carries the short name people use', () => {
+    const v = view({ id: 'a', floor: 'Main Floor' });
+    v.building.shortName = 'Weldon';
+    expect([...groupByBuilding([v]).values()][0].shortName).toBe('Weldon');
+    expect([...groupByBuilding([view({ id: 'b', floor: 'Main Floor' })]).values()][0].shortName).toBeUndefined();
+  });
   test('floors sorted by level; rooms excluded from floors', () => {
     const m = groupByBuilding([
       view({ id: 'a3', floor: '3rd' }),
