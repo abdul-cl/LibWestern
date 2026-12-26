@@ -113,6 +113,8 @@ export interface Estimate {
   label: Label;
   confidence: Confidence;
   why: string[];
+  /** How much of the place is taken, 0-1. Not for bookable rooms, nor when closed. */
+  taken?: number;
   /** ISO instant. */
   opensAt?: string;
   /** ISO instant. */

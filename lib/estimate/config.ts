@@ -20,8 +20,6 @@ export const LIVE_MAX_NUDGE = 0.2;
 export const LIVE_FADE_HOURS = 4;
 /** Fraction of rooms booked at a typical hour. */
 export const NORMAL_BOOKED_RATIO = 0.5;
-/** Seats of free space at which finding one is ~63% likely. */
-export const FIND_SCALE = 8;
 /** Occupancy ceiling, so a spot with seats is never exactly 0%. */
 export const MAX_OCCUPANCY = 0.98;
 export const LABEL_THRESHOLDS = { lots: 70, filling: 40, tight: 15 } as const;

@@ -4,7 +4,6 @@ import { addDaysISO, fromTorontoLocal, torontoParts } from '@/lib/time';
 import type { Confidence, DayType, Estimate, Label, Phase, Spot } from '@/lib/types';
 import {
   BUSY_OCCUPANCY,
-  FIND_SCALE,
   FORECAST_MAX_POINTS,
   FORECAST_STEP_MS,
   LABEL_THRESHOLDS,
@@ -40,9 +39,15 @@ export interface EstimateContext {
 
 const clamp = (x: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, x));
 
-/** Probability (0-100) of finding a seat given seat count and occupancy fraction. */
-export function seatChance(seats: number, occupancy: number): number {
-  return Math.round(100 * (1 - Math.exp(-(seats * (1 - occupancy)) / FIND_SCALE)));
+/** The chance (0-100) that not all of the places you look at are taken, when `taken` (0-1) of them are. */
+const chanceOf = (looks: number, taken: number): number => Math.round(100 * (1 - taken ** looks));
+
+/**
+ * The chance (0-100) of finding a seat where `taken` (0-1) of them are. A bigger floor gives you more places to look at,
+ * but not in proportion: nobody walks past every seat, and seats fill up in groups. We count the square root of its seats.
+ */
+export function seatChance(seats: number, taken: number): number {
+  return chanceOf(Math.sqrt(seats), taken);
 }
 
 /** Occupancy adjustment from live bookings: capped at +/-LIVE_MAX_NUDGE, fading to 0 by LIVE_FADE_HOURS. */
@@ -96,7 +101,8 @@ export function estimateSpot(spot: Spot, ctx: EstimateContext): Estimate {
   const occ0 = PROFILES[spot.profile][ctx.dayType][ctx.halfHour] ?? 0;
   const nudge = liveNudge(ctx.signal);
   const occ = clamp(occ0 * PHASE_MULTIPLIER[ctx.phase] * (spot.floorWeight ?? 1) + nudge, 0, MAX_OCCUPANCY);
-  const percent = seatChance(spot.seats, occ);
+  // A hall has a class in it or it hasn't, so its seats are all taken or all free, and `occ` is how often it has one.
+  const percent = spot.profile === 'lecture-hall' ? chanceOf(1, occ) : seatChance(spot.seats, occ);
 
   const why: string[] = [];
   const phaseLabel = PHASE_LABEL[ctx.phase];
@@ -117,6 +123,7 @@ export function estimateSpot(spot: Spot, ctx: EstimateContext): Estimate {
     label: labelFor(percent),
     confidence,
     why,
+    taken: Math.round(occ * 1000) / 1000,
     ...(ctx.open.closesAt ? { closesAt: ctx.open.closesAt.toISOString() } : {}),
   };
 }

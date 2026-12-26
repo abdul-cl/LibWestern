@@ -61,6 +61,7 @@ function isView(v: unknown): boolean {
     isLabel(e.label) &&
     isConfidence(e.confidence) &&
     listOf(e.why, isStr) &&
+    optional(e.taken, isNum) &&
     optional(e.opensAt, isInstant) &&
     optional(e.closesAt, isInstant)
   );
