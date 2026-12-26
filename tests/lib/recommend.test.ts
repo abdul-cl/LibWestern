@@ -207,6 +207,9 @@ describe('reasons', () => {
   test('a free room can be booked until its block ends, in Toronto time', () =>
     expect(reasonsOf(freeRoom())).toEqual(['free to book until 3 PM', 'talking is fine']));
 
+  test('never a room that most people may not book', () =>
+    expect(recommend([cand('r', 'b', 100, { spot: { kind: 'bookable-room', onlyFor: 'people with children' }, room: room() })], {})).toEqual([]));
+
   test('a room free until closing at midnight', () => expect(reasonsOf(freeRoom({ freeUntil: '2026-12-17T05:00:00.000Z' }))[0]).toBe('free to book until midnight'));
 
   test('a free room with no known end', () => expect(reasonsOf(freeRoom({ freeUntil: null }))).toEqual(['free to book', 'talking is fine']));

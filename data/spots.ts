@@ -89,6 +89,15 @@ const ROOM_FLOOR: Record<number, string> = {
   34298: '3rd', 34299: '4th',
 };
 
+// Rooms that not everyone may book, as their LibCal pages say (checked 2026-12-26).
+const ROOM_ONLY_FOR: Record<number, string> = {
+  // "This room is only bookable by graduate students registered to access the Graduate Student Commons."
+  35267: 'Graduate Student Commons members',
+  35268: 'Graduate Student Commons members',
+  // "This room is only available to current Western students, faculty, and researchers with children."
+  23621: 'people with children',
+};
+
 const ROOM_BUILDING: Record<number, { id: string; short: string; profile: Spot['profile'] }> = {
   1347: { id: 'business', short: 'Business Library', profile: 'small-library' },
   1348: { id: 'taylor', short: 'Taylor', profile: 'big-library' },
@@ -115,6 +124,7 @@ function roomSpot(r: LibcalRoom): Spot {
     amenities: ['outlets'], // every room's LibCal page lists power (checked 2026-12-22)
     profile: b.profile,
     libcal: { lid: r.lid, eid: r.eid },
+    onlyFor: ROOM_ONLY_FOR[r.eid],
     confidence: 'high',
     groupMax: r.capacity,
   };

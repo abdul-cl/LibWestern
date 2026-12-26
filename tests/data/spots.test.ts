@@ -57,6 +57,15 @@ describe('catalogue', () => {
     }
   });
 
+  test('the rooms that not everyone may book say who may', () => {
+    const some = SPOTS.filter(s => s.onlyFor !== undefined).map(s => [s.name, s.onlyFor]);
+    expect(some).toEqual([
+      ['Weldon Scholars Lab 7A', 'Graduate Student Commons members'],
+      ['Weldon Scholars Lab 9A', 'Graduate Student Commons members'],
+      ['Weldon Family Room', 'people with children'],
+    ]);
+  });
+
   test('every static hours ref exists in STATIC_SCHEDULES', () => {
     for (const b of BUILDINGS) {
       if (b.hours.source === 'static') expect(STATIC_SCHEDULES[b.hours.scheduleId], b.id).toBeDefined();

@@ -80,6 +80,7 @@ type Contender = Candidate & { estimate: Estimate & { percent: number } };
 function eligible(c: Candidate, q: RecommendQuery): c is Contender {
   const { spot, building, estimate, room } = c;
   if (estimate.status === 'closed' || estimate.percent === null || estimate.percent < 15) return false;
+  if (spot.onlyFor !== undefined) return false;
   if (q.awayFrom !== undefined && (spot.buildingId === q.awayFrom || !HAS_SPACE.includes(estimate.label))) return false;
   if (q.noLibraries && building.isLibrary) return false;
   if (q.outlets && !spot.amenities.includes('outlets')) return false;

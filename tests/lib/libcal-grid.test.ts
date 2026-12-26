@@ -158,7 +158,13 @@ describe('summarizeRooms', () => {
       { start: at('2026-12-16 09:30:00').toISOString(), end: at('2026-12-16 10:30:00').toISOString() },
       { start: at('2026-12-16 11:00:00').toISOString(), end: at('2026-12-16 11:30:00').toISOString() },
     ]);
-    expect(s).toMatchObject({ eid: 1, lid: 1349, name: 'Room 1', capacity: 4, bookUrl: 'https://calendar.lib.uwo.ca/space/1' });
+    expect(s).toMatchObject({ eid: 1, lid: 1349, name: 'Room 1', capacity: 4 });
+  });
+
+  test('the booking page opens on the Toronto day asked about', () => {
+    const link = (iso: string) => summarizeRooms([], [room(1)], new Date(iso))[0].bookUrl;
+    expect(link('2026-12-16T15:00:00Z')).toBe('https://calendar.lib.uwo.ca/space/1?date=2026-12-16');
+    expect(link('2026-12-17T03:30:00Z')).toBe('https://calendar.lib.uwo.ca/space/1?date=2026-12-16'); // 10:30 PM
   });
 
   test('a gap in slots ends the free run', () => {

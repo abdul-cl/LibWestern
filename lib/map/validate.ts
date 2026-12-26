@@ -52,6 +52,7 @@ function isView(v: unknown): boolean {
     optional(s.vibe, x => listOf(x, isStr)) &&
     optional(s.level, isNum) &&
     optional(s.libcal, x => isObj(x) && isNum(x.lid) && isNum(x.eid)) &&
+    optional(s.onlyFor, isStr) &&
     isStr(b.id) &&
     isStr(b.name) &&
     optional(b.shortName, isStr) &&

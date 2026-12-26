@@ -113,10 +113,13 @@
   }
 }
 
-/* Text that acts: Retry, Book, the booking page. */
-.plink,
-.room__book {
+/* Text that acts: Retry, the booking page. */
+.plink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
   font: inherit;
+  font-size: var(--t-small);
   font-weight: var(--w-medium);
   color: var(--text);
   text-decoration: underline;
@@ -128,28 +131,50 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.plink {
-  display: inline-flex;
-  align-items: center;
-  min-height: 28px;
-  font-size: var(--t-small);
-}
-
-.plink:hover,
-.room__book:hover {
+.plink:hover {
   text-decoration-color: currentcolor;
 }
 
-.plink:focus-visible,
-.room__book:focus-visible {
+.plink:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
   border-radius: var(--r-plate);
 }
 
-/* Its box already leaves room round the word, and the row's edge would clip a ring outside it. */
-.room__book:focus-visible {
-  outline-offset: -2px;
+/* Book now: a study room's page on Western's booking site. */
+.book {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 9px;
+  font-size: var(--t-small);
+  font-weight: var(--w-medium);
+  line-height: 1.2;
+  color: var(--text);
+  white-space: nowrap;
+  text-decoration: none;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 48%, transparent);
+  border-radius: var(--r-plate);
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Taken now, but free later that day. */
+.book--later {
+  background: none;
+  border-color: color-mix(in srgb, var(--text) 24%, transparent);
+}
+
+.book:hover {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+  border-color: var(--accent);
+}
+
+/* Over its own edge, because a ring outside it would be clipped by the section around it. */
+.book:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
 }
 
 /* Floors: one grid for the whole list, so every bar starts and ends on the same lines. */
@@ -198,7 +223,7 @@
   color: var(--muted);
 }
 
-/* Study rooms: name and seats, the time in one column, Book. */
+/* Study rooms: name and seats, the time in one column, Book now. */
 .rooms {
   display: grid;
   grid-template-columns: minmax(0, 1fr) max-content max-content;
@@ -207,7 +232,7 @@
 .room {
   display: grid;
   grid-column: 1 / -1;
-  grid-template-columns: minmax(0, 1fr) 104px 46px; /* without subgrid */
+  grid-template-columns: minmax(0, 1fr) 104px 76px; /* without subgrid */
   grid-template-columns: subgrid;
   align-items: center;
   padding: 5px 0;
@@ -227,7 +252,7 @@
 
 .room__time {
   position: relative;
-  padding: 0 6px 0 12px;
+  padding: 0 10px 0 12px;
   font-size: var(--t-small);
   font-variant-numeric: tabular-nums;
   text-align: right;
@@ -238,13 +263,6 @@
   color: var(--muted);
 }
 
-.room__book {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  min-width: 46px;
-  min-height: 34px;
-}
 
 /* Best time: a line that answers, then the day as bars. */
 .besttime {
@@ -366,13 +384,19 @@
 
 @media (pointer: coarse) {
   .psec__btn,
-  .plink,
-  .room__book {
+  .plink {
     min-height: 44px;
   }
 
-  .room {
-    padding: 2px 0;
+  /* A finger gets 44 px; the button itself stays small. */
+  .book {
+    min-height: 32px;
+  }
+
+  .book::before {
+    position: absolute;
+    inset: -7px -5px;
+    content: '';
   }
 }
 

@@ -259,12 +259,6 @@
   margin-inline: -8px;
 }
 
-/* "Book" ends where its column does; its focus ring needs a little more room. */
-.popup .room__book {
-  padding-right: 6px;
-  margin-right: -6px;
-}
-
 .popup__note {
   padding: 12px 16px 16px;
 }

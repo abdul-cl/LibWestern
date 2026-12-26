@@ -1,5 +1,6 @@
 'use client';
 
+import BookNow from '@/components/place/BookNow';
 import type { RoomStatus } from '@/lib/libcal/grid';
 import type { BuildingSummary } from '@/lib/map/buildings';
 import { formatTime, roomsDate } from '@/lib/map/panel';
@@ -25,18 +26,20 @@ type Answer = NonNullable<ReturnType<typeof parseRooms>>;
 
 function Room({ line: { room, time }, building, free }: { line: RoomLine; building: BuildingSummary; free: boolean }) {
   const name = nameWithin(room.name, building);
+  const onlyFor = building.views.find(v => v.spot.libcal?.eid === room.eid)?.spot.onlyFor;
   return (
     <li className={free ? 'room' : 'room room--later'}>
       <span className="room__name">
-        {name} <span className="room__seats">{room.capacity} seats</span>
+        {name}{' '}
+        <span className="room__seats">
+          {room.capacity} seats{onlyFor ? `, only for ${onlyFor}` : null}
+        </span>
       </span>
       <span className="room__time">
         <span className="sr-only">free </span>
         {free ? 'until' : 'from'} {formatTime(time)}
       </span>
-      <a className="room__book" href={room.bookUrl} target="_blank" rel="noreferrer" aria-label={`Book ${name}`}>
-        Book
-      </a>
+      <BookNow name={name} url={room.bookUrl} free={free} />
     </li>
   );
 }
