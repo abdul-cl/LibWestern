@@ -65,7 +65,7 @@ describe('goodToKnow facts', () => {
 describe('goodToKnow', () => {
   test('spots with the same facts and tip are told once', () => {
     const names = goodToKnow(spotsOf('taylor'), building('taylor')).map(e => e.name);
-    expect(names).toEqual(['Lower Ground', 'Ground Floor', 'Main Floor', 'Stacks 1, 5 and 6', 'Stacks 2, 3 and 4']);
+    expect(names).toEqual(['Lower Ground', 'Ground Floor', 'Main Floor', 'Stacks 1', 'Stacks 2, 3 and 4', 'Stacks 5 and 6']);
   });
 
   test('names drop the building the reader is already in', () => {

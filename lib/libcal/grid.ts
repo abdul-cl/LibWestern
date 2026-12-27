@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { cached } from '../cache';
-import { addDaysISO, fromTorontoLocal, isRealDate } from '../time';
+import { addDaysISO, fromTorontoLocal, isRealDate, torontoParts } from '../time';
 import type { LibcalRoom } from '../types';
 
 // Only lib/libcal/ knows LibCal URLs and response shapes.
@@ -35,6 +35,7 @@ export interface RoomStatus {
   freeUntil: string | null;
   nextFreeAt: string | null;
   freeBlocks: { start: string; end: string }[];
+  /** The room's own booking page, open on the day asked about. */
   bookUrl: string;
 }
 
@@ -120,6 +121,7 @@ function timesOf(s: GridSlot): { start: number; end: number } {
 /** One status per room passed, in input order. The caller passes only that lid's rooms. */
 export function summarizeRooms(slots: GridSlot[], rooms: readonly LibcalRoom[], at: Date): RoomStatus[] {
   const atMs = at.getTime();
+  const day = torontoParts(at).dateISO;
   const byRoom = new Map<number, { start: number; end: number; booked: boolean }[]>();
   for (const s of slots) {
     const list = byRoom.get(s.itemId) ?? [];
@@ -153,7 +155,7 @@ export function summarizeRooms(slots: GridSlot[], rooms: readonly LibcalRoom[], 
       freeUntil: current ? iso(current.end) : null,
       nextFreeAt: !current && next ? iso(next.start) : null,
       freeBlocks: upcoming.map(r => ({ start: iso(r.start), end: iso(r.end) })),
-      bookUrl: `https://calendar.lib.uwo.ca/space/${room.eid}`,
+      bookUrl: `https://calendar.lib.uwo.ca/space/${room.eid}?date=${day}`,
     };
   });
 }

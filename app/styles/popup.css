@@ -100,6 +100,40 @@
   }
 }
 
+/* While there is more below, the last of it fades out. (A browser without scroll timelines has only the scrollbar.) */
+.popup__card::after,
+.floor-panel__body::after {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: block;
+  height: 32px;
+  margin-top: -32px;
+  pointer-events: none;
+  content: '';
+  background: linear-gradient(transparent, var(--panel) 85%);
+  opacity: 0;
+}
+
+@supports (animation-timeline: scroll()) {
+  .popup__card::after,
+  .floor-panel__body::after {
+    animation: more-below 1ms linear; /* Firefox wants a duration. */
+    animation-timeline: scroll();
+  }
+}
+
+@keyframes more-below {
+  from,
+  92% {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
 /* The contents are always as wide as the card: a scrollbar covers the end of their right margin, so nothing shifts
    sideways when it comes or goes. */
 .popup__contents {
@@ -257,12 +291,6 @@
 .popup .rec__btn {
   width: calc(100% + 16px);
   margin-inline: -8px;
-}
-
-/* "Book" ends where its column does; its focus ring needs a little more room. */
-.popup .room__book {
-  padding-right: 6px;
-  margin-right: -6px;
 }
 
 .popup__note {

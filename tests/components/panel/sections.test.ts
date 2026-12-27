@@ -93,10 +93,16 @@ describe('Study rooms', () => {
   test('free rooms, then those free later, then a count of the rest', () => {
     ready();
     expect(read(section())).toBe(
-      'Study rooms 1 of 3 free Study Room 245C 10 seats free until 3 PM Book Study Room 240 6 seats free from noon Book 1 more is booked for the rest of the day.',
+      'Study rooms 1 of 3 free Study Room 245C 10 seats free until 3 PM Book now Study Room 240 6 seats free from noon Book now 1 more is booked for the rest of the day.',
     );
-    expect(renderToStaticMarkup(section())).toContain('aria-label="Book Study Room 245C"');
+    expect(renderToStaticMarkup(section())).toContain('href="https://x.test/2" target="_blank" rel="noreferrer" aria-label="Book now, Study Room 245C"');
     expect(asked()[0]).toContain('/api/rooms?lid=1349&date=2026-12-16');
+  });
+
+  test('a room that only some people may book says who', () => {
+    ready();
+    const family = { ...bookable, spot: { ...bookable.spot, onlyFor: 'people with children' } };
+    expect(read(createElement(RoomsSection, { summary: summaryOf(ground, family), at: null }))).toContain('Study Room 240 6 seats, only for people with children free from noon');
   });
 
   test('a picked time is what counts, in the title and in the list', () => {

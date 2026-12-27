@@ -16,6 +16,8 @@ describe('parseSpotsBody', () => {
   test('valid', () => {
     expect(parseSpotsBody({ spots: [view] })).toEqual([view]);
     expect(parseSpotsBody({ spots: [] })).toEqual([]);
+    const counted = { ...view, estimate: { ...view.estimate, taken: 0.4 } };
+    expect(parseSpotsBody({ spots: [counted] })).toEqual([counted]);
     expect(console.warn).not.toHaveBeenCalled();
   });
   test('a wrong envelope is null', () => {
@@ -29,6 +31,7 @@ describe('parseSpotsBody', () => {
       { ...view, estimate: { ...view.estimate, label: 'Busy' } },
       { ...view, estimate: { ...view.estimate, percent: '50' } },
       { ...view, estimate: { ...view.estimate, closesAt: 'soon' } },
+      { ...view, estimate: { ...view.estimate, taken: 'most' } },
     ];
     expect(parseSpotsBody({ spots: [...bad, view] })).toEqual([view]);
     expect(console.warn).toHaveBeenCalledTimes(1);

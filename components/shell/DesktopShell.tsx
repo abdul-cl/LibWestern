@@ -1,7 +1,9 @@
 'use client';
 
-import { useCallback } from 'react';
+import { type RefObject, useCallback } from 'react';
 import ErrorBoundary from '@/components/ErrorBoundary';
+import FloorPanel from '@/components/floor/FloorPanel';
+import type { FloorDoors, FloorUse } from '@/components/floor/useFloor';
 import Legend from '@/components/Legend';
 import Attribution from '@/components/map/Attribution';
 import ResetViewButton from '@/components/map/ResetViewButton';
@@ -20,6 +22,11 @@ interface Props {
   pinned: boolean;
   /** Where a camera glide is taking that building, if one is (see BuildingPopup). */
   glideTo: number | null;
+  /** The open floor, whose panel takes the popup's place, and what opens the building's floors. */
+  floor: FloorUse;
+  doors: FloorDoors | null;
+  floorPanel: RefObject<HTMLElement | null>;
+  onAt(at: string): void;
   /** Opens another building, gliding to it first (see CampusCanvas). */
   onGoTo(id: string, touch: boolean): void;
   send(e: PopupEvent): void;
@@ -28,8 +35,8 @@ interface Props {
   onResetView: (() => void) | null;
 }
 
-/** What the desktop layout puts over the map: the building popup, the key, Reset view and the map credit. */
-export default function DesktopShell({ at, spots, anchors, openId, pinned, glideTo, onGoTo, send, onClose, onResetView }: Props) {
+/** What the desktop layout puts over the map: the building popup or an open floor's panel, the key, Reset view and the map credit. */
+export default function DesktopShell({ at, spots, anchors, openId, pinned, glideTo, floor, doors, floorPanel, onAt, onGoTo, send, onClose, onResetView }: Props) {
   const coarse = useCoarsePointer();
   const enterPopup = useCallback(() => send({ type: 'enterPopup' }), [send]);
   const leavePopup = useCallback(() => send({ type: 'leavePopup' }), [send]);
@@ -55,6 +62,8 @@ export default function DesktopShell({ at, spots, anchors, openId, pinned, glide
             pinned={pinned}
             coarse={coarse}
             glideTo={glideTo}
+            away={floor.view !== null}
+            doors={doors}
             anchors={anchors}
             onClose={onClose}
             onPointerEnter={enterPopup}
@@ -65,7 +74,13 @@ export default function DesktopShell({ at, spots, anchors, openId, pinned, glide
           />
         </ErrorBoundary>
       ) : null}
-      <Legend />
+      {floor.view && doors ? (
+        <ErrorBoundary fallback={<PopupFallback onClose={floor.close} />}>
+          <FloorPanel ref={floorPanel} view={floor.view} focus={floor.focus} viewsAt={spots.viewsAt} onFloor={doors.open} onBack={floor.close} onAt={onAt} />
+        </ErrorBoundary>
+      ) : (
+        <Legend />
+      )}
       {onResetView ? <ResetViewButton onClick={onResetView} /> : null}
       <Attribution />
     </>

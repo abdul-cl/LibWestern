@@ -57,6 +57,15 @@ describe('catalogue', () => {
     }
   });
 
+  test('the rooms that not everyone may book say who may', () => {
+    const some = SPOTS.filter(s => s.onlyFor !== undefined).map(s => [s.name, s.onlyFor]);
+    expect(some).toEqual([
+      ['Weldon Scholars Lab 7A', 'Graduate Student Commons members'],
+      ['Weldon Scholars Lab 9A', 'Graduate Student Commons members'],
+      ['Weldon Family Room', 'people with children'],
+    ]);
+  });
+
   test('every static hours ref exists in STATIC_SCHEDULES', () => {
     for (const b of BUILDINGS) {
       if (b.hours.source === 'static') expect(STATIC_SCHEDULES[b.hours.scheduleId], b.id).toBeDefined();
@@ -76,6 +85,15 @@ describe('catalogue', () => {
       const building = BUILDINGS.find((b) => b.hours.source === 'libcal' && b.hours.lid === lid);
       expect(building, `building for lid ${lid}`).toBeDefined();
       expect(SPOTS.some((s) => s.kind === 'library-floor' && s.buildingId === building!.id), `lid ${lid}`).toBe(true);
+    }
+  });
+
+  test('the floors of a library add up to the seats the Libraries publish', () => {
+    // Weldon: over 900 where talking is fine, around 300 quiet, over 450 silent, and the Silent Study Room's 90.
+    // Taylor: 1,000. Business: 180, of which 16 are in its two bookable rooms.
+    for (const [id, published] of [['weldon', 1740], ['taylor', 1000], ['business', 164]] as const) {
+      const seats = SPOTS.filter((s) => s.buildingId === id && s.kind === 'library-floor').reduce((sum, s) => sum + s.seats, 0);
+      expect(Math.abs(seats - published) / published, `${id} has ${seats}`).toBeLessThan(0.05);
     }
   });
 
@@ -112,7 +130,8 @@ describe('catalogue', () => {
   test('confidence labelling is honest', () => {
     for (const s of SPOTS) {
       if (s.seatsSource === 'estimated') expect(s.confidence, s.id).not.toBe('high');
-      if (s.seatsSource === 'official') expect(['medium', 'high'], s.id).toContain(s.confidence);
+      // A lecture hall's seats are published, but when it is free is a guess.
+      if (s.seatsSource === 'official' && s.profile !== 'lecture-hall') expect(['medium', 'high'], s.id).toContain(s.confidence);
     }
   });
 
@@ -187,9 +206,9 @@ describe('supported claims', () => {
 
   test('spots with no source for outlets do not claim them', () => {
     const unsupported = SPOTS.filter(
-      (s) => s.profile === 'lecture-hall' || ['pab-lounge', 'spencer-lounge', 'wirb-atrium', 'rec-centre-lounge', 'somerville-house'].includes(s.id),
+      (s) => s.profile === 'lecture-hall' || ['pab-lounge', 'pab-upper-atrium', 'fims-nursing-atrium', 'fims-nursing-2', 'spencer-lounge', 'wirb-atrium', 'rec-centre-lounge', 'somerville-house'].includes(s.id),
     );
-    expect(unsupported).toHaveLength(9);
+    expect(unsupported).toHaveLength(12);
     for (const s of unsupported) expect(s.amenities, s.id).not.toContain('outlets');
   });
 

@@ -215,6 +215,17 @@ html:has(.spots) {
   grid-area: seats;
 }
 
+.spots-table__only {
+  display: block;
+  font-size: var(--t-small);
+  line-height: 18px;
+  color: var(--muted);
+}
+
+.spots-table__book {
+  grid-area: book;
+}
+
 /* One spot: its chance is already on the line above, so the row only adds where it is, how sure we are and why. */
 .is-single .spots-table tbody tr {
   padding: 0;
@@ -458,15 +469,17 @@ html:has(.spots) {
 
   .spots-table--rooms tbody tr {
     grid-template-areas:
-      'rule rule'
-      'name status'
-      'seats hours';
+      'rule rule rule'
+      'name name status'
+      'seats book hours';
+    grid-template-columns: 54px minmax(0, 1fr) 136px;
   }
 
   .spots-table--rooms.is-unbooked tbody tr {
     grid-template-areas:
       'rule rule'
       'name seats';
+    grid-template-columns: var(--spots-cols);
   }
 
   /* The one spot's facts sit beside the tall figure, not under it. */
@@ -583,6 +596,12 @@ html:has(.spots) {
     grid-template-areas:
       'rule rule rule rule'
       'name status hours seats';
+  }
+
+  /* At the far end of the last column, which the short seat counts leave empty. */
+  .spots-table__book {
+    grid-area: seats;
+    justify-self: end;
   }
 
   .spots-table--rooms.is-unbooked tbody tr {

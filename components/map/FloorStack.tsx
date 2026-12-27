@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef } from 'react';
 import type * as THREE from 'three';
+import { THEME } from '@/lib/map/theme';
 import { BOARD } from './look';
 import { type SpotMover, useSpotMotion } from './motion';
 import { useRedrawShadows } from './shadows';
@@ -17,10 +18,16 @@ interface Props {
   shell: Shell;
   slabs: Slab[];
   mover: SpotMover;
+  /** The floor that is pointed at: it lights up, and the others hold back. */
+  pointed: string | null;
 }
 
+/** How light the floor pointed at is (1: like a building pointed at), and how much of their light the others keep. */
+const LIT_SLAB = 1.5;
+const BESIDE_POINTED = 0.15;
+
 /** A study building's slabs, which come apart when it is open. */
-export default function FloorStack({ shell, slabs, mover }: Props) {
+export default function FloorStack({ shell, slabs, mover, pointed }: Props) {
   const redraw = useRedrawShadows();
   useLayoutEffect(() => {
     redraw();
@@ -32,18 +39,20 @@ export default function FloorStack({ shell, slabs, mover }: Props) {
     drawn.current = explode;
     redraw();
   });
-  return slabs.map(slab => <FloorSlab key={slab.key} shell={shell} slab={slab} mover={mover} />);
+  return slabs.map(slab => <FloorSlab key={slab.key} shell={shell} slab={slab} mover={mover} lit={pointed === null ? null : slab.key === pointed} />);
 }
 
-function FloorSlab({ shell, slab, mover }: { shell: Shell; slab: Slab; mover: SpotMover }) {
+/** `lit`: this floor is the one pointed at (true), or another one is (false). */
+function FloorSlab({ shell, slab, mover, lit }: { shell: Shell; slab: Slab; mover: SpotMover; lit: boolean | null }) {
   const { y, rise, height, top, wall } = slab;
   const group = useRef<THREE.Group>(null);
   const topBoard = useRef<THREE.MeshLambertMaterial>(null);
   const wallBoard = useRef<THREE.MeshLambertMaterial>(null);
   useSpotMotion(mover, ({ explode, light }) => {
     group.current?.position.setY(y + rise * explode);
-    topBoard.current?.color.lerpColors(top.rest, top.light, light);
-    wallBoard.current?.color.lerpColors(wall.rest, wall.light, light);
+    const shine = lit === null ? light : lit ? LIT_SLAB : light * BESIDE_POINTED;
+    topBoard.current?.color.lerpColors(top.rest, top.light, shine);
+    wallBoard.current?.color.lerpColors(wall.rest, wall.light, shine);
   });
   return (
     <group ref={group} scale-y={height}>
@@ -58,7 +67,7 @@ function FloorSlab({ shell, slab, mover }: { shell: Shell; slab: Slab; mover: Sp
         </mesh>
       )}
       <lineSegments geometry={shell.edges}>
-        <lineBasicMaterial color={wall.rest} />
+        <lineBasicMaterial color={lit ? THEME.text : wall.rest} />
       </lineSegments>
     </group>
   );

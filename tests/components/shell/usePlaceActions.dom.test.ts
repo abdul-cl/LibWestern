@@ -6,7 +6,10 @@ import { describe, expect, test, vi } from 'vitest';
 import type { PhoneSheetHandle, SheetMark } from '@/components/mobile/PhoneSheet';
 import { usePopupState } from '@/components/popup/usePopupState';
 import { usePlaceActions } from '@/components/shell/usePlaceActions';
+import { createAnchorStore } from '@/lib/map/anchors';
 import { type SheetState, sheetStops } from '@/lib/mobile/layout';
+
+const anchors = createAnchorStore();
 
 /** The actions as MapApp wires them to the popup. */
 function useActions(phone: boolean) {
@@ -14,7 +17,7 @@ function useActions(phone: boolean) {
   const browser = useRef(null);
   const openId = popup.mode === 'closed' ? null : popup.id;
   const pinnedId = popup.mode === 'pinned' ? openId : null;
-  return { ...usePlaceActions({ phone, popup, openId, pinnedId, browser, send }), pinnedId, send };
+  return { ...usePlaceActions({ phone, popup, openId, pinnedId, anchors, browser, send }), pinnedId, send };
 }
 
 /** The phone's actions, with a sheet that has the list at `list`. */
@@ -60,6 +63,35 @@ describe('closing a place on a phone', () => {
     expect(phone.state()).toBe('half');
     phone.act(a => a.onSelect(null, true));
     expect(phone.state()).toBe('peek');
+  });
+});
+
+describe('a building clicked with a mouse', () => {
+  /** Where the map takes Weldon, clicked `y` px down a map this tall. */
+  function click(height: number, y: number, how: 'onSelect' | 'onGoTo' = 'onSelect'): number | null {
+    anchors.setAnchor('weldon', { x: 500, y, onScreen: true, behind: false });
+    const { result } = renderHook(() => useActions(false));
+    const area = document.createElement('div');
+    vi.spyOn(area, 'clientHeight', 'get').mockReturnValue(height);
+    result.current.mapArea.current = area;
+    act(() => result.current[how]('weldon', false));
+    expect(result.current.pinnedId).toBe('weldon');
+    return result.current.glideTo;
+  }
+
+  test('stays where it is while its popup has room above or below it', () => {
+    expect([click(800, 400), click(590, 200), click(590, 420)]).toEqual([null, null, null]);
+  });
+
+  test('makes way for its popup on a short window, once', () => {
+    expect(click(590, 290)).toBe(0.68);
+    expect(click(400, 200)).toBe(0.68);
+    expect(click(400, 272)).toBeNull();
+  });
+
+  test('comes in lower from the edge of the map when that is short', () => {
+    expect(click(800, 0, 'onGoTo')).toBe(0.5);
+    expect(click(590, 0, 'onGoTo')).toBe(0.68);
   });
 });
 

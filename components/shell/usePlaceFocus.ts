@@ -3,6 +3,7 @@
 import { type RefObject, useEffect, useRef } from 'react';
 import type { PlaceBrowserHandle } from '@/components/mobile/PlaceBrowser';
 import { type TapWatch, watchTaps } from '@/lib/mobile/taps';
+import { moveFocus } from '@/lib/moveFocus';
 
 /**
  * On phones, focus follows the place: its name when it opens, its row (or, if search has filtered that out, the list's
@@ -24,7 +25,7 @@ export function usePlaceFocus(openId: string | null, phone: boolean, browser: Re
     last.current = openId;
     if (!phone || prev === openId) return;
     return taps.current?.afterTap(() => {
-      if (openId !== null) document.querySelector<HTMLElement>('[data-place-title]')?.focus({ preventScroll: true });
+      if (openId !== null) moveFocus(document.querySelector<HTMLElement>('[data-place-title]'));
       else if (prev === null || !browser.current?.focusRow(prev)) browser.current?.focusTitle();
     });
   }, [openId, phone, browser]);

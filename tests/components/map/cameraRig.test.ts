@@ -2,9 +2,12 @@ import { createRoot } from '@react-three/fiber';
 import { act, createElement, createRef, Fragment } from 'react';
 import { PerspectiveCamera, Vector3, type WebGLRenderer } from 'three';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import type { CampusHandle } from '@/components/map/CameraRig';
+import type { CampusHandle, FloorShot } from '@/components/map/CameraRig';
+import type { MapControlsImpl } from '@/components/map/MapControls';
 import type { Place } from '@/components/map/useStudyBuildings';
+import type { FreeArea } from '@/lib/floors/view';
 import { cameraStart } from '@/lib/map/geometry';
+import type { XZ } from '@/lib/map/types';
 
 // The real camera rig and controls in R3F's real render loop, on fake time. Only the renderer and the DOM are stand-ins.
 
@@ -64,18 +67,20 @@ async function openMap(screenY = 0.5) {
   } as unknown as WebGLRenderer;
   const handle = createRef<CampusHandle>();
   const root = createRoot({} as HTMLCanvasElement);
-  const Scene = ({ screenY }: { screenY: number }) => {
+  const Scene = ({ screenY, floor }: { screenY: number; floor: FloorShot | null }) => {
     const view = useOpeningView(bounds, screenY);
     cameras.add(view.camera);
     return createElement(
       Fragment,
       null,
-      createElement(CameraRig, { handle, start: view.start, bounds, places }),
+      createElement(CameraRig, { handle, start: view.start, bounds, places, floor }),
       createElement(CameraControls, { target: view.target, bounds, coarse: false, onStart() {}, onEnd() {} }),
     );
   };
-  /** Shows the scene, or turns the phone: the same scene with Weldon elsewhere on the screen. */
-  const show = (screenY: number) => root.render(createElement(Scene, { screenY }));
+  /** Shows the scene, turns the phone (the same scene with Weldon elsewhere on the screen), or opens and closes a floor. */
+  let shown = { screenY, floor: null as FloorShot | null };
+  const show = (next: Partial<typeof shown> = {}) => root.render(createElement(Scene, (shown = { ...shown, ...next })));
+  let store!: ReturnType<typeof show>;
   act(() => {
     void root.configure({
       gl,
@@ -85,7 +90,7 @@ async function openMap(screenY = 0.5) {
       size: { width: 1280, height: 800, top: 0, left: 0 },
       events: () => ({ enabled: true, priority: 1, connected: stage }),
     });
-    show(screenY);
+    store = show();
   });
 
   const distance = () => camera.position.length();
@@ -99,7 +104,18 @@ async function openMap(screenY = 0.5) {
     run(FRAME_MS * 5);
     close = () => {};
   };
-  return { camera, cameras, distance, frames, handle, press, turn: (y: number) => act(() => void show(y)) };
+  return {
+    camera,
+    cameras,
+    distance,
+    frames,
+    handle,
+    press,
+    controls: () => store.getState().controls as unknown as MapControlsImpl,
+    turn: (screenY: number) => act(() => void show({ screenY })),
+    open: (floor: FloorShot | null) => act(() => void show({ floor })),
+    resize: (width: number, height: number) => act(() => store.getState().setSize(width, height)),
+  };
 }
 
 beforeEach(() => {
@@ -280,5 +296,219 @@ describe('the opening, seen from the camera', () => {
     expect(phase()).toBe('done');
     run(2000);
     for (const f of frames) expect(f.distance).toBeCloseTo(HOME, 6);
+  });
+});
+
+describe('an open floor, seen from the camera', () => {
+  /** Longer than any flight takes. */
+  const THERE = 1600;
+  let free: FreeArea;
+  beforeEach(() => {
+    free = { left: 0.3, top: 0.05, right: 0.95, bottom: 0.9 };
+  });
+
+  const block = (w: number, d: number, x = 200, z = -100): XZ[] => [[x - w / 2, z - d / 2], [x + w / 2, z - d / 2], [x + w / 2, z + d / 2], [x - w / 2, z + d / 2]];
+  const floor = (w: number, d: number, x = 200, z = -100): FloorShot => ({
+    outline: block(w, d, x, z),
+    whole: block(w, d, x, z),
+    y: 75,
+    tall: 1.7,
+    turn: 0,
+    free: () => free,
+  });
+  /** What part of the screen its outline takes up. */
+  const seen = (camera: PerspectiveCamera, outline: readonly XZ[]) => {
+    camera.updateMatrixWorld();
+    const at = outline.flatMap(([x, z]) => [75, 76.7].map(y => new Vector3(x, y, z).project(camera)));
+    const [xs, ys] = [at.map(p => (p.x + 1) / 2), at.map(p => (1 - p.y) / 2)];
+    return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
+  };
+  const fits = (camera: PerspectiveCamera, outline: readonly XZ[]) => {
+    const e = seen(camera, outline);
+    expect(e.left).toBeGreaterThan(free.left - 0.01);
+    expect(e.right).toBeLessThan(free.right + 0.01);
+    expect(e.top).toBeGreaterThan(free.top - 0.01);
+    expect(e.bottom).toBeLessThan(free.bottom + 0.01);
+    // As large as that allows, one way or the other.
+    expect(Math.max((e.right - e.left) / (free.right - free.left), (e.bottom - e.top) / (free.bottom - free.top))).toBeGreaterThan(0.97);
+  };
+  /** The map, with the opening over. */
+  const settled = async () => {
+    const map = await openMap();
+    run(2000);
+    const pose = () => [...map.camera.position.toArray(), ...map.controls().target.toArray()];
+    const isAt = (at: number[]) => pose().forEach((v, i) => expect(v).toBeCloseTo(at[i], 1));
+    return { ...map, pose, isAt };
+  };
+
+  test('flies to all of it, smoothly, and rests there', async () => {
+    const { camera, frames, open } = await settled();
+    const shot = floor(60, 40);
+    const at = [camera.position.clone()];
+    open(shot);
+    for (let ms = 0; ms < THERE; ms += FRAME_MS) {
+      run(FRAME_MS);
+      at.push(camera.position.clone());
+    }
+    fits(camera, shot.outline);
+    const way = at.slice(1).reduce((sum, p, i) => sum + p.distanceTo(at[i]), 0);
+    expect(Math.max(...at.slice(1).map((p, i) => p.distanceTo(at[i]) / way))).toBeLessThan(0.1);
+    const count = frames.length;
+    run(3000);
+    expect(frames.length - count).toBeLessThanOrEqual(2);
+  });
+
+  test('goes back to where the map was when it closes, by way of any other floors', async () => {
+    const { camera, handle, open, pose, isAt } = await settled();
+    act(() => handle.current?.focusBuilding('weldon'));
+    run(THERE);
+    const before = pose();
+    open(floor(60, 40));
+    run(THERE);
+    const next = floor(20, 30, 210, -90);
+    open(next);
+    run(THERE);
+    fits(camera, next.outline);
+    open(null);
+    run(THERE);
+    isAt(before);
+  });
+
+  test('a building chosen on the way back from a floor is seen from where the map was, as at any other time', async () => {
+    const { handle, open, pose, isAt } = await settled();
+    act(() => handle.current?.focusBuilding('weldon'));
+    run(THERE);
+    const there = pose();
+    act(() => handle.current?.resetView());
+    run(THERE);
+    for (const after of [0, 100, 300, 500]) {
+      open(floor(60, 40));
+      run(THERE);
+      open(null);
+      run(after);
+      act(() => handle.current?.focusBuilding('weldon'));
+      run(THERE);
+      isAt(there);
+      act(() => handle.current?.resetView());
+      run(THERE);
+    }
+  });
+
+  test('opened during the opening, it still goes back to the opening view', async () => {
+    for (const before of [0, 2 * FRAME_MS + 200]) {
+      vi.resetModules();
+      const map = await openMap();
+      run(before);
+      map.open(floor(60, 40));
+      run(THERE);
+      fits(map.camera, floor(60, 40).outline);
+      map.open(null);
+      run(THERE);
+      map.camera.position.toArray().forEach((v, i) => expect(v).toBeCloseTo(start.position[i], 1));
+      close();
+    }
+  });
+
+  test('closed half way there, it turns round', async () => {
+    const { open, pose, isAt } = await settled();
+    const before = pose();
+    open(floor(60, 40));
+    run(200);
+    open(null);
+    run(THERE);
+    isAt(before);
+  });
+
+  test('a drag has to wait for the flight to end; then the floor is the reader\'s to move, but not to lose', async () => {
+    const { camera, controls, open, press } = await settled();
+    const shot = floor(60, 40);
+    open(shot);
+    run(100);
+    press();
+    run(THERE);
+    fits(camera, shot.outline);
+    expect(controls().enabled).toBe(true);
+    const whole = camera.position.distanceTo(controls().target);
+    expect(controls().minDistance).toBeLessThan(whole / 2);
+    expect(controls().maxDistance).toBeGreaterThan(whole);
+    expect(controls().maxDistance).toBeLessThan(whole * 2);
+    controls().target.x += 500;
+    camera.position.x += 500;
+    act(() => controls().update());
+    run(5 * FRAME_MS);
+    expect(controls().target.x).toBeLessThan(200 + 30 + 10);
+  });
+
+  test('opens on the part of it that has seats, and all of it is a zoom and a drag away', async () => {
+    const { camera, controls, open } = await settled();
+    const shot = { ...floor(30, 20, 180), whole: block(120, 80) };
+    open(shot);
+    run(THERE);
+    fits(camera, shot.outline);
+    const near = camera.position.distanceTo(controls().target);
+    expect(controls().maxDistance).toBeGreaterThan(near * 3);
+    controls().target.x += 500;
+    camera.position.x += 500;
+    act(() => controls().update());
+    run(5 * FRAME_MS);
+    expect(controls().target.x).toBeGreaterThan(200 + 50);
+    expect(controls().target.x).toBeLessThan(200 + 60 + 10);
+  });
+
+  test('is fitted again when the free part of the map changes, unless the reader has moved it; Reset view always does', async () => {
+    const { camera, handle, open, press, pose } = await settled();
+    const shot = floor(60, 40);
+    open(shot);
+    run(THERE);
+    free = { left: 0.02, top: 0.05, right: 0.98, bottom: 0.45 };
+    act(() => handle.current?.refitFloor());
+    run(THERE);
+    fits(camera, shot.outline);
+
+    press();
+    const held = pose();
+    free = { left: 0.3, top: 0.05, right: 0.95, bottom: 0.9 };
+    act(() => handle.current?.refitFloor());
+    run(THERE);
+    pose().forEach((v, i) => expect(v).toBeCloseTo(held[i], 6));
+    act(() => handle.current?.resetView());
+    run(THERE);
+    fits(camera, shot.outline);
+  });
+
+  test('is fitted again in a window of another size', async () => {
+    const { camera, open, resize } = await settled();
+    const shot = floor(60, 40);
+    open(shot);
+    run(THERE);
+    resize(700, 900);
+    run(THERE);
+    expect(camera.aspect).toBeCloseTo(700 / 900);
+    fits(camera, shot.outline);
+  });
+
+  test('a building chosen meanwhile is where the map is when the floor closes', async () => {
+    const { camera, handle, open } = await settled();
+    open(floor(60, 40, -300, 250));
+    run(THERE);
+    act(() => handle.current?.focusBuilding('weldon'));
+    open(null);
+    run(THERE);
+    const at = new Vector3(200, 24, -100).project(camera);
+    expect(at.x).toBeCloseTo(0, 2);
+    expect(at.y).toBeCloseTo(0, 2);
+  });
+
+  test('with reduced motion it cuts to the floor and back', async () => {
+    page = Object.assign(page, { matchMedia: (q: string) => ({ matches: q === '(prefers-reduced-motion: reduce)' }) });
+    const { camera, open, pose, isAt } = await settled();
+    const before = pose();
+    const shot = floor(60, 40);
+    open(shot);
+    run(3 * FRAME_MS);
+    fits(camera, shot.outline);
+    open(null);
+    run(3 * FRAME_MS);
+    isAt(before);
   });
 });

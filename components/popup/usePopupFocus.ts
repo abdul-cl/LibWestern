@@ -1,6 +1,7 @@
 'use client';
 
 import { type RefObject, useLayoutEffect, useRef } from 'react';
+import { moveFocus } from '@/lib/moveFocus';
 
 /** What an open popup remembers, to put keyboard focus back where it came from. */
 export interface FocusTrail {
@@ -63,6 +64,21 @@ export function leavePopup(trail: FocusTrail, popup: HTMLElement): void {
       if (isLoose(doc)) el?.focus({ preventScroll: true });
     }
   });
+}
+
+/** While one of the building's floors is open the popup is `away`. Back from there, focus is again on what opened the floor. */
+export function useFocusBack(popupRef: RefObject<HTMLElement | null>, away: boolean, shown: boolean): void {
+  const left = useRef<HTMLElement | null>(null);
+  // Before the floor's own panel takes the focus, which it does once it is on the page.
+  useLayoutEffect(() => {
+    const active = document.activeElement as HTMLElement | null;
+    if (away) left.current = popupRef.current?.contains(active) ? active : null;
+  }, [popupRef, away]);
+  useLayoutEffect(() => {
+    if (away || !shown) return;
+    if (isLoose(document)) moveFocus(left.current);
+    left.current = null;
+  }, [away, shown]);
 }
 
 /**

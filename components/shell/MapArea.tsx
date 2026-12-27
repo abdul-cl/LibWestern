@@ -3,7 +3,9 @@
 import { type Ref, useCallback, useEffect } from 'react';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import MapWait from '@/components/intro/MapWait';
+import type { FloorFocus } from '@/components/floor/focus';
 import CampusCanvas, { type CampusHandle } from '@/components/map/CampusCanvas';
+import type { FloorScene } from '@/components/map/floor/scene';
 import MapUnavailable from '@/components/map/MapUnavailable';
 import type { AnchorStore } from '@/lib/map/anchors';
 import type { BuildingSummary } from '@/lib/map/buildings';
@@ -24,6 +26,12 @@ interface Props {
   onHover(id: string | null): void;
   onSelect(id: string | null, touch: boolean): void;
   onGoTo(id: string, touch: boolean): void;
+  /** The open floor and its building's floors (see CampusCanvas). */
+  floor: FloorScene | null;
+  focus: FloorFocus;
+  floors: FloorFocus | null;
+  onFloor(id: string, floor: string): void;
+  onLeaveFloor(): void;
   /** The scene could not start (e.g. no WebGL) and a card has taken its place. */
   onSceneError(): void;
   /** Filled with the camera handle once the scene is up. */
@@ -36,7 +44,8 @@ interface Props {
  * The part of the page the map fills: the 3D scene, or a card if it cannot start. Under the scene is a line for a slow load, which
  * goes when the scene has drawn (intro.css).
  */
-export default function MapArea({ campus, campusError, summaries, anchors, popup, openId, phone, onHover, onSelect, onGoTo, onSceneError, map, ref }: Props) {
+export default function MapArea(props: Props) {
+  const { campus, campusError, summaries, anchors, popup, openId, phone, onHover, onSelect, onGoTo, floor, focus, floors, onFloor, onLeaveFloor, onSceneError, map, ref } = props;
   // With no map on its way, nothing else on the page should keep waiting for it.
   useEffect(() => {
     if (campusError) opening.skip();
@@ -53,6 +62,7 @@ export default function MapArea({ campus, campusError, summaries, anchors, popup
       data-hovered={popup.hoverId ?? ''}
       data-popup={popup.mode}
       data-open={openId ?? ''}
+      data-floor={floor?.now.plan.floor}
       data-buildings={summaries.size}
       data-campus={campus ? 'ready' : campusError ? 'error' : 'loading'}
     >
@@ -77,6 +87,11 @@ export default function MapArea({ campus, campusError, summaries, anchors, popup
             onHover={onHover}
             onSelect={onSelect}
             onGoTo={onGoTo}
+            floor={floor}
+            focus={focus}
+            floors={floors}
+            onFloor={onFloor}
+            onLeaveFloor={onLeaveFloor}
           />
         </ErrorBoundary>
       ) : null}

@@ -1,3 +1,4 @@
+import BookNow from '@/components/place/BookNow';
 import type { Rooms } from '@/components/spots/places';
 import { statusColor } from '@/lib/map/theme';
 
@@ -40,6 +41,11 @@ export default function StudyRooms({ name, rooms }: { name: string; rooms: Rooms
             <th role="columnheader" scope="col">
               Seats
             </th>
+            {rooms.known ? (
+              <th role="columnheader" scope="col" className="sr-only">
+                Booking
+              </th>
+            ) : null}
           </tr>
         </thead>
         <tbody role="rowgroup">
@@ -47,6 +53,7 @@ export default function StudyRooms({ name, rooms }: { name: string; rooms: Rooms
             <tr key={r.id} role="row">
               <th role="rowheader" scope="row" className="spots-table__name">
                 {r.name}
+                {r.onlyFor ? <span className="spots-table__only"> Only for {r.onlyFor}</span> : null}
               </th>
               {rooms.known ? (
                 <>
@@ -61,6 +68,11 @@ export default function StudyRooms({ name, rooms }: { name: string; rooms: Rooms
               <td role="cell" className="spots-table__seats">
                 {r.seats}
               </td>
+              {rooms.known ? (
+                <td role="cell" className="spots-table__book">
+                  {r.bookUrl ? <BookNow name={r.name} url={r.bookUrl} free={r.status === 'Free'} /> : null}
+                </td>
+              ) : null}
             </tr>
           ))}
         </tbody>

@@ -5,6 +5,7 @@ import { PlaceList, PlaceListHeader } from '@/components/mobile/PlaceList';
 import { useMinute } from '@/components/panel/useMinute';
 import { allClosed, type BuildingSummary } from '@/lib/map/buildings';
 import { listSubtitle, placeRows } from '@/lib/mobile/places';
+import { moveFocus } from '@/lib/moveFocus';
 
 export interface PlaceBrowserHandle {
   /** Focuses a place's row; false when it is not rendered (filtered out, or the list is not showing). */
@@ -46,11 +47,11 @@ export default function PlaceBrowser({ summaries, viewsAt, at, loading, error, o
     () => ({
       focusRow(id) {
         const row = list.current?.querySelector<HTMLElement>(`[data-place="${CSS.escape(id)}"]`);
-        row?.focus({ preventScroll: true });
+        moveFocus(row);
         return Boolean(row);
       },
       focusTitle() {
-        title.current?.focus({ preventScroll: true });
+        moveFocus(title.current);
       },
     }),
     [],

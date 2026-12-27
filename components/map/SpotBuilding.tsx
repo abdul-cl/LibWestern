@@ -1,8 +1,9 @@
 'use client';
 
 import { type ThreeEvent, useThree } from '@react-three/fiber';
-import { memo, type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import * as THREE from 'three';
+import type { FloorFocus } from '@/components/floor/focus';
 import type { BuildingSummary } from '@/lib/map/buildings';
 import { stackHeight } from '@/lib/map/geometry';
 import { THEME } from '@/lib/map/theme';
@@ -11,7 +12,7 @@ import FloorStack from './FloorStack';
 import { extrudeFootprint } from './footprint';
 import { EDGE_ANGLE } from './look';
 import { createSpotMover, type Movers, type SpotMotion, type SpotMover, useSpotMotion } from './motion';
-import { slabsOf } from './slabs';
+import { floorAt, slabsOf } from './slabs';
 import { outlineSurface } from './surfaces';
 
 /** What pointer input on a spot building or its marker does (implemented by useSceneRouter). */
@@ -24,8 +25,8 @@ export interface SpotHandlers {
   markerOut(id: string): void;
   /** A tap (or keyboard activation, pointerType 'keyboard') on the building's marker. */
   markerTap(id: string, pointerType: string): void;
-  /** A click on the building: it selects the building if it was a tap (the press barely moved). */
-  click(id: string, e: ThreeEvent<MouseEvent>): void;
+  /** A click on the building: if it was a tap (the press barely moved), it selects the building or opens the `floor` it hit. */
+  click(id: string, e: ThreeEvent<MouseEvent>, floor: string | null): void;
 }
 
 /** Each spot building's live motion by id, for the scene's anchor loop (a pill rides its floor stack up and down). */
@@ -52,6 +53,7 @@ interface Props {
   /** Where this building's motion is registered while it is mounted. */
   motions: SpotMotions;
   movers: Movers;
+  floors: FloorFocus | null;
 }
 
 /** The shapes a building's parts share, freed when it goes. */
@@ -75,7 +77,7 @@ function useShapes(building: CampusBuilding) {
 }
 
 /** A footprint that carries a LibWestern building id: always a study building, with or without live data yet. */
-function SpotBuilding({ id, building, summary, hovered, open, chosen, handlers, motions, movers }: Props) {
+function SpotBuilding({ id, building, summary, hovered, open, chosen, handlers, motions, movers, floors }: Props) {
   const invalidate = useThree(s => s.invalidate);
   const { shell, foot } = useShapes(building);
   const slabs = useMemo(() => slabsOf(building.height, summary), [building.height, summary]);
@@ -107,9 +109,18 @@ function SpotBuilding({ id, building, summary, hovered, open, chosen, handlers, 
     hit.current?.scale.setY(stackHeight(building.height, slabs.length, m.explode));
   });
 
+  // Once the building is chosen, each of its floors is something to point at and open.
+  const pointed = useSyncExternalStore(
+    useCallback(fn => floors?.subscribe(fn) ?? (() => {}), [floors]),
+    () => (open ? (floors?.pointed() ?? null) : null),
+    () => null,
+  );
+  const choice = chosen ? floors : null;
+  const hitFloor = (e: ThreeEvent<PointerEvent | MouseEvent>) => (choice ? floorAt(slabs, summary, mover.motion.explode, e.point.y) : null);
+
   return (
     <group>
-      <FloorStack shell={shell} slabs={slabs} mover={mover} />
+      <FloorStack shell={shell} slabs={slabs} mover={mover} pointed={slabs.length > 1 ? pointed : null} />
       {foot && <Outline geometry={foot} mover={mover} />}
       {/* Never drawn: the one object that takes this building's pointer events. */}
       <mesh
@@ -120,10 +131,20 @@ function SpotBuilding({ id, building, summary, hovered, open, chosen, handlers, 
           e.stopPropagation();
           if (e.nativeEvent.pointerType !== 'touch') handlers.over(id);
         }}
-        onPointerOut={() => handlers.out(id)}
+        onPointerMove={
+          choice
+            ? (e: ThreeEvent<PointerEvent>) => {
+                if (e.nativeEvent.pointerType !== 'touch') choice.point(e.nativeEvent.buttons ? null : hitFloor(e));
+              }
+            : undefined
+        }
+        onPointerOut={() => {
+          choice?.point(null);
+          handlers.out(id);
+        }}
         onClick={(e: ThreeEvent<MouseEvent>) => {
           e.stopPropagation();
-          handlers.click(id, e);
+          handlers.click(id, e, hitFloor(e));
         }}
       />
     </group>

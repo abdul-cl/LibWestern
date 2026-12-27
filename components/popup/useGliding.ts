@@ -66,15 +66,16 @@ export function watchGlide(anchors: AnchorStore, id: string, onSettled: () => vo
 }
 
 /**
- * Whether a camera glide is still bringing the popup's building into place. `glideTo` becoming a number, or another
- * one, is a glide starting; that can also happen to a popup that is already open (a preview whose building is tapped).
+ * Whether the popup has to wait: a camera glide is still bringing its building into place, or the camera is `away` at one
+ * of the building's floors, or on its way back from there. `glideTo` becoming a number, or another one, is a glide
+ * starting; that can also happen to a popup that is already open (a preview whose building is tapped).
  */
-export function useGliding(anchors: AnchorStore, id: string, glideTo: number | null): boolean {
-  const [glide, setGlide] = useState({ to: glideTo, settled: false });
-  if (glide.to !== glideTo) setGlide({ to: glideTo, settled: false });
-  const gliding = glideTo !== null && !glide.settled;
+export function useGliding(anchors: AnchorStore, id: string, glideTo: number | null, away: boolean): boolean {
+  const [glide, setGlide] = useState({ to: glideTo, away, settled: glideTo === null && !away });
+  if (glide.to !== glideTo || glide.away !== away) setGlide({ to: glideTo, away, settled: glideTo === null && !away && !glide.away });
+  const { settled } = glide;
   useLayoutEffect(() => {
-    if (gliding) return watchGlide(anchors, id, () => setGlide({ to: glideTo, settled: true }));
-  }, [anchors, id, glideTo, gliding]);
-  return gliding;
+    if (!settled && !away) return watchGlide(anchors, id, () => setGlide({ to: glideTo, away, settled: true }));
+  }, [anchors, id, glideTo, away, settled]);
+  return !settled;
 }

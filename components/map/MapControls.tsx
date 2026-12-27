@@ -2,12 +2,11 @@
 
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import type { MapControls as ThreeMapControls } from 'three/examples/jsm/controls/MapControls.js';
 import type { ControlSettings } from '@/lib/map/controls';
 import { FrameControls } from './frameControls';
 
 /** The map's camera controls: three's own MapControls, except that update() only asks for the frame that moves the camera. */
-export type MapControlsImpl = ThreeMapControls;
+export type MapControlsImpl = FrameControls;
 
 interface Props {
   /** Where the camera looks at first. */
@@ -32,7 +31,7 @@ interface Listeners {
  * element's inline cursor to 'auto', which would hide the pointer cursor that useCursor puts on the body over a
  * building: whatever was there is put back.
  */
-function attach(controls: ThreeMapControls, element: HTMLElement, on: Listeners): () => void {
+function attach(controls: FrameControls, element: HTMLElement, on: Listeners): () => void {
   const cursor = element.style.cursor;
   controls.connect(element);
   controls.addEventListener('change', on.change);

@@ -1,24 +1,23 @@
-import { act, advance, createRoot, extend, type RootState } from '@react-three/fiber';
+import { act, type RootState } from '@react-three/fiber';
 import { createElement, Fragment } from 'react';
 import * as THREE from 'three';
-import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { createFloorFocus } from '@/components/floor/focus';
 import Ground from '@/components/map/Ground';
 import { paintOf } from '@/components/map/look';
 import type { SpotMotion } from '@/components/map/motion';
 import SceneryBuildings from '@/components/map/SceneryBuildings';
-import { stageEvents, useSceneRouter } from '@/components/map/sceneEvents';
+import { useSceneRouter } from '@/components/map/sceneEvents';
 import StudyBuildings from '@/components/map/StudyBuildings';
 import Sun from '@/components/map/Sun';
 import { useStudyBuildings } from '@/components/map/useStudyBuildings';
 import type { BuildingSummary } from '@/lib/map/buildings';
+import { SLAB_GAP } from '@/lib/map/geometry';
 import { STATUS_COLORS, THEME } from '@/lib/map/theme';
 import type { CampusBuilding, CampusData, XZ } from '@/lib/map/types';
 import type { Estimate, Label } from '@/lib/types';
+import { motion, openStage, setTheStage } from './stage';
 
-// The real scene in R3F, with a stand-in for the WebGL renderer: what it draws is for the browser to show, but when it
-// moves, what it costs at rest, what it frees and what the pointer meets can be tested here.
-
-// Node resolves R3F to its CommonJS build, which brings a second copy of three; the ES build shares ours.
 vi.mock('@react-three/fiber', () => vi.importActual('../../../node_modules/@react-three/fiber/dist/react-three-fiber.esm.js'));
 
 const block = (cx: number, cz: number, half: number): XZ[] => [[cx - half, cz - half], [cx + half, cz - half], [cx + half, cz + half], [cx - half, cz + half]];
@@ -59,86 +58,24 @@ interface View {
 
 const onHover = vi.fn();
 const onSelect = vi.fn();
+const onFloor = vi.fn();
+const floors = createFloorFocus();
 const motions = { current: new Map<string, SpotMotion>() };
 
 function Scene({ summaries, hoveredId, openId, chosenId, shadowMapSize }: View) {
   const { spots } = useStudyBuildings(CAMPUS, summaries);
-  const router = useSceneRouter(onHover, onSelect);
+  const router = useSceneRouter({ onHover, onSelect, onFloor });
   return createElement(
     Fragment,
     null,
     createElement(Sun, { shadowMapSize }),
     createElement(Ground, { campus: CAMPUS, onClick: router.groundClick }),
     createElement(SceneryBuildings, { buildings: CAMPUS.buildings, bounds: CAMPUS.bounds, onClick: router.groundClick }),
-    createElement(StudyBuildings, { spots, summaries, hoveredId, openId, chosenId, handlers: router.handlers, motions }),
+    createElement(StudyBuildings, { spots, summaries, hoveredId, openId, chosenId, handlers: router.handlers, motions, floors }),
   );
 }
 
-const SIZE = { width: 1000, height: 800, top: 0, left: 0 };
-let unmount: () => Promise<void> = async () => {};
-
-async function mount(first: Partial<View> = {}) {
-  let shadowDraws = 0;
-  const canvas = Object.assign(new EventTarget(), { style: {}, getBoundingClientRect: () => SIZE });
-  const shadowMap = { enabled: false, type: 0, autoUpdate: true, needsUpdate: false };
-  const gl = {
-    domElement: canvas,
-    shadowMap,
-    render(scene: THREE.Scene) {
-      scene.updateMatrixWorld();
-      if (shadowMap.autoUpdate || shadowMap.needsUpdate) shadowDraws++;
-      shadowMap.needsUpdate = false;
-    },
-    setPixelRatio() {},
-    setSize() {},
-    dispose() {},
-    forceContextLoss() {},
-    renderLists: { dispose() {} },
-    xr: new EventTarget(),
-  };
-  const root = createRoot(canvas as unknown as HTMLCanvasElement);
-  await root.configure({
-    gl: gl as unknown as THREE.WebGLRenderer,
-    size: SIZE,
-    dpr: 1,
-    frameloop: 'never',
-    shadows: 'percentage',
-    events: stageEvents,
-    camera: { position: [0, 160, 420], fov: 40, near: 3, far: 9000 },
-  });
-  let view: View = { summaries: SUMMARIES, hoveredId: null, openId: null, chosenId: null, shadowMapSize: 4096, ...first };
-  let state!: RootState;
-  const show = async (next: Partial<View> = {}) => {
-    view = { ...view, ...next };
-    await act(async () => {
-      state = root.render(createElement(Scene, view)).getState();
-    });
-  };
-  await show();
-  unmount = () => act(async () => root.unmount());
-
-  let time = 0;
-  /** Runs `count` 60 Hz frames, and says how many of them drew the shadows. */
-  const frames = (count: number): number => {
-    const before = shadowDraws;
-    for (let i = 0; i < count; i++) advance((time += 1 / 60), true, state);
-    return shadowDraws - before;
-  };
-  /** Sends the canvas a pointer event at the place where a point of the campus is on screen. */
-  const point = (type: string, x: number, y: number, z: number, pointerType = 'mouse') => {
-    const at = new THREE.Vector3(x, y, z).project(state.camera);
-    const clientX = ((at.x + 1) / 2) * SIZE.width;
-    const clientY = ((1 - at.y) / 2) * SIZE.height;
-    canvas.dispatchEvent(Object.assign(new Event(type), { clientX, clientY, offsetX: clientX, offsetY: clientY, pointerId: 1, pointerType }));
-  };
-  const click = (x: number, y: number, z: number, pointerType = 'mouse') => {
-    point('pointerdown', x, y, z, pointerType);
-    point('pointerup', x, y, z, pointerType);
-    point('click', x, y, z, pointerType);
-  };
-  frames(1);
-  return { canvas, state: () => state, show, frames, point, click };
-}
+const mount = (first: Partial<View> = {}) => openStage<View>(Scene, { summaries: SUMMARIES, hoveredId: null, openId: null, chosenId: null, shadowMapSize: 4096, ...first });
 
 type Board = THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial | THREE.MeshLambertMaterial[]>;
 
@@ -154,29 +91,12 @@ function boards(state: RootState, i: number): Board[] {
 const materials = (bs: Board[]): THREE.MeshLambertMaterial[] => bs.flatMap(b => b.material);
 const hex = (c: THREE.Color): string => c.getHexString();
 
-/** The visitor asked their system for less motion. */
-let stillness = false;
-
-beforeAll(() => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-  vi.stubGlobal('window', { matchMedia: () => ({ matches: stillness }) });
-  extend(THREE as never);
-});
-
-beforeEach(() => {
-  stillness = false;
-  // R3F still makes a THREE.Clock, which three warns about.
-  const { warn } = console;
-  vi.spyOn(console, 'warn').mockImplementation((...args) => {
-    if (!String(args[0]).startsWith('THREE.Clock')) warn(...args);
-  });
-});
-
-afterEach(async () => {
-  await unmount();
-  vi.restoreAllMocks();
+setTheStage();
+afterEach(() => {
   onHover.mockClear();
   onSelect.mockClear();
+  onFloor.mockClear();
+  floors.point(null);
 });
 
 describe('shadows', () => {
@@ -250,7 +170,7 @@ describe('study buildings', () => {
     expect(explode()).toBeLessThan(0.5);
     frames(60);
     expect(explode()).toBe(1);
-    stillness = true;
+    motion.less = true;
     await show({ openId: null });
     expect(frames(1)).toBe(1); // with their shadows
     expect(explode()).toBe(0);
@@ -278,7 +198,7 @@ describe('study buildings', () => {
   });
 
   test('free the materials they stop using, and their shapes only when they go', async () => {
-    const { state, show } = await mount();
+    const { state, show, close } = await mount();
     const before = boards(state(), 0);
     const freed = vi.fn();
     const shapeFreed = vi.fn();
@@ -290,7 +210,7 @@ describe('study buildings', () => {
     expect(shapeFreed).not.toHaveBeenCalled();
     const after = materials(boards(state(), 0));
     for (const m of after) m.addEventListener('dispose', freed);
-    await unmount();
+    await close();
     expect(freed).toHaveBeenCalledTimes(count + after.length);
     expect(shapeFreed).toHaveBeenCalledTimes(1);
   });
@@ -332,5 +252,56 @@ describe('pointing at the campus', () => {
     expect(onSelect).toHaveBeenLastCalledWith('law', false);
     click(-300, 0, 0); // bare ground
     expect(onSelect).toHaveBeenLastCalledWith(null, false);
+  });
+});
+
+describe('pointing at the floors of a building', () => {
+  // On the south face, towards the camera, half way up each floor with the floors apart (12 m in three, SLAB_GAP between).
+  const face = (i: number): [number, number, number] => [-20, 2 + i * (4 + SLAB_GAP), 30];
+
+  test('once it is chosen, the one under the pointer lights up, and a click opens it', async () => {
+    const { point, click, frames } = await mount({ openId: 'weldon', chosenId: 'weldon' });
+    frames(60);
+    for (const i of [0, 1, 2]) {
+      point('pointermove', ...face(i));
+      expect(floors.pointed()).toBe(`${i + 1}`);
+      click(...face(i));
+      expect(onFloor).toHaveBeenLastCalledWith('weldon', `${i + 1}`);
+    }
+    expect(onSelect).not.toHaveBeenCalled();
+    point('pointermove', -300, 0, 0);
+    expect(floors.pointed()).toBeNull();
+  });
+
+  test('before that, a click anywhere on it chooses it', async () => {
+    const { point, click, frames } = await mount({ hoveredId: 'weldon', openId: 'weldon' }); // a hover preview
+    frames(60);
+    point('pointermove', ...face(1));
+    expect(floors.pointed()).toBeNull();
+    click(...face(1));
+    expect(onSelect).toHaveBeenLastCalledWith('weldon', false);
+    expect(onFloor).not.toHaveBeenCalled();
+  });
+
+  test('a finger opens a floor too, but lights nothing up', async () => {
+    const { point, click, frames } = await mount({ openId: 'weldon', chosenId: 'weldon' });
+    frames(60);
+    point('pointermove', ...face(1), 'touch');
+    expect(floors.pointed()).toBeNull();
+    click(...face(1), 'touch');
+    expect(onFloor).toHaveBeenLastCalledWith('weldon', '2');
+  });
+
+  test('one that is pointed at in the list lights up on the building, and the others hold back', async () => {
+    const { state, frames } = await mount({ openId: 'weldon', chosenId: 'weldon' });
+    frames(60);
+    const light = () => boards(state(), 0).map(b => materials([b]).at(-1)!.color).map(c => c.r + c.g + c.b);
+    const before = light();
+    await act(async () => floors.point('2'));
+    frames(60);
+    expect(light().map((l, i) => Math.sign(l - before[i]))).toEqual([-1, 1, -1]);
+    await act(async () => floors.point(null));
+    frames(60);
+    expect(light()).toEqual(before);
   });
 });

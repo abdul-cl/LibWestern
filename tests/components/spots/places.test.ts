@@ -57,7 +57,7 @@ const NO_DATA: Partial<Estimate> = { percent: null, label: 'Unknown', why: ["Liv
 
 function status(eid: number, blocks: [string, string][]): [number, RoomStatus] {
   const freeBlocks = blocks.map(([start, end]) => ({ start, end }));
-  return [eid, { eid, lid: 1349, name: '', capacity: 6, freeNow: false, freeUntil: null, nextFreeAt: null, freeBlocks, bookUrl: '' }];
+  return [eid, { eid, lid: 1349, name: '', capacity: 6, freeNow: false, freeUntil: null, nextFreeAt: null, freeBlocks, bookUrl: `https://x.test/${eid}` }];
 }
 
 const places = (views: SpotView[], rooms: [number, RoomStatus][] = []): Place[] => buildPlaces(views, at, new Map(rooms));
@@ -214,7 +214,7 @@ describe('study rooms', () => {
     );
     expect(floors).toHaveLength(1);
     expect(rooms).toMatchObject({ count: '2 of 5 free', known: true });
-    expect(rooms?.rows[0]).toEqual({ id: 'room-5', name: 'Study Room 5', seats: '6 seats', status: 'Free', hours: 'Until 8 PM' });
+    expect(rooms?.rows[0]).toEqual({ id: 'room-5', name: 'Study Room 5', seats: '6 seats', status: 'Free', hours: 'Until 8 PM', bookUrl: 'https://x.test/5' });
     expect(rooms?.rows.map(r => [r.name, r.status, r.hours])).toEqual([
       ['Study Room 5', 'Free', 'Until 8 PM'],
       ['Study Room 3', 'Free', 'Until 4:30 PM'],
@@ -222,6 +222,14 @@ describe('study rooms', () => {
       ['Study Room 2', 'Booked', 'Free at 6:30 PM'],
       ['Study Room 1', 'Booked', 'Rest of the day'],
     ]);
+    // Nothing left to book in the last one.
+    expect(rooms?.rows.map(r => r.bookUrl)).toEqual([5, 3, 4, 2, undefined].map(eid => eid && `https://x.test/${eid}`));
+  });
+
+  test('says who a room is for when not everyone may book it', () => {
+    const family = room(1, 'Weldon Family Room', FREE);
+    family.spot.onlyFor = 'people with children';
+    expect(only([floor, family]).rooms?.rows[0].onlyFor).toBe('people with children');
   });
 
   test('without times it still says free or booked', () => {

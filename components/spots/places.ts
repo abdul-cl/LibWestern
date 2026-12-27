@@ -29,6 +29,10 @@ export interface RoomRow {
   status: 'Free' | 'Booked' | 'Closed' | 'Unknown';
   /** When that changes; empty when we don't know. */
   hours: string;
+  /** "people with children", when not everyone may book it. */
+  onlyFor?: string;
+  /** Where to book it, while it still has free time that day. */
+  bookUrl?: string;
 }
 
 export interface Rooms {
@@ -87,15 +91,16 @@ function toFloorRow(v: SpotView): Omit<FloorRow, 'same'> {
 /** A room as it stands at `at`, with its turn in the list: the lower the number, the sooner it comes. */
 function toRoomRow(v: SpotView, at: Date, times: ReadonlyMap<number, RoomStatus>): [RoomRow, number] {
   const { percent, status, why } = v.estimate;
-  const row = { id: v.spot.id, name: nameWithin(v.spot.name, v.building), seats: `${v.spot.seats} seats` };
+  const row = { id: v.spot.id, name: nameWithin(v.spot.name, v.building), seats: `${v.spot.seats} seats`, onlyFor: v.spot.onlyFor };
   if (status === 'closed') return [{ ...row, status: 'Closed', hours: phrase(why) }, Infinity];
   if (percent === null) return [{ ...row, status: 'Unknown', hours: '' }, Infinity];
 
   const found = v.spot.libcal && times.get(v.spot.libcal.eid);
   const { until, next } = found ? roomStatusAt(found, at) : { until: null, next: null };
-  if (percent > 0) return [{ ...row, status: 'Free', hours: until ? `Until ${formatTime(until)}` : '' }, until ? -Date.parse(until) : -Infinity];
+  const bookUrl = until || next ? found?.bookUrl : undefined;
+  if (percent > 0) return [{ ...row, status: 'Free', hours: until ? `Until ${formatTime(until)}` : '', bookUrl }, until ? -Date.parse(until) : -Infinity];
   const hours = next ? `Free at ${formatTime(next)}` : found ? 'Rest of the day' : '';
-  return [{ ...row, status: 'Booked', hours }, next ? Date.parse(next) : Infinity];
+  return [{ ...row, status: 'Booked', hours, bookUrl }, next ? Date.parse(next) : Infinity];
 }
 
 /** As in the popup: the rooms free longest, then the ones that come free soonest, then the rest. */

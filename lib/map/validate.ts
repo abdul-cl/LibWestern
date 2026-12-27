@@ -52,6 +52,7 @@ function isView(v: unknown): boolean {
     optional(s.vibe, x => listOf(x, isStr)) &&
     optional(s.level, isNum) &&
     optional(s.libcal, x => isObj(x) && isNum(x.lid) && isNum(x.eid)) &&
+    optional(s.onlyFor, isStr) &&
     isStr(b.id) &&
     isStr(b.name) &&
     optional(b.shortName, isStr) &&
@@ -60,6 +61,7 @@ function isView(v: unknown): boolean {
     isLabel(e.label) &&
     isConfidence(e.confidence) &&
     listOf(e.why, isStr) &&
+    optional(e.taken, isNum) &&
     optional(e.opensAt, isInstant) &&
     optional(e.closesAt, isInstant)
   );

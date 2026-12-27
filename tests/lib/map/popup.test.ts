@@ -351,25 +351,28 @@ describe('placePopup', () => {
   describe('which side', () => {
     const at = (y: number, last: PopupSide | null, h = 900) => placePopup(on(500, y), { ...size, h }, view, last).side;
 
-    test('above with a comfortable amount of room there, else the roomier side', () => {
-      expect(POPUP_HEIGHT.above).toBe(280);
-      expect(at(302, null)).toBe('above'); // 280 px above, 376 below
-      expect(at(301, null)).toBe('below');
+    test('above, unless it is cramped there and clearly roomier below', () => {
+      expect(at(310, null)).toBe('above'); // 288 px above, 368 below
+      expect(at(309, null)).toBe('below');
+      expect(POPUP_HEIGHT.above).toBe(380);
+      const tall = { ...view, bottom: 1400 };
+      expect(placePopup(on(500, 402), size, tall).side).toBe('above'); // 380 px above, 984 below
+      expect(placePopup(on(500, 401), size, tall).side).toBe('below');
       const low = { ...view, bottom: 300 };
-      expect(placePopup(on(500, 160), size, low).side).toBe('above'); // 138 px above, 126 below
-      expect(placePopup(on(500, 150), size, low).side).toBe('below'); // 128 px above, 136 below
+      expect(placePopup(on(500, 114), size, low).side).toBe('above'); // 92 px above, 172 below
+      expect(placePopup(on(500, 113), size, low).side).toBe('below');
     });
 
     test('an open popup keeps its side until the other is clearly better', () => {
-      expect([at(290, 'above'), at(278, 'above'), at(277, 'above')]).toEqual(['above', 'above', 'below']);
-      expect([at(302, 'below'), at(325, 'below'), at(326, 'below')]).toEqual(['below', 'below', 'above']);
+      expect([at(305, 'above'), at(298, 'above'), at(297, 'above')]).toEqual(['above', 'above', 'below']);
+      expect([at(310, 'below'), at(321, 'below'), at(322, 'below')]).toEqual(['below', 'below', 'above']);
     });
 
     test('a small pan back and forth across the line flips it at most once', () => {
       let side: PopupSide | null = 'above';
       let flips = 0;
       for (let i = 0; i < 40; i++) {
-        const next = at(301 + (i % 2 ? 12 : -12), side);
+        const next = at(309 + (i % 2 ? 11 : -11), side);
         if (next !== side) flips++;
         side = next;
       }

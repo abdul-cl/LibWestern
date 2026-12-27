@@ -17,59 +17,86 @@ import { LIBCAL_ROOMS } from '@/data/rooms.generated';
 //  [Brescia]  see data/hours.ts 'brescia-commons'
 //  [PAB]      https://cateringandconferences.uwo.ca/host-a-conference (atrium tables on the lower level) and
 //             Western Gazette "Unconventional study spots on campus" (students work there between classes)
-// "estimated" seat counts are our own guesses; the Libraries publish totals only (see below).
+// Seat counts (fetched 2026-12-26):
+//  [W-study], [T-study], [ERC] above, and the same page of the Business, Law and Music libraries
+//             (https://www.lib.uwo.ca/business/studyspace.html, /law/, /music/)
+//  [W-plan]   The architects' furniture plans of Weldon's Main floor and Mezzanine, counted seat by seat
+//             https://www.archdaily.com/1009755/weldon-library-revitalization-perkins-and-will
+//  [Space17]  The Libraries' space master plan, 2017: walls and study zones of most floors
+//             https://www.lib.uwo.ca/files/spacemasterplan/spacemasterplan.pdf
+//  [W-tour]   Weldon self-guided tour, August 2026  https://www.lib.uwo.ca/files/weldon/self-guided-tour.pdf
+//  [Impact25] The Libraries' 2024-25 impact report (90 seats in the Silent Study Room)  https://www.lib.uwo.ca/aboutwl/
+//  [USC]      Room plans with a scale  https://westernusc.ca/services/reservations/
+//  [Venues]   Room capacities  https://cateringandconferences.uwo.ca/venues
+//  [IPB]      Room capacities, May 2026  https://www.ipb.uwo.ca/reservations/rental-costs.pdf
+//  [FNB]      Furnished plans and photos  https://www.arch2o.com/fims-and-nursing-building-architects-tillmann-ruth-robinson/
+//  [Thrive21] https://www.uwo.ca/se/thrive/blog/2021/9_underrated_spots_on_campus_.html
+//  [Thrive23] https://www.uwo.ca/se/thrive/blog/2023/my-top-5-study-spots-on-campus.html
+// "official" seat counts are published for that floor or room. "estimated" ones are ours: counted on a plan, a share of a
+// published total, or a guess, as the comments say. Only seats that any Western student can use are counted.
 
 // ---- Library floors ----
 
 const WELDON_FLOORS: Spot[] = [
-  // Weldon total is ~1,100 seats (owner brief / 2021 Libraries notice). Official per-floor figures exist only for the
-  // 3rd (~300 quiet spaces) and 4th (450+ silent spaces) [W-study]; the other four floors share the remaining ~350 (estimated).
-  // No Weldon floor is closed (owner, 2026-12-16).
+  // The Libraries count over 900 conversation-friendly spaces on several floors, around 300 quiet ones on the 3rd and over
+  // 450 silent ones on the 4th [W-study]. The 900 are split by the furniture plans of the Main floor (450) and Mezzanine (170)
+  // [W-plan] and by floor area for the rest: Ground 110 and 2nd 170. The 300 take in the 3rd floor's inner study room, where
+  // talking is fine: its window bays and corners have room for no more than about 130 seats [Space17].
+  // The Main floor also has the Silent Study Room, 90 seats, open since December 2024 [Impact25].
+  // No Weldon floor is closed (owner, 2026-12-16). The 5th is left out: it has been the staff floor since 2021, and neither
+  // [W-study] nor [W-tour] offers seats there.
   // floorWeight: the ground/main floors are the entrance and social floors, so they fill first; the silent 4th fills last.
   { id: 'weldon-ground', name: 'Weldon Ground Floor', buildingId: 'weldon', floor: 'Ground', level: 0, kind: 'library-floor', seats: 110, seatsSource: 'estimated', noise: 'social', amenities: ['outlets', 'computers'], profile: 'big-library', floorWeight: 1.1, confidence: 'low', tip: 'Talking is fine along the main path. The Map and Data Centre has quiet study tables.', vibe: ['group-friendly'] },
-  { id: 'weldon-main', name: 'Weldon Main Floor', buildingId: 'weldon', floor: 'Main', level: 1, kind: 'library-floor', seats: 110, seatsSource: 'estimated', noise: 'social', amenities: ['outlets', 'computers', 'printing'], profile: 'big-library', floorWeight: 1.1, confidence: 'low', tip: 'Entrance floor with couches, booths and long divided study tables. Talking is fine here.', vibe: ['group-friendly'] },
-  { id: 'weldon-mezzanine', name: 'Weldon Mezzanine', buildingId: 'weldon', floor: 'Mezzanine', level: 1.5, kind: 'library-floor', seats: 50, seatsSource: 'estimated', noise: 'social', amenities: ['outlets'], profile: 'big-library', floorWeight: 1.0, confidence: 'low', tip: 'Banquette seating, next to the bookable group rooms.' },
-  { id: 'weldon-2', name: 'Weldon 2nd Floor', buildingId: 'weldon', floor: '2nd', level: 2, kind: 'library-floor', seats: 80, seatsSource: 'estimated', noise: 'social', amenities: ['outlets'], profile: 'big-library', floorWeight: 1.0, confidence: 'low', tip: 'Conversation-friendly tables and long study tables.' },
-  { id: 'weldon-3', name: 'Weldon 3rd Floor', buildingId: 'weldon', floor: '3rd', level: 3, kind: 'library-floor', seats: 300, seatsSource: 'official', noise: 'quiet', amenities: ['outlets'], profile: 'quiet-library', floorWeight: 0.95, confidence: 'medium', tip: 'Quiet zone, so keep your phone on vibrate and music in headphones. Talking is fine in the inner study room.' },
-  { id: 'weldon-4', name: 'Weldon 4th Floor', buildingId: 'weldon', floor: '4th', level: 4, kind: 'library-floor', seats: 450, seatsSource: 'official', noise: 'silent', amenities: ['outlets'], profile: 'quiet-library', floorWeight: 0.9, confidence: 'medium', tip: 'Silent floor, no talking at all. Over 450 carrels and study tables.' },
+  { id: 'weldon-main', name: 'Weldon Main Floor', buildingId: 'weldon', floor: 'Main', level: 1, kind: 'library-floor', seats: 540, seatsSource: 'estimated', noise: 'social', amenities: ['outlets', 'computers', 'printing'], profile: 'big-library', floorWeight: 1.1, confidence: 'medium', tip: 'Entrance floor with booths, couches and long divided tables, where talking is fine. The Silent Study Room, behind the glass wall across from the wooden stairs, has 90 more seats.', vibe: ['group-friendly'] },
+  { id: 'weldon-mezzanine', name: 'Weldon Mezzanine', buildingId: 'weldon', floor: 'Mezzanine', level: 1.5, kind: 'library-floor', seats: 170, seatsSource: 'estimated', noise: 'social', amenities: ['outlets'], profile: 'big-library', floorWeight: 1.0, confidence: 'medium', tip: 'Window tables, couch booths and a counter over the Great Hall, next to the bookable group rooms. One of the most popular areas.' },
+  { id: 'weldon-2', name: 'Weldon 2nd Floor', buildingId: 'weldon', floor: '2nd', level: 2, kind: 'library-floor', seats: 170, seatsSource: 'estimated', noise: 'social', amenities: ['outlets'], profile: 'big-library', floorWeight: 1.0, confidence: 'low', tip: 'Conversation-friendly tables for four, some of them along a wall with outlets.' },
+  { id: 'weldon-3', name: 'Weldon 3rd Floor', buildingId: 'weldon', floor: '3rd', level: 3, kind: 'library-floor', seats: 300, seatsSource: 'estimated', noise: 'quiet', amenities: ['outlets'], profile: 'quiet-library', floorWeight: 0.95, confidence: 'medium', tip: 'Quiet zone, so keep your phone on vibrate and music in headphones. Talking is fine in the inner study room.' },
+  { id: 'weldon-4', name: 'Weldon 4th Floor', buildingId: 'weldon', floor: '4th', level: 4, kind: 'library-floor', seats: 450, seatsSource: 'official', noise: 'silent', amenities: ['outlets'], profile: 'quiet-library', floorWeight: 0.9, confidence: 'medium', tip: 'Silent floor, no talking at all. Over 450 seats at carrels and study tables.' },
 ];
 
-// Taylor: "about 1,000 individual and group study spaces across all levels" [T-study] (the brief's 1,300 is the older
-// 2021 figure). The per-floor split is our estimate and sums to ~1,000.
+// Taylor: "1,000 individual and group study spaces" on all levels [T-study] (the brief's 1,300 is the older 2021 figure).
+// The split is ours, by the area each floor gives to seats on the plans [Space17]. The six stack levels are nearly all
+// shelves: a row of tables along the outer wall is what the photos show, and that wall has windows on all but the lowest.
 // floorWeight: the Main floor (entrance, cafe next door) is busiest; silent carrel floors and upper stacks fill later.
+// No food claim: the Libraries set food rules zone by zone (lib.uwo.ca/policies/foodpolicy.html), and [Thrive23] says Taylor
+// has a no-food policy, with tables to eat at outside it.
 const TAYLOR_FLOORS: Spot[] = [
-  { id: 'taylor-lower-ground', name: 'Taylor Lower Ground', buildingId: 'taylor', floor: 'Lower Ground', level: -1, kind: 'library-floor', seats: 110, seatsSource: 'estimated', noise: 'silent', amenities: ['outlets'], profile: 'quiet-library', floorWeight: 0.9, confidence: 'low', tip: 'Silent floor with carrels that have outlets and built-in lamps.' },
-  { id: 'taylor-ground', name: 'Taylor Ground Floor', buildingId: 'taylor', floor: 'Ground', level: 0, kind: 'library-floor', seats: 220, seatsSource: 'estimated', noise: 'quiet', amenities: ['outlets', 'whiteboards'], profile: 'big-library', floorWeight: 1.0, confidence: 'low', tip: 'Silent carrels on one side; the Collaborative Learning Centre is conversation-friendly.' },
-  { id: 'taylor-main', name: 'Taylor Main Floor', buildingId: 'taylor', floor: 'Main', level: 1, kind: 'library-floor', seats: 190, seatsSource: 'estimated', noise: 'social', amenities: ['outlets', 'computers', 'printing', 'food-allowed'], profile: 'big-library', floorWeight: 1.1, confidence: 'low', tip: 'Tables, comfy chairs and booths; Einstein\'s Cafe is right outside.', vibe: ['food-nearby', 'group-friendly'] },
+  { id: 'taylor-lower-ground', name: 'Taylor Lower Ground', buildingId: 'taylor', floor: 'Lower Ground', level: -1, kind: 'library-floor', seats: 370, seatsSource: 'estimated', noise: 'silent', amenities: ['outlets'], profile: 'quiet-library', floorWeight: 0.9, confidence: 'low', tip: 'Silent floor with carrels that have outlets and built-in lamps.' },
+  { id: 'taylor-ground', name: 'Taylor Ground Floor', buildingId: 'taylor', floor: 'Ground', level: 0, kind: 'library-floor', seats: 320, seatsSource: 'estimated', noise: 'silent', amenities: ['outlets', 'whiteboards'], profile: 'big-library', floorWeight: 1.0, confidence: 'low', tip: 'Silent carrels and tables. Only the Collaborative Learning Centre is conversation-friendly.' },
+  { id: 'taylor-main', name: 'Taylor Main Floor', buildingId: 'taylor', floor: 'Main', level: 1, kind: 'library-floor', seats: 220, seatsSource: 'estimated', noise: 'social', amenities: ['outlets', 'computers', 'printing'], profile: 'big-library', floorWeight: 1.1, confidence: 'low', tip: 'Tables, comfy chairs and booths; Einstein\'s Cafe is right outside.', vibe: ['food-nearby', 'group-friendly'] },
   ...[1, 2, 3, 4, 5, 6].map<Spot>((n) => ({
     id: `taylor-${n}`,
     name: `Taylor Stacks ${n}`,
     buildingId: 'taylor',
     floor: `Stacks ${n}`,
-    level: n + 1, // assumes Stacks N sits one level above Stacks N-1 over the Main floor
+    // A tower of low levels beside the rest: 1 is just below the Ground floor, 3 is level with Main. Listed together above it.
+    level: n + 1,
     kind: 'library-floor',
-    seats: 80,
+    seats: 15,
     seatsSource: 'estimated',
     noise: 'quiet',
-    amenities: ['outlets', 'natural-light'],
+    amenities: n === 1 ? ['outlets'] : ['outlets', 'natural-light'],
     profile: 'quiet-library',
     floorWeight: 0.9,
     confidence: 'low',
-    tip: n === 1 || n === 5 || n === 6 ? 'Quiet zone with tables by the windows and reading nooks.' : 'Quiet zone with larger tables between the shelves, often overlooked.',
-    vibe: ['sunny'],
+    tip:
+      n === 1 ? 'Quiet zone with group tables and a reading nook.' : n > 4 ? 'Quiet zone with tables by the windows and a reading nook.' : 'Quiet zone with larger tables by the windows, often overlooked.',
+    vibe: n === 1 ? undefined : ['sunny'],
   })),
 ];
 
 // Business (Bud Johnston Library, in the Ivey building): the Libraries' accessibility page says main + 2nd floor;
-// LibCal calls the room level the mezzanine. We use "Mezzanine" to match LibCal. Seat counts are estimates.
-// Law, Music and Education: one public floor each [A11y]. Seat counts estimated. Archives (lid 2994): the ARCC reading
-// room is for consulting archival material, not general study seating, so it has no spot (see tests).
+// LibCal calls the room level the mezzanine. We use "Mezzanine" to match LibCal. 180 seats are published for both floors,
+// 16 of them in the rooms.
+// Law, Music and Education: one public floor each [A11y]. Law's 270 published seats include the stacks above and below.
+// Archives (lid 2994): the ARCC reading room is for consulting archival material, not general study seating, so it has no
+// spot (see tests).
 const SMALL_LIBRARIES: Spot[] = [
-  { id: 'business-main', name: 'Business Library Main Floor', buildingId: 'business', floor: 'Main', level: 1, kind: 'library-floor', seats: 70, seatsSource: 'estimated', noise: 'quiet', amenities: ['outlets', 'computers', 'natural-light'], profile: 'small-library', confidence: 'low', tip: 'Small, cozy and bright, and open to all Western students. Busier by day and calmer in the evening.', vibe: ['cozy', 'sunny'] }, // sources: Ivey26, Thrive25
-  { id: 'business-mezzanine', name: 'Business Library Mezzanine', buildingId: 'business', floor: 'Mezzanine', level: 2, kind: 'library-floor', seats: 60, seatsSource: 'estimated', noise: 'quiet', amenities: ['outlets', 'whiteboards'], profile: 'small-library', floorWeight: 0.95, confidence: 'low', tip: 'Extra study space plus the bookable group rooms.', vibe: ['cozy'] },
-  { id: 'law-2', name: 'Law Library', buildingId: 'law', floor: '2nd', level: 2, kind: 'library-floor', seats: 120, seatsSource: 'estimated', noise: 'quiet', amenities: ['outlets'], profile: 'small-library', confidence: 'low', gem: true, tip: 'Often nearly empty, low noise, spiral staircase to the stacks.', vibe: ['cozy'] }, // sources: Ivey23
-  { id: 'music-2', name: 'Music Library', buildingId: 'music', floor: '2nd', level: 2, kind: 'library-floor', seats: 60, seatsSource: 'estimated', noise: 'quiet', amenities: ['outlets', 'natural-light'], profile: 'small-library', confidence: 'low', tip: 'Calm room in Talbot College with big windows over the greenery.', vibe: ['sunny', 'cozy'] }, // sources: Thrive25
-  { id: 'education-ground', name: 'Education Resource Centre', buildingId: 'education', floor: 'Ground', level: 0, kind: 'library-floor', seats: 12, seatsSource: 'estimated', noise: 'quiet', amenities: ['outlets', 'computers'], profile: 'small-library', confidence: 'low', tip: 'Quiet space for about 12 people, with a computer station. There is more seating down the hall.' }, // sources: ERC
+  { id: 'business-main', name: 'Business Library Main Floor', buildingId: 'business', floor: 'Main', level: 1, kind: 'library-floor', seats: 100, seatsSource: 'estimated', noise: 'quiet', amenities: ['outlets', 'computers', 'natural-light'], profile: 'small-library', confidence: 'low', tip: 'Small, cozy and bright, and open to all Western students. Busier by day and calmer in the evening.', vibe: ['cozy', 'sunny'] }, // sources: Ivey26, Thrive25
+  { id: 'business-mezzanine', name: 'Business Library Mezzanine', buildingId: 'business', floor: 'Mezzanine', level: 2, kind: 'library-floor', seats: 65, seatsSource: 'estimated', noise: 'silent', amenities: ['outlets', 'whiteboards'], profile: 'small-library', floorWeight: 0.95, confidence: 'low', tip: 'Silent desks with lamps over the main floor, plus the bookable group rooms.', vibe: ['cozy'] },
+  { id: 'law-2', name: 'Law Library', buildingId: 'law', floor: '2nd', level: 2, kind: 'library-floor', seats: 190, seatsSource: 'estimated', noise: 'social', amenities: ['outlets', 'computers'], profile: 'small-library', confidence: 'low', gem: true, tip: 'Talking is fine here, though students describe it as very quiet and often nearly empty. A spiral staircase leads to the stacks, which are a quiet zone.', vibe: ['cozy'] }, // sources: Ivey23
+  { id: 'music-2', name: 'Music Library', buildingId: 'music', floor: '2nd', level: 2, kind: 'library-floor', seats: 80, seatsSource: 'official', noise: 'social', amenities: ['outlets', 'computers', 'natural-light'], profile: 'small-library', confidence: 'medium', tip: 'A bright room in Talbot College with big windows over the greenery. Talking is fine at the tables; the back room and the desks behind the stacks are quiet.', vibe: ['sunny', 'cozy'] }, // sources: Thrive25
+  { id: 'education-ground', name: 'Education Resource Centre', buildingId: 'education', floor: 'Ground', level: 0, kind: 'library-floor', seats: 12, seatsSource: 'official', noise: 'quiet', amenities: ['computers', 'natural-light'], profile: 'small-library', confidence: 'medium', tip: 'Quiet space for about 12 people, with a computer station. There is more seating down the hall.' }, // sources: ERC
 ];
 
 // ---- Bookable LibCal rooms (derived from LIBCAL_ROOMS; floors confirmed on each room's LibCal page, 2026-12-16) ----
@@ -87,6 +114,15 @@ const ROOM_FLOOR: Record<number, string> = {
   22796: 'Mezzanine', 22797: 'Mezzanine', 22798: 'Mezzanine', 22799: 'Mezzanine', 23237: 'Mezzanine', 23621: 'Mezzanine',
   9358: '2nd', 9360: '2nd', 9361: '2nd', 9362: '2nd', 9363: '2nd',
   34298: '3rd', 34299: '4th',
+};
+
+// Rooms that not everyone may book, as their LibCal pages say (checked 2026-12-26).
+const ROOM_ONLY_FOR: Record<number, string> = {
+  // "This room is only bookable by graduate students registered to access the Graduate Student Commons."
+  35267: 'Graduate Student Commons members',
+  35268: 'Graduate Student Commons members',
+  // "This room is only available to current Western students, faculty, and researchers with children."
+  23621: 'people with children',
 };
 
 const ROOM_BUILDING: Record<number, { id: string; short: string; profile: Spot['profile'] }> = {
@@ -115,6 +151,7 @@ function roomSpot(r: LibcalRoom): Spot {
     amenities: ['outlets'], // every room's LibCal page lists power (checked 2026-12-22)
     profile: b.profile,
     libcal: { lid: r.lid, eid: r.eid },
+    onlyFor: ROOM_ONLY_FOR[r.eid],
     confidence: 'high',
     groupMax: r.capacity,
   };
@@ -123,10 +160,11 @@ function roomSpot(r: LibcalRoom): Spot {
 const ROOMS: Spot[] = LIBCAL_ROOMS.map(roomSpot);
 
 // ---- Affiliate colleges (estimated; no live data) ----
+// King's main floor: 76 study stations, 24 reading chairs and 12 computers were announced when it reopened in November 2022.
 
 const AFFILIATES: Spot[] = [
-  { id: 'huron-library', name: 'Huron Library', buildingId: 'huron', floor: 'Main', kind: 'library-floor', seats: 100, seatsSource: 'estimated', noise: 'quiet', amenities: ['outlets'], profile: 'small-library', confidence: 'low', gem: true, tip: 'Hard to find, with a cozy old-world feel. The Reading Room tables and upper stacks have outlets.', vibe: ['cozy'], groupMax: 6 }, // sources: Thrive25, Huron
-  { id: 'kings-ground', name: "King's Main Floor", buildingId: 'kings', floor: 'Main', kind: 'library-floor', seats: 90, seatsSource: 'estimated', noise: 'social', amenities: ['outlets', 'food-allowed'], profile: 'small-library', confidence: 'low', gem: true, tip: 'Collaborative floor with group rooms. Lidded drinks and snacks are fine, and there is a small cafe nearby.', vibe: ['group-friendly', 'food-nearby'], groupMax: 8 }, // sources: Kings, Thrive25
+  { id: 'huron-library', name: 'Huron Library', buildingId: 'huron', floor: 'Main', kind: 'library-floor', seats: 100, seatsSource: 'estimated', noise: 'quiet', amenities: ['outlets'], profile: 'small-library', confidence: 'low', gem: true, tip: 'Hard to find, with a cozy old-world feel. The Reading Room is quiet and has outlets at its tables; the Huron Commons next to it is for working together.', vibe: ['cozy'], groupMax: 6 }, // sources: Thrive25, Huron
+  { id: 'kings-ground', name: "King's Main Floor", buildingId: 'kings', floor: 'Main', kind: 'library-floor', seats: 110, seatsSource: 'estimated', noise: 'social', amenities: ['outlets', 'computers', 'food-allowed'], profile: 'small-library', confidence: 'low', gem: true, tip: 'Collaborative floor with group rooms. Lidded drinks and snacks are fine, and there is a small cafe nearby.', vibe: ['group-friendly', 'food-nearby'], groupMax: 8 }, // sources: Kings, Thrive25
   { id: 'kings-upstairs', name: "King's Upstairs Silent Study", buildingId: 'kings', floor: '2nd', level: 2, kind: 'library-floor', seats: 80, seatsSource: 'estimated', noise: 'silent', amenities: ['outlets', 'natural-light'], profile: 'small-library', confidence: 'low', gem: true, tip: 'Silent study reading rooms upstairs. A good fallback when main campus is full.', vibe: ['cozy'] }, // sources: Kings, Thrive25
   { id: 'brescia-library', name: 'Brescia Common Spaces', buildingId: 'brescia', floor: 'Main', kind: 'informal', seats: 80, seatsSource: 'estimated', noise: 'quiet', amenities: [], profile: 'faculty-lounge', confidence: 'low', tip: 'The old Beryl Ivey Library is now Western International College. Western students can use its common spaces on weekdays.' }, // sources: Brescia
 ];
@@ -134,28 +172,33 @@ const AFFILIATES: Spot[] = [
 // ---- Informal spots. confidence 'low' (estimated seats) unless noted. ----
 
 const INFORMAL: Spot[] = [
-  { id: 'ucc-atrium', name: 'UCC Atrium and Concourse', buildingId: 'ucc', floor: 'Main', level: 1, kind: 'informal', seats: 200, seatsSource: 'estimated', noise: 'social', amenities: ['food-allowed', 'outlets'], profile: 'student-centre', confidence: 'low', tip: 'Loud and central, with the food court and the Spoke right here.', vibe: ['food-nearby', 'group-friendly'], groupMax: 8 },
+  { id: 'ucc-atrium', name: 'UCC Atrium and Mustang Lounge', buildingId: 'ucc', floor: 'Main', level: 1, kind: 'informal', seats: 175, seatsSource: 'estimated', noise: 'social', amenities: ['food-allowed', 'outlets'], profile: 'student-centre', confidence: 'low', tip: 'Loud and central, with the food court and the Spoke right here. Most of the seats are in Mustang Lounge; the atrium has a long bench.', vibe: ['food-nearby', 'group-friendly'], groupMax: 8 }, // sources: USC (about 150 in Mustang Lounge East by area, 25 on the bench)
   { id: 'ucc-3rd', name: 'UCC 3rd Floor', buildingId: 'ucc', floor: '3rd', level: 3, kind: 'informal', seats: 120, seatsSource: 'estimated', noise: 'quiet', amenities: ['outlets', 'food-allowed'], profile: 'student-centre', confidence: 'low', gem: true, tip: 'Quiet seating on the third floor of the student centre, with outlets and food allowed.' }, // sources: Ivey26 describes it as open 24/7, but the USC lists building hours of 6am-8pm weekdays, so the building hours apply (no 24/7 claim in the tip, no late-night vibe)
-  { id: 'ucc-mustang-lounge', name: 'Mustang Lounge', buildingId: 'ucc', floor: '2nd', level: 2, kind: 'informal', seats: 80, seatsSource: 'estimated', noise: 'quiet', amenities: ['outlets', 'food-allowed'], profile: 'student-centre', confidence: 'low', gem: true, tip: 'Head to the top level. It is usually quieter and often has open seats.', vibe: ['cozy', 'food-nearby'] }, // sources: Thrive25
-  { id: 'ssc-basement', name: 'Social Science Basement', buildingId: 'ssc', floor: 'Basement', level: -1, kind: 'informal', seats: 150, seatsSource: 'estimated', noise: 'quiet', amenities: ['outlets', 'food-allowed'], profile: 'faculty-lounge', confidence: 'low', gem: true, tip: 'Dim, brick-walled and roomy enough to pace; vending machines nearby.', groupMax: 4 }, // sources: Ivey26
+  { id: 'ucc-mustang-lounge', name: 'UCC 2nd Floor Lounges', buildingId: 'ucc', floor: '2nd', level: 2, kind: 'informal', seats: 80, seatsSource: 'estimated', noise: 'quiet', amenities: ['outlets', 'food-allowed'], profile: 'student-centre', confidence: 'low', gem: true, tip: 'The upper level of Mustang Lounge, the couches of the Fireplace Lounge, and Club Space 260 when nobody has booked it. Usually quieter than downstairs, and often has open seats.', vibe: ['cozy', 'food-nearby'] }, // sources: Thrive25, Thrive21, USC
+  { id: 'ssc-basement', name: 'Social Science Basement', buildingId: 'ssc', floor: 'Basement', level: -1, kind: 'informal', seats: 50, seatsSource: 'estimated', noise: 'quiet', amenities: ['outlets', 'food-allowed'], profile: 'faculty-lounge', confidence: 'low', gem: true, tip: 'Dim, brick-walled and roomy enough to pace; vending machines nearby. Social Science undergraduates also have Reading Room 1051, with about 100 seats.', groupMax: 4 }, // sources: Ivey26
   { id: 'somerville-house', name: 'Somerville House Lounge', buildingId: 'somerville', floor: 'Main', level: 1, kind: 'informal', seats: 90, seatsSource: 'estimated', noise: 'social', amenities: [], profile: 'faculty-lounge', confidence: 'low', tip: 'A social lounge where it is easy to get distracted. Better for company than deep focus.', vibe: ['group-friendly'] }, // sources: Ivey26
   // No published source. Access outside business hours may be limited.
   { id: 'wirb-atrium', name: 'WIRB Atrium', buildingId: 'wirb', floor: 'Main', level: 1, kind: 'informal', seats: 60, seatsSource: 'estimated', noise: 'quiet', amenities: ['natural-light'], profile: 'faculty-lounge', confidence: 'low', gem: true, tip: 'Atrium seating in the research building on the north side of campus.', vibe: ['sunny'] },
-  { id: 'pab-lounge', name: 'Physics Atrium', buildingId: 'pab', floor: 'Lower level', level: 0, kind: 'informal', seats: 40, seatsSource: 'estimated', noise: 'quiet', amenities: [], profile: 'faculty-lounge', confidence: 'low', gem: true, tip: 'Tables and chairs in the Physics and Astronomy atrium. Usually quiet between classes.', groupMax: 5 }, // sources: PAB
+  { id: 'pab-lounge', name: 'Physics Atrium', buildingId: 'pab', floor: 'Lower level', level: 0, kind: 'informal', seats: 50, seatsSource: 'estimated', noise: 'quiet', amenities: [], profile: 'faculty-lounge', confidence: 'low', gem: true, tip: 'Couches along the stone walls and two long high tables, all under a glass roof. Usually very quiet.', groupMax: 5 }, // sources: PAB, Venues, Thrive23
+  { id: 'pab-upper-atrium', name: 'Physics Upper Atrium', buildingId: 'pab', floor: 'Main', level: 1, kind: 'informal', seats: 40, seatsSource: 'estimated', noise: 'quiet', amenities: ['natural-light'], profile: 'faculty-lounge', confidence: 'low', gem: true, tip: 'Couches along the edge that looks down into the lower atrium, and tables behind them. Usually very quiet.', vibe: ['sunny'], groupMax: 4 }, // sources: Venues, Thrive23
   // No published source for the Spencer or Rec Centre seating, so neither claims outlets or whiteboards.
   { id: 'spencer-lounge', name: 'Spencer Eng Lounge', buildingId: 'spencer', floor: 'Main', level: 1, kind: 'informal', seats: 70, seatsSource: 'estimated', noise: 'social', amenities: [], profile: 'faculty-lounge', confidence: 'low', tip: 'Informal seating where engineering students hang out.', vibe: ['group-friendly'], groupMax: 6 },
   { id: 'thompson-atrium', name: 'Thompson Eng Atrium', buildingId: 'thompson', floor: 'Main', level: 1, kind: 'informal', seats: 100, seatsSource: 'estimated', noise: 'social', amenities: ['outlets', 'food-allowed', 'natural-light'], profile: 'faculty-lounge', confidence: 'low', tip: 'Busy with engineering students but bright, with a food court nearby.', vibe: ['sunny', 'food-nearby'] }, // sources: Ivey23
   { id: 'ivey-atrium', name: 'Ivey Atrium', buildingId: 'ivey', floor: 'Main', level: 1, kind: 'informal', seats: 150, seatsSource: 'estimated', noise: 'social', amenities: ['outlets', 'food-allowed'], profile: 'faculty-lounge', confidence: 'low', tip: 'Open seating inside the Ivey Building, right by the Business Library.', vibe: ['group-friendly'], groupMax: 8 },
   { id: 'sei-atrium', name: 'SEI Grand Hall', buildingId: 'sei', floor: 'Main', level: 1, kind: 'informal', seats: 150, seatsSource: 'estimated', noise: 'social', amenities: ['outlets', 'natural-light', 'food-allowed'], profile: 'faculty-lounge', confidence: 'low', gem: true, tip: 'Floor-to-ceiling windows, bright mornings, sunset views to the west. Popular seats fill by mid-morning.', vibe: ['sunny', 'food-nearby'] }, // sources: Ivey26, Thrive25
   { id: 'rec-centre-lounge', name: 'Rec Centre Lounge', buildingId: 'rec-centre', floor: 'Main', level: 1, kind: 'informal', seats: 60, seatsSource: 'estimated', noise: 'social', amenities: ['food-allowed'], profile: 'student-centre', confidence: 'low', tip: 'Casual seating in the Western Student Recreation Centre.', vibe: ['group-friendly'] },
-  { id: 'fims-nursing-stairs', name: 'FIMS & Nursing Staircase Nook', buildingId: 'fims-nursing', floor: '2nd', level: 2, kind: 'informal', seats: 20, seatsSource: 'estimated', noise: 'silent', amenities: ['natural-light'], profile: 'faculty-lounge', confidence: 'low', gem: true, tip: 'Climb the grand staircases to a secluded corner by the graduate space, with a railing over the atrium.', vibe: ['cozy', 'sunny'], groupMax: 2 }, // sources: Ivey23
+  { id: 'fims-nursing-atrium', name: 'FIMS & Nursing Atrium', buildingId: 'fims-nursing', floor: '1st', level: 1, kind: 'informal', seats: 40, seatsSource: 'estimated', noise: 'social', amenities: ['natural-light'], profile: 'faculty-lounge', confidence: 'low', gem: true, tip: 'Round tables and a high table in a tall, bright atrium, often bustling in term. There is no food in the building.', vibe: ['sunny'], groupMax: 4 }, // sources: FNB, Ivey23
+  { id: 'fims-nursing-2', name: 'FIMS & Nursing 2nd Floor', buildingId: 'fims-nursing', floor: '2nd', level: 2, kind: 'informal', seats: 40, seatsSource: 'estimated', noise: 'social', amenities: ['natural-light'], profile: 'faculty-lounge', confidence: 'low', gem: true, tip: 'A counter and small tables along the railing over the atrium, benches by the classrooms, and armchairs at the north entrance.', vibe: ['sunny'], groupMax: 2 }, // sources: FNB
+  { id: 'fims-nursing-stairs', name: 'FIMS & Nursing Staircase Nook', buildingId: 'fims-nursing', floor: '3rd', level: 3, kind: 'informal', seats: 30, seatsSource: 'estimated', noise: 'quiet', amenities: ['natural-light'], profile: 'faculty-lounge', confidence: 'low', gem: true, tip: 'Climb the grand staircases to a quiet, secluded corner outside the graduate space, with a railing over the atrium.', vibe: ['cozy', 'sunny'], groupMax: 2 }, // sources: Ivey23, FNB
   // Lecture halls: large rooms students use to study when no class is scheduled. We have no published schedule data, so
-  // availability is a guess: all are low confidence, estimated seats, default-academic hours (approximate).
+  // availability is a guess: all are low confidence, with default-academic hours (approximate).
   // Which halls to list is our own pick of well-known big halls in these buildings (not verified against a source).
-  { id: 'nsc-lecture-halls', name: 'Natural Sciences Lecture Halls', buildingId: 'nsc', floor: 'Main', level: 1, kind: 'informal', seats: 150, seatsSource: 'estimated', noise: 'quiet', amenities: [], profile: 'lecture-hall', confidence: 'low', gem: true, tip: 'Only usable when no class is scheduled, so check the door schedule first. Taylor Library is attached to this building.' },
-  { id: 'middlesex-lecture-halls', name: 'Middlesex Lecture Halls', buildingId: 'middlesex', floor: 'Main', level: 1, kind: 'informal', seats: 150, seatsSource: 'estimated', noise: 'quiet', amenities: [], profile: 'lecture-hall', confidence: 'low', gem: true, tip: 'Only usable when no class is scheduled, so check the door schedule first.' },
-  { id: 'ssc-lecture-halls', name: 'Social Science Lecture Halls', buildingId: 'ssc', floor: '2nd', level: 2, kind: 'informal', seats: 150, seatsSource: 'estimated', noise: 'quiet', amenities: [], profile: 'lecture-hall', confidence: 'low', gem: true, tip: 'Only usable when no class is scheduled, so check the door schedule first.' },
-  { id: 'pab-lecture-halls', name: 'Physics Lecture Halls', buildingId: 'pab', floor: 'Main', level: 1, kind: 'informal', seats: 120, seatsSource: 'estimated', noise: 'quiet', amenities: [], profile: 'lecture-hall', confidence: 'low', gem: true, tip: 'Only usable when no class is scheduled, so check the door schedule first.' },
+  // Seats: NSC 145 from [IPB]; SSC 2050 and PAB 106 from [Venues]. The 395 are published for "the Middlesex amphitheatre"
+  // (londontourism.ca/western-university), which we take to be its largest classroom, 110.
+  { id: 'nsc-lecture-halls', name: 'Natural Sciences Lecture Hall 145', buildingId: 'nsc', floor: 'Main', level: 1, kind: 'informal', seats: 690, seatsSource: 'official', noise: 'quiet', amenities: [], profile: 'lecture-hall', confidence: 'low', gem: true, tip: 'Only usable when no class is scheduled, so check the door schedule first. Taylor Library is attached to this building.' },
+  { id: 'middlesex-lecture-halls', name: 'Middlesex Lecture Hall 110', buildingId: 'middlesex', floor: 'Main', level: 1, kind: 'informal', seats: 395, seatsSource: 'estimated', noise: 'quiet', amenities: [], profile: 'lecture-hall', confidence: 'low', gem: true, tip: 'Only usable when no class is scheduled, so check the door schedule first.' },
+  { id: 'ssc-lecture-halls', name: 'Social Science Lecture Hall 2050', buildingId: 'ssc', floor: '2nd', level: 2, kind: 'informal', seats: 448, seatsSource: 'official', noise: 'quiet', amenities: [], profile: 'lecture-hall', confidence: 'low', gem: true, tip: 'Only usable when no class is scheduled, so check the door schedule first.' },
+  { id: 'pab-lecture-halls', name: 'Physics Lecture Hall 106', buildingId: 'pab', floor: 'Main', level: 1, kind: 'informal', seats: 96, seatsSource: 'official', noise: 'quiet', amenities: [], profile: 'lecture-hall', confidence: 'low', gem: true, tip: 'Only usable when no class is scheduled, so check the door schedule first.' },
 ];
 
 export const SPOTS: readonly Spot[] = [

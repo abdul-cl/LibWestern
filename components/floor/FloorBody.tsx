@@ -1,0 +1,238 @@
+'use client';
+
+import { type CSSProperties, type ReactNode, useEffect, useRef } from 'react';
+import { NoLiveTimes, NOT_LISTED } from '@/components/panel/RoomsSection';
+import Section from '@/components/panel/Section';
+import BookNow from '@/components/place/BookNow';
+import { HEAT_GRADIENT, heatColor, ROOM_COLORS } from '@/lib/floors/colors';
+import { areaFacts, areaRows, BASIS_WORDS } from '@/lib/floors/describe';
+import { areaKey, type FloorNow, type FloorRoom, roomKey } from '@/lib/floors/now';
+import { ROOM_KEY, roomWords } from '@/lib/floors/rooms';
+import type { FloorPlan, PlanArea } from '@/lib/floors/types';
+import { formatTime } from '@/lib/map/panel';
+import { atBounds, wallText } from '@/lib/map/time';
+import type { Estimate } from '@/lib/types';
+import { type FloorFocus, useLit, usePicked } from './focus';
+import type { FloorView } from './useFloor';
+
+const HOUR_MS = 60 * 60_000;
+const dayName = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Toronto', weekday: 'long' });
+
+const isHall = (area: PlanArea) => area.seating === 'lecture';
+/** There is nothing on the floor but a lecture hall. */
+const onlyHall = (plan: FloorPlan) => plan.areas.every(isHall);
+
+/** Said right beside the plan of a floor that nobody has published one of, not only under how it is worked out. */
+const Sketch = () => <p className="pnote fsketch">A sketch: there is no public plan of this floor, so where things stand is a guess.</p>;
+
+/** What the colours on the plan mean, and what the floor's own number (`percent`) does. */
+function Key({ plan, percent, rooms }: { plan: FloorPlan; percent: number | null; rooms: boolean }) {
+  const hall = onlyHall(plan);
+  return (
+    <div className="fkey">
+      <p className="fkey__says">{hall ? 'The chance that no class is on' : 'The chance of a free seat within a few steps'}</p>
+      <div className="fkey__ramp" style={{ background: HEAT_GRADIENT }} aria-hidden="true" />
+      <p className="fkey__ends">
+        <span>0%</span>
+        <span>50%</span>
+        <span>100%</span>
+      </p>
+      {hall || percent === null ? null : <p className="pnote fkey__floor">The {percent}% above is for a look round the whole floor.</p>}
+      {rooms ? (
+        <ul className="fkey__rooms" aria-label="Study rooms on the plan">
+          {ROOM_KEY.map(([state, words]) => (
+            <li key={state} style={{ '--mark': ROOM_COLORS[state] } as CSSProperties}>
+              {words}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {plan.basis === 'sketch' ? <Sketch /> : null}
+    </div>
+  );
+}
+
+/** While a floor is closed there is no heat to show, but a busier time is one press away. */
+function Closed({ estimate: { opensAt }, sketch, onAt }: { estimate: Estimate; sketch: boolean; onAt(at: string): void }) {
+  const later = opensAt ? new Date(Date.parse(opensAt) + 3 * HOUR_MS) : null;
+  return (
+    <div className="fclosed">
+      <p className="pnote">It is closed at this time, so the plan shows where the seats are, but no colours.</p>
+      {later && wallText(later) <= atBounds(new Date()).max ? (
+        <button type="button" className="btn" onClick={() => onAt(wallText(later))}>
+          See {dayName.format(later)} at {formatTime(later.toISOString())}
+        </button>
+      ) : null}
+      {sketch ? <Sketch /> : null}
+    </div>
+  );
+}
+
+interface LineProps {
+  id: string;
+  focus: FloorFocus;
+  /** The colour it has on the plan. */
+  mark?: string;
+  /** It scrolls into sight when its place on the plan is picked. */
+  follows: boolean;
+  children: ReactNode;
+  /** Something beside the button. */
+  extra?: ReactNode;
+}
+
+/** One line of a list that goes with the plan: pointing at it, or picking it, shows where it is. */
+function Line({ id, focus, mark, follows, children, extra }: LineProps) {
+  const lit = useLit(focus) === id;
+  const picked = usePicked(focus) === id;
+  const line = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (picked && follows) line.current?.scrollIntoView({ block: 'nearest' });
+  }, [picked, follows]);
+  return (
+    <li
+      ref={line}
+      className="fline"
+      data-lit={lit || undefined}
+      style={mark ? ({ '--mark': mark } as CSSProperties) : undefined}
+      onPointerEnter={e => e.pointerType !== 'touch' && focus.point(id)}
+      onPointerLeave={() => focus.point(null)}
+    >
+      <button
+        type="button"
+        className="fline__pick"
+        aria-pressed={picked}
+        onClick={() => focus.pick(picked ? null : id)}
+        onFocus={e => e.target.matches(':focus-visible') && focus.point(id)}
+        onBlur={() => focus.point(null)}
+      >
+        {children}
+      </button>
+      {extra}
+    </li>
+  );
+}
+
+function Areas({ now: { plan, chances }, focus, follows }: { now: FloorNow; focus: FloorFocus; follows: boolean }) {
+  return (
+    <ul className="flines">
+      {areaRows(plan, chances).map(({ area, chance }) => (
+        <Line key={area.id} id={areaKey(area.id)} focus={focus} follows={follows} mark={chance === null ? undefined : heatColor(chance)}>
+          <span className="fline__name">{area.name}</span>
+          {chance === null ? null : <span className="fline__pct">{Math.round(chance * 100)}%</span>}
+          <span className="fline__facts">
+            {areaFacts(area, plan)}
+            {area.onlyFor ? `. Only for ${area.onlyFor}` : null}
+            {area.note ? `. ${area.note}` : null}
+          </span>
+        </Line>
+      ))}
+    </ul>
+  );
+}
+
+const STATES: readonly FloorRoom['state'][] = ['free', 'soon', 'busy', 'unknown'];
+
+/** Free rooms first, those that stay free longest at the top, then by how soon they are free. */
+function arrange(rooms: readonly FloorRoom[]): FloorRoom[] {
+  const time = (r: FloorRoom) => (r.time ? Date.parse(r.time) : Infinity);
+  return [...rooms].sort((a, b) => STATES.indexOf(a.state) - STATES.indexOf(b.state) || (a.state === 'free' ? time(b) - time(a) : time(a) - time(b)));
+}
+
+function StudyRooms({ view: { rooms: live }, now, focus, follows }: { view: FloorView; now: FloorNow; focus: FloorFocus; follows: boolean }) {
+  const unplaced = now.rooms.filter(r => now.plan.rooms.find(p => p.eid === r.eid)?.approx).map(r => r.short);
+  return (
+    <>
+      <ul className="flines">
+        {arrange(now.rooms).map(room => (
+          <Line key={room.eid} id={roomKey(room.eid)} focus={focus} follows={follows} mark={ROOM_COLORS[room.state]} extra={room.bookUrl ? <BookNow name={room.name} url={room.bookUrl} free={room.state === 'free'} /> : null}>
+            <span className="fline__name">{room.name}</span>
+            <span className="fline__facts">
+              {room.state === 'unknown' ? null : `${roomWords(room)}, `}
+              {room.seats} seats{room.onlyFor ? `, only for ${room.onlyFor}` : null}
+            </span>
+          </Line>
+        ))}
+      </ul>
+      {live.times !== 'known' ? <p className="pnote">{NOT_LISTED[live.times]}</p> : live.res.status === 'error' || (live.res.status === 'ready' && !live.res.data.liveAvailable) ? <NoLiveTimes /> : null}
+      {unplaced.length ? (
+        <p className="pnote">
+          Where exactly on this floor {unplaced.length === 1 ? `${unplaced[0]} is` : `${unplaced.slice(0, -1).join(', ')} and ${unplaced.at(-1)} are`} isn&apos;t published.
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+function About({ plan }: { plan: FloorPlan }) {
+  return (
+    <div className="fabout">
+      {onlyHall(plan) ? null : (
+        <>
+          <p>Nobody counts these seats live, so this is an estimate. It starts from how full the floor usually is at this hour, then seats people the way counts in Weldon and other university libraries found they choose: by a window, with an outlet and on their own first, on a bench in a hallway last.</p>
+          <p>Each colour is the chance that a seat is free within a few steps of that spot. The number at the top is for someone who looks round the whole floor, so it is usually higher.</p>
+        </>
+      )}
+      {plan.areas.some(isHall) ? <p>A class takes all of a lecture hall, so the whole hall has one number: the chance that none is on, going by how much halls like it are used at this hour.</p> : null}
+      <p>{BASIS_WORDS[plan.basis]}</p>
+      <p>Drawn from:</p>
+      <ul>
+        {plan.sources.map(({ name, url }) => (
+          <li key={name}>
+            {url ? (
+              <a href={url} target="_blank" rel="noreferrer">
+                {name}
+              </a>
+            ) : (
+              name
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+interface Props {
+  view: FloorView;
+  focus: FloorFocus;
+  /** Looks at another time. */
+  onAt(at: string): void;
+  /** What is picked on the plan scrolls into sight here. (Not on a phone, where that would move the sheet.) */
+  follows?: boolean;
+}
+
+/** What goes with an open floor's plan: what its colours mean, where to look for a seat, its study rooms, and how it is worked out. */
+export default function FloorBody({ view, focus, onAt, follows = false }: Props) {
+  const { floor, plans, now } = view;
+  if (!now)
+    return (
+      <div className="fwait" role="status">
+        {plans.status === 'error' ? (
+          <>
+            <p className="pnote pnote--error">Couldn&apos;t load the floor plan. Check your connection.</p>
+            <button type="button" className="plink" onClick={plans.retry}>
+              Try again
+            </button>
+          </>
+        ) : (
+          <p className="pnote pload__wait">Loading the floor plan</p>
+        )}
+      </div>
+    );
+  const closed = floor.estimate.status === 'closed';
+  const sketch = now.plan.basis === 'sketch';
+  return (
+    <>
+      {closed ? <Closed estimate={floor.estimate} sketch={sketch} onAt={onAt} /> : <Key plan={now.plan} percent={floor.estimate.percent} rooms={now.rooms.length > 0} />}
+      <Section title={closed ? 'Seats on this floor' : 'Where to look'} defaultOpen>
+        {() => <Areas now={now} focus={focus} follows={follows} />}
+      </Section>
+      {now.rooms.length ? (
+        <Section title="Study rooms" hint={`${now.rooms.length} on this floor`} defaultOpen>
+          {() => <StudyRooms view={view} now={now} focus={focus} follows={follows} />}
+        </Section>
+      ) : null}
+      <Section title="How this is worked out">{() => <About plan={now.plan} />}</Section>
+    </>
+  );
+}

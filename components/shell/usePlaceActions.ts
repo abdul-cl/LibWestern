@@ -4,6 +4,7 @@ import { type RefObject, useCallback, useEffect, useEffectEvent, useLayoutEffect
 import type { CampusHandle } from '@/components/map/CampusCanvas';
 import type { PhoneSheetHandle, SheetMark } from '@/components/mobile/PhoneSheet';
 import type { PlaceBrowserHandle } from '@/components/mobile/PlaceBrowser';
+import type { AnchorStore } from '@/lib/map/anchors';
 import type { PopupEvent, PopupState } from '@/lib/map/popup';
 import { visibleFocusY } from '@/lib/mobile/layout';
 import { useSheetBeside } from '@/lib/mobile/usePhoneLayout';
@@ -15,6 +16,8 @@ import { usePlaceHistory } from './usePlaceHistory';
 const TAP_FOCUS_Y = 0.68;
 /** An edge pointer clicked with a mouse glides its building to the middle of the map. */
 const CLICK_FOCUS_Y = 0.5;
+/** A building clicked with a mouse stays where it is, unless its popup would have less room than this (px) above and below. */
+const POPUP_ROOM = 340;
 /** Input that can move the map (a drag, a zoom, Reset view). */
 const MOVES_MAP = ['pointerdown', 'wheel', 'keydown'] as const;
 
@@ -26,6 +29,8 @@ interface Options {
   openId: string | null;
   /** The pinned one: on phones, the chosen place. */
   pinnedId: string | null;
+  /** Where the buildings are on screen. */
+  anchors: AnchorStore;
   /** The phone's list, which focus returns to when a place closes. */
   browser: RefObject<PlaceBrowserHandle | null>;
   send(e: PopupEvent): void;
@@ -44,12 +49,14 @@ interface PlaceActions {
   onGoTo(id: string, touch: boolean): void;
   /** Opens a place on the phone layout. */
   choosePlace(id: string): void;
+  /** Pins a place for one of its floors to open, with the phone's sheet at half: the plan needs the room above it. */
+  holdPlace(id: string): void;
   /** Closes the open place, on either layout. */
   closePlace(): void;
 }
 
 /** What hovering, choosing and closing a place do, on both layouts. */
-export function usePlaceActions({ phone, popup, openId, pinnedId, browser, send }: Options): PlaceActions {
+export function usePlaceActions({ phone, popup, openId, pinnedId, anchors, browser, send }: Options): PlaceActions {
   const [map] = useState(createCameraRef);
   const mapArea = useRef<HTMLDivElement>(null);
   const sheet = useRef<PhoneSheetHandle>(null);
@@ -98,6 +105,13 @@ export function usePlaceActions({ phone, popup, openId, pinnedId, browser, send 
     if (listAt.current) sheet.current?.returnTo(listAt.current);
     listAt.current = null;
   }, [pinnedId]);
+  const holdPlace = useCallback(
+    (id: string) => {
+      send({ type: 'pin', id });
+      sheet.current?.snapTo('half');
+    },
+    [send],
+  );
   const closePlace = useCallback(() => {
     map.forget();
     setGlide(null);
@@ -134,12 +148,16 @@ export function usePlaceActions({ phone, popup, openId, pinnedId, browser, send 
         choosePlace(id);
         return;
       }
-      // A tap brings the building low on the screen first, so its popup has room above it.
-      if (touch) map.bring(id, () => TAP_FOCUS_Y);
-      setGlide(touch ? { id, screenY: TAP_FOCUS_Y } : null);
+      // A tap brings the building low on the screen first, so its popup has room above it. So does a click where there is
+      // little: on a short window, in the middle of it.
+      const height = mapArea.current?.clientHeight ?? 0;
+      const y = anchors.getAnchor(id)?.y ?? 0;
+      const glides = touch || Math.max(y, height - y) < Math.min(POPUP_ROOM, height * TAP_FOCUS_Y - 1);
+      if (glides) map.bring(id, () => TAP_FOCUS_Y);
+      setGlide(glides ? { id, screenY: TAP_FOCUS_Y } : null);
       send({ type: 'pin', id });
     },
-    [send, phone, map, choosePlace, closePlace],
+    [send, phone, map, anchors, choosePlace, closePlace],
   );
   // A pointer at the map's edge: glide to the building, then open its popup pinned, sized for where the building lands
   // and appearing as the glide settles (with a mouse too, so it never rides in from the edge of the map).
@@ -149,7 +167,8 @@ export function usePlaceActions({ phone, popup, openId, pinnedId, browser, send 
         choosePlace(id);
         return;
       }
-      const screenY = touch ? TAP_FOCUS_Y : CLICK_FOCUS_Y;
+      const cramped = (mapArea.current?.clientHeight ?? Infinity) * CLICK_FOCUS_Y < POPUP_ROOM;
+      const screenY = touch || cramped ? TAP_FOCUS_Y : CLICK_FOCUS_Y;
       map.bring(id, () => screenY);
       setGlide({ id, screenY });
       send({ type: 'pin', id });
@@ -167,5 +186,5 @@ export function usePlaceActions({ phone, popup, openId, pinnedId, browser, send 
   }, [openId, closePlace]);
 
   const glideTo = pinnedId !== null && glide?.id === pinnedId ? glide.screenY : null;
-  return { map, mapArea, sheet, glideTo, onHover, onSelect, onGoTo, choosePlace, closePlace };
+  return { map, mapArea, sheet, glideTo, onHover, onSelect, onGoTo, choosePlace, holdPlace, closePlace };
 }

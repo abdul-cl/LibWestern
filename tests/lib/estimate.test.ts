@@ -43,9 +43,24 @@ function ctx(over: Partial<EstimateContext> = {}): EstimateContext {
 }
 
 describe('seatChance', () => {
-  test('big floor at 85% occupancy still has space; small lounge mostly not', () => {
-    expect(seatChance(400, 0.85)).toBe(100);
-    expect(seatChance(20, 0.85)).toBe(31);
+  test('is the chance that not every place you look at is taken, with the square root of the seats as places to look at', () => {
+    expect(seatChance(4, 0.5)).toBe(75);
+    expect(seatChance(100, 0.9)).toBe(65);
+  });
+
+  test('a big floor at 85% occupancy has space; a small lounge about an even chance', () => {
+    expect(seatChance(400, 0.85)).toBe(96);
+    expect(seatChance(20, 0.85)).toBe(52);
+  });
+
+  test('a floor can be too full for its size to help', () => {
+    expect(seatChance(540, 0.98)).toBe(37);
+    expect(seatChance(80, 0.98)).toBe(17);
+  });
+
+  test('from nobody there to every seat taken', () => {
+    expect(seatChance(50, 0)).toBe(100);
+    expect(seatChance(50, 1)).toBe(0);
   });
 });
 
@@ -89,13 +104,26 @@ describe('estimateSpot', () => {
     expect(e).not.toHaveProperty('opensAt');
   });
 
+  test('a lecture hall is free or it has a class: its chance is the share of time it has none, whatever its size', () => {
+    const hall = (seats: number) => estimateSpot(spotWith({ profile: 'lecture-hall', seats }), ctx({ halfHour: 24 }));
+    expect(PROFILES['lecture-hall'].weekday[24]).toBe(0.9);
+    expect(hall(690)).toMatchObject({ percent: 10, label: 'Very unlikely' });
+    expect(hall(96).percent).toBe(10);
+  });
+
+  test('says how much of the place is taken, unless it is closed', () => {
+    expect(estimateSpot(spotWith(), ctx()).taken).toBe(PROFILES['big-library'].weekday[28]);
+    expect(estimateSpot(spotWith({ floorWeight: 1.013 }), ctx()).taken).toBe(0.881); // 0.87 * 1.013, to three places
+    expect(estimateSpot(spotWith({ closed: { reason: 'Renovation' } }), ctx())).not.toHaveProperty('taken');
+  });
+
   test('live signal moves percent: busy signal < none < quiet signal', () => {
-    const s = spotWith({ seats: 20 });
+    const s = spotWith({ seats: 12 });
     const at = (bookedRatio: number) =>
       estimateSpot(s, ctx({ halfHour: 20, signal: { bookedRatio, normalRatio: 0.5, hoursAhead: 0 } })).percent!;
     const none = estimateSpot(s, ctx({ halfHour: 20 })).percent!;
     expect(none).toBeGreaterThan(20);
-    expect(none).toBeLessThan(80);
+    expect(none).toBeLessThan(90);
     expect(at(1)).toBeLessThan(none);
     expect(at(0)).toBeGreaterThan(none);
   });
@@ -168,7 +196,8 @@ describe('estimateSpot', () => {
 
   test('labels follow thresholds', () => {
     expect(estimateSpot(spotWith({ seats: 1000 }), ctx()).label).toBe('Lots of space');
-    expect(estimateSpot(spotWith({ seats: 2 }), ctx()).label).toBe('Very unlikely');
+    expect(estimateSpot(spotWith({ seats: 9 }), ctx()).label).toBe('Tight');
+    expect(estimateSpot(spotWith({ seats: 1 }), ctx()).label).toBe('Very unlikely');
     expect(LABEL_THRESHOLDS).toEqual({ lots: 70, filling: 40, tight: 15 });
   });
 

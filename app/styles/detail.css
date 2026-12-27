@@ -91,14 +91,22 @@
   min-height: 40px;
 }
 
+/* A finger's height. */
+.pdetail .floor--door {
+  min-height: 44px;
+}
+
+.pdetail .floor--door:active {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+
 /* As wide as the sheet, for the strip a pressed row in it lights up as. Its padding keeps the text in line. */
 .pdetail .psec__inner {
   margin-inline: -16px;
 }
 
-/* The small links (Book, Retry, the booking page) keep their look; a transparent box centred on each makes it 44 px to
-   tap. A text link stays on one line (moving down whole if need be), so the box has one line to centre on. */
-.pdetail .room__book,
+/* The small links (Retry, the booking page) keep their look; a transparent box centred on each makes it 44 px to tap.
+   A text link stays on one line (moving down whole if need be), so the box has one line to centre on. */
 .pdetail .plink {
   position: relative;
 }
@@ -107,7 +115,6 @@
   white-space: nowrap;
 }
 
-.pdetail .room__book::before,
 .pdetail .plink::before {
   content: '';
   position: absolute;

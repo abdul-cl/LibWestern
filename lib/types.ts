@@ -89,6 +89,8 @@ export interface Spot {
   /** Multiplier on the profile's base occupancy: >1 busier than a typical floor of that profile. */
   floorWeight?: number;
   libcal?: { lid: number; eid: number };
+  /** The only people who may use it, as the end of "only for ...". */
+  onlyFor?: string;
   closed?: { until?: string; reason: string };
   confidence: Confidence;
   tip?: string;
@@ -111,6 +113,8 @@ export interface Estimate {
   label: Label;
   confidence: Confidence;
   why: string[];
+  /** How much of the place is taken, 0-1. Not for bookable rooms, nor when closed. */
+  taken?: number;
   /** ISO instant. */
   opensAt?: string;
   /** ISO instant. */

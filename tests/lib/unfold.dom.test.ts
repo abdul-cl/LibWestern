@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { FOLLOW_MS, watchUnfolding } from '@/lib/mobile/unfold';
+import { FOLLOW_MS, watchUnfolding } from '@/lib/unfold';
 
 let watched: Element | null = null;
 let grow = () => {};

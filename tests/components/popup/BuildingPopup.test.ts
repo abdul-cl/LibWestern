@@ -41,6 +41,8 @@ function render(over: Partial<ComponentProps<typeof BuildingPopup>> = {}): strin
       pinned: true,
       coarse: false,
       glideTo: null,
+      away: false,
+      doors: null,
       anchors: createAnchorStore(),
       onClose: noop,
       onPointerEnter: noop,
