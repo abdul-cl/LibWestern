@@ -98,6 +98,17 @@ export function estimateSpot(spot: Spot, ctx: EstimateContext): Estimate {
       : closedEstimate([], ctx.open.opensAt);
   }
 
+  if (spot.bookAt) {
+    return {
+      status: ctx.open.known ? 'open' : 'unknown-hours',
+      percent: null,
+      label: 'Unknown',
+      confidence: 'low',
+      why: ['Has to be booked'],
+      ...(ctx.open.closesAt ? { closesAt: ctx.open.closesAt.toISOString() } : {}),
+    };
+  }
+
   const occ0 = PROFILES[spot.profile][ctx.dayType][ctx.halfHour] ?? 0;
   const nudge = liveNudge(ctx.signal);
   const occ = clamp(occ0 * PHASE_MULTIPLIER[ctx.phase] * (spot.floorWeight ?? 1) + nudge, 0, MAX_OCCUPANCY);
@@ -141,7 +152,7 @@ export function estimateBookable(free: boolean | null, open: OpenState): Estimat
     : { status, percent: 0, label: 'Very unlikely', confidence: 'high', why: [], ...closes };
 }
 
-/** Half-hourly estimates from `from` until close (or until Toronto midnight if not open at `from`). */
+/** Half-hourly estimates from `from` until close (or until Toronto midnight if not open at `from`), for a day at most. */
 export function forecast(
   spot: Spot,
   from: Date,
@@ -149,12 +160,10 @@ export function forecast(
   estimateAt: (ctx: EstimateContext) => Estimate = ctx => estimateSpot(spot, ctx),
 ): { at: string; percent: number | null; label: Label }[] {
   const first = ctxAt(from).open;
-  const end =
-    first.known && first.open && first.closesAt
-      ? first.closesAt
-      : fromTorontoLocal(`${addDaysISO(torontoParts(from).dateISO, 1)} 00:00`);
+  // What never closes has no closing time.
+  const end = first.known && first.open ? (first.closesAt?.getTime() ?? Infinity) : fromTorontoLocal(`${addDaysISO(torontoParts(from).dateISO, 1)} 00:00`).getTime();
   const points: { at: string; percent: number | null; label: Label }[] = [];
-  for (let t = from.getTime(); t < end.getTime() && points.length < FORECAST_MAX_POINTS; t += FORECAST_STEP_MS) {
+  for (let t = from.getTime(); t < end && points.length < FORECAST_MAX_POINTS; t += FORECAST_STEP_MS) {
     const at = new Date(t);
     const e = estimateAt(ctxAt(at));
     points.push({ at: at.toISOString(), percent: e.percent, label: e.label });

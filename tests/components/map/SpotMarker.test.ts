@@ -85,7 +85,7 @@ describe('placePin', () => {
 });
 
 describe('SpotMarker', () => {
-  const weldon: MarkerLabel = { name: 'Weldon', percent: '82%', color: '#9cbf8e', chance: 82, seats: 900, spoken: 'Weldon, 82% seat chance' };
+  const weldon: MarkerLabel = { name: 'Weldon', percent: '82%', color: '#9cbf8e', chance: 82, seats: 900, locked: false, spoken: 'Weldon, 82% seat chance' };
   const handlers = { over: () => {}, out: () => {}, markerOver: () => {}, markerOut: () => {}, markerTap: () => {}, click: () => {} };
   const render = (over: Partial<ComponentProps<typeof SpotMarker>> = {}) =>
     renderToStaticMarkup(createElement(SpotMarker, { id: 'weldon', label: weldon, active: false, open: false, covered: null, handlers, pins: { current: new Map() }, ...over }));

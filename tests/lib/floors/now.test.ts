@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { floorNow, roomsOn, shortRoomName, takenOn } from '@/lib/floors/now';
-import { seatsOn } from '@/lib/floors/plan';
-import type { FloorPlan, XY } from '@/lib/floors/types';
+import { closedOn, floorNow, limitsOn, roomsOn, shortRoomName, takenOn } from '@/lib/floors/now';
+import { areaSeats } from '@/lib/floors/plan';
+import type { FloorPlan, PlanArea, XY } from '@/lib/floors/types';
 import type { RoomStatus } from '@/lib/libcal/grid';
 import { groupByBuilding } from '@/lib/map/buildings';
 import type { SpotView } from '@/lib/service';
@@ -20,7 +20,7 @@ const view = (id: string, spot: Partial<Spot>, e: Estimate, building: SpotView['
   estimate: e,
   hoursConfidence: 'high',
 });
-const room = (eid: number, name: string, over: Partial<Spot> = {}) => view(`room-${eid}`, { name, kind: 'bookable-room', seats: 4, libcal: { lid: 1349, eid }, ...over }, estimate(null));
+const room = (eid: number, name: string, over: Partial<Spot> = {}) => view(`room-${eid}`, { name, kind: 'bookable-room', seats: 4, libcal: { lid: 1349, eid }, ...over }, estimate(100));
 const summaryOf = (...views: SpotView[]) => groupByBuilding(views).get('weldon')!;
 
 const PLAN: FloorPlan = {
@@ -54,31 +54,76 @@ describe('the rooms on a floor', () => {
     ]);
   });
 
+  it('are closed when their library is, not booked', () => {
+    const closed = summaryOf(view('weldon-main', {}, estimate(null)), { ...room(7, 'Weldon Study Room 240'), estimate: estimate(null) });
+    expect(roomsOn(PLAN, closed, [{ ...status(7, '18:00', '20:30'), freeBlocks: [] }], at).map(r => [r.state, r.time])).toEqual([['closed', null]]);
+  });
+
   it('are still there without live times, but nothing is said about them and there is nothing to book', () => {
     for (const live of [null, []]) expect(roomsOn(PLAN, summary, live, at).map(r => [r.eid, r.state, r.bookUrl])).toEqual([[7, 'unknown', undefined], [9, 'unknown', undefined]]);
   });
 });
 
-describe('how full a floor is', () => {
-  const total = (taken: ReadonlyMap<string, number>) => PLAN.areas.reduce((sum, a) => sum + (taken.get(a.id) ?? 0) * a.pieces.reduce((n, p) => n + p[6], 0), 0) / seatsOn(PLAN);
+const club: PlanArea = { id: 'club', name: 'Club room', seating: 'tables', spot: 'weldon-club', room: box(30, 8, 38, 16), pieces: [['table', 34, 12, 0, 1.8, 1, 4]] };
+const hall: PlanArea = { id: 'hall', name: 'Hall', seating: 'lecture', room: box(10, 22, 28, 29), pieces: [['bar', 19, 25, 0, 10, 0.5, 20]] };
+const FULL: FloorPlan = { ...PLAN, areas: [...PLAN.areas, club, hall] };
+const forClub = { onlyFor: 'law students', access: { programs: ['law' as const] } };
 
-  it('follows the estimate of the spots on it, whatever a neighbour that shares its place on the map does', () => {
-    const own = [view('weldon-main', {}, estimate(50, 0.5)), view('weldon-3', { floor: '3rd' }, estimate(10, 0.98))];
-    const taken = takenOn(PLAN, summaryOf(...own), 13);
+describe('how full a floor is', () => {
+  const total = (taken: ReadonlyMap<string, number>) => {
+    const seats = (areas: PlanArea[]) => areas.reduce((sum, a) => sum + areaSeats(a), 0);
+    return PLAN.areas.reduce((sum, a) => sum + (taken.get(a.id) ?? 0) * areaSeats(a), 0) / seats(PLAN.areas);
+  };
+
+  it('follows the estimate of the spot whose seats they are', () => {
+    const taken = takenOn(PLAN, summaryOf(view('weldon-main', {}, estimate(50, 0.5)), view('weldon-3', { floor: '3rd' }, estimate(10, 0.98))), 13);
     expect(total(taken)).toBeCloseTo(0.5, 1);
-    const neighbour = { ...view('atrium', {}, estimate(5, 0.99)), building: { id: 'atrium', name: 'Atrium' } };
-    const summary = summaryOf(...own);
-    expect(takenOn(PLAN, { ...summary, views: [...summary.views, neighbour] }, 13)).toEqual(taken);
+  });
+
+  it('goes by each spot of its own where there are several, and a lecture hall is all taken or all free', () => {
+    const main = view('weldon-main', {}, estimate(50, 0.5));
+    const taken = takenOn(FULL, summaryOf(main, view('weldon-club', {}, estimate(90, 0.1)), view('weldon-hall', { profile: 'lecture-hall' }, estimate(20, 0.8))), 13);
+    expect(taken.get('club')).toBeCloseTo(0.1, 5);
+    expect(taken.get('hall')).toBe(0.8);
+    expect(total(taken)).toBeCloseTo(0.5, 1);
+    expect([...taken].filter(([id]) => id !== 'club' && id !== 'hall')).toEqual([...takenOn(PLAN, summaryOf(main), 13)]);
+  });
+
+  it('says nothing of seats that are not for the person looking, and as much of them as of any for someone they are for', () => {
+    const summary = summaryOf(view('weldon-main', {}, estimate(50, 0.5)), view('weldon-club', forClub, estimate(90, 0.1)));
+    const law = { programs: new Set(['law' as const]), graduate: false };
+    expect([...takenOn(FULL, summary, 13).keys()]).toEqual(['windows', 'middle']);
+    expect([...takenOn(FULL, summary, 13, law).keys()]).toEqual(['windows', 'middle', 'club']);
+    expect(limitsOn(FULL, summary)).toEqual(new Map([['club', { who: 'law students', access: { programs: ['law'] }, mine: false }]]));
+    expect(limitsOn(FULL, summary, law).get('club')?.mine).toBe(true);
+  });
+
+  it('has no chance to give for rooms that have to be booked, but says where', () => {
+    const summary = summaryOf(view('weldon-club', { ...forClub, bookAt: 'https://x.test/club' }, { ...estimate(null), status: 'open', label: 'Unknown' }));
+    const law = { programs: new Set(['law' as const]), graduate: false };
+    expect(takenOn(FULL, summary, 13, law).has('club')).toBe(false);
+    expect(limitsOn(FULL, summary, law).get('club')).toMatchObject({ mine: true, bookAt: 'https://x.test/club' });
   });
 
   it('is not known while it is closed, so there are no chances either', () => {
     const taken = takenOn(PLAN, summaryOf(view('weldon-main', {}, estimate(null))), 13);
     expect(taken.size).toBe(0);
-    expect(floorNow(PLAN, taken, []).chances.size).toBe(0);
+    expect(floorNow(PLAN, taken, new Map(), []).chances.size).toBe(0);
+  });
+
+  it('says which parts are closed while others are open, as far as they are for the person looking', () => {
+    const open = view('weldon-main', {}, estimate(50, 0.5));
+    const shut = view('weldon-club', forClub, estimate(null));
+    const law = { programs: new Set(['law' as const]), graduate: false };
+    expect([...closedOn(FULL, summaryOf(open, { ...shut, spot: { ...shut.spot, onlyFor: undefined } })).keys()]).toEqual(['club']);
+    expect(closedOn(FULL, summaryOf(open, shut)).size).toBe(0);
+    expect(closedOn(FULL, summaryOf(open, shut), law).get('club')).toBe(shut.estimate);
+    // Of a floor that is all closed, that is said once, of the floor.
+    expect(closedOn(FULL, summaryOf({ ...open, estimate: estimate(null) }, shut), law).size).toBe(0);
   });
 
   it('gives every part of the floor a chance, better where people settle last', () => {
-    const { chances } = floorNow(PLAN, takenOn(PLAN, summaryOf(view('weldon-main', {}, estimate(50, 0.7))), 13), []);
+    const { chances } = floorNow(PLAN, takenOn(PLAN, summaryOf(view('weldon-main', {}, estimate(50, 0.7))), 13), new Map(), []);
     expect([...chances.keys()]).toEqual(['windows', 'middle']);
     for (const c of chances.values()) {
       expect(c).toBeGreaterThan(0);

@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { type CSSProperties, type Ref, useId, useRef, useState } from 'react';
 import { LEGEND_ORDER } from '@/components/Legend';
 import { spotsHref } from '@/components/spots/href';
+import Lock from '@/components/study/Lock';
+import StudyChip from '@/components/study/StudyChip';
 import { GENERIC_ERROR } from '@/lib/map/spotsState';
 import { STATUS_COLORS, statusColor } from '@/lib/map/theme';
 import { matchesWords, type PlaceRow } from '@/lib/mobile/places';
@@ -18,7 +20,7 @@ interface HeaderProps {
   onSearchStart(): void;
 }
 
-/** The sheet's header: title, when the chances are for, a warning if live data is missing, and search. */
+/** The sheet's header: title, when the chances are for, a warning if live data is missing, search, and what someone studies. */
 export function PlaceListHeader({ titleRef, subtitle, error, query, onQuery, onSearchStart }: HeaderProps) {
   const field = useRef<HTMLInputElement>(null);
   return (
@@ -33,50 +35,53 @@ export function PlaceListHeader({ titleRef, subtitle, error, query, onQuery, onS
           {error}
         </p>
       ) : null}
-      <div className="plist-search">
-        <input
-          ref={field}
-          className="plist-search__field"
-          type="search"
-          enterKeyHint="search"
-          autoComplete="off"
-          autoCorrect="off"
-          spellCheck={false}
-          placeholder="Search study spots"
-          aria-label="Search study spots"
-          value={query}
-          onChange={e => onQuery(e.target.value)}
-          onFocus={onSearchStart}
-          onClick={onSearchStart}
-          onKeyDown={e => {
-            // Neither key counts while it is confirming or cancelling an IME composition.
-            if (e.nativeEvent.isComposing) return;
-            // Enter shows the results (the keyboard goes away).
-            if (e.key === 'Enter') e.currentTarget.blur();
-            if (e.key === 'Escape' && query !== '') {
-              e.preventDefault();
-              e.stopPropagation();
-              onQuery('');
-            }
-          }}
-        />
-        {query === '' ? null : (
-          <button
-            type="button"
-            className="plist-search__clear"
-            aria-label="Clear search"
-            // A tap leaves focus, and with it the phone's keyboard, as it was. Pressed from the keyboard it hands focus on, as it goes.
-            onMouseDown={e => e.preventDefault()}
-            onClick={e => {
-              if (e.currentTarget === document.activeElement) field.current?.focus();
-              onQuery('');
+      <div className="plist-head__row">
+        <div className="plist-search">
+          <input
+            ref={field}
+            className="plist-search__field"
+            type="search"
+            enterKeyHint="search"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            placeholder="Search spots"
+            aria-label="Search study spots"
+            value={query}
+            onChange={e => onQuery(e.target.value)}
+            onFocus={onSearchStart}
+            onClick={onSearchStart}
+            onKeyDown={e => {
+              // Neither key counts while it is confirming or cancelling an IME composition.
+              if (e.nativeEvent.isComposing) return;
+              // Enter shows the results (the keyboard goes away).
+              if (e.key === 'Enter') e.currentTarget.blur();
+              if (e.key === 'Escape' && query !== '') {
+                e.preventDefault();
+                e.stopPropagation();
+                onQuery('');
+              }
             }}
-          >
-            <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
-              <path d="m2 2 8 8M10 2l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-            </svg>
-          </button>
-        )}
+          />
+          {query === '' ? null : (
+            <button
+              type="button"
+              className="plist-search__clear"
+              aria-label="Clear search"
+              // A tap leaves focus, and with it the phone's keyboard, as it was. Pressed from the keyboard it hands focus on, as it goes.
+              onMouseDown={e => e.preventDefault()}
+              onClick={e => {
+                if (e.currentTarget === document.activeElement) field.current?.focus();
+                onQuery('');
+              }}
+            >
+              <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+                <path d="m2 2 8 8M10 2l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+              </svg>
+            </button>
+          )}
+        </div>
+        <StudyChip low />
       </div>
     </div>
   );
@@ -134,10 +139,12 @@ export function PlaceList({ rows, at, loading, error, query, onPick, ref }: List
                 <span className="dot" style={{ background: statusColor(r.label) }} aria-hidden="true" />
                 <span className="prow__text">
                   <span className="prow__name">{r.name}</span>
-                  <span className="prow__hours">{r.hours}</span>
+                  <span className="prow__hours">{r.keptFor ? `Only for ${r.keptFor.who}` : r.hours}</span>
                 </span>
                 {/* When a place is closed, its hours say so. */}
-                {r.label === 'Closed' ? null : r.percent === null ? (
+                {r.keptFor ? (
+                  <Lock />
+                ) : r.label === 'Closed' ? null : r.percent === null ? (
                   <span className="prow__none">No estimate</span>
                 ) : (
                   <span className="prow__score" style={{ '--status': statusColor(r.label) } as CSSProperties}>

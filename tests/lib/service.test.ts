@@ -342,6 +342,13 @@ describe('closed libraries and approximate hours', () => {
     expect(detail?.hoursConfidence).toBe('low');
   });
 
+  test("a spot's own hours go before its building's", async () => {
+    const own = [spot('hall-lots', 'hall', { kind: 'informal' }), spot('hall-room', 'hall', { kind: 'informal', hours: { source: 'static', scheduleId: 'ssc-reading-room' } })];
+    const evening = await getSpotsView(new Date('2026-12-17T00:30:00Z'), deps({ spots: own })); // Wed 7:30 PM
+    expect(byId(evening, 'hall-room').estimate).toMatchObject({ status: 'closed', opensAt: '2026-12-17T12:00:00.000Z' });
+    expect(byId(evening, 'hall-lots').estimate.status).toBe('open');
+  });
+
   test('closed by approximate hours (winter break): Closed with low confidence', async () => {
     const withStatic: Building[] = [
       { id: 'dept', name: 'Dept', coords: { lat: 43.001, lng: -81.001 }, hours: { source: 'static', scheduleId: 'default-academic' }, isLibrary: false },

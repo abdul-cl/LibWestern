@@ -13,7 +13,7 @@ const PLAN: FloorPlan = {
   marks: [{ at: [30, 29], label: 'Entrance' }],
 };
 const room: FloorRoom = { eid: 7, name: 'Study Room 240', short: '240', seats: 4, state: 'free', time: null };
-const now = (chances: Record<string, number>): FloorNow => ({ plan: PLAN, taken: new Map(), chances: new Map(Object.entries(chances)), rooms: [room] });
+const now = (chances: Record<string, number>): FloorNow => ({ plan: PLAN, taken: new Map(), chances: new Map(Object.entries(chances)), limits: new Map(), closed: new Map(), rooms: [room] });
 
 describe('the names on a plan', () => {
   const labels = planLabels(now({ few: 0.5, many: 0.5, better: 0.8 }));

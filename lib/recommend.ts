@@ -1,3 +1,5 @@
+import { onMap } from '@/data/campus-overrides';
+import { type Me, surelyFor } from '@/lib/access';
 import type { RoomStatus } from '@/lib/libcal/grid';
 import type { Building, Confidence, Estimate, Label, LatLng, Noise, Spot } from '@/lib/types';
 
@@ -10,13 +12,15 @@ export interface Candidate {
 
 export interface RecommendQuery {
   from?: LatLng;
-  /** Somewhere to go instead of this building id: only places with space, in other buildings, one per building. */
+  /** Somewhere to go instead of this building id: only places with space, in other buildings on the map, one per building. */
   awayFrom?: string;
   noise?: Noise;
   group?: number;
   outlets?: boolean;
   food?: boolean;
   noLibraries?: boolean;
+  /** Who it is for: places kept for some students are left out for everyone else. */
+  me?: Me;
   /** Default 5, max 20. */
   limit?: number;
 }
@@ -80,8 +84,8 @@ type Contender = Candidate & { estimate: Estimate & { percent: number } };
 function eligible(c: Candidate, q: RecommendQuery): c is Contender {
   const { spot, building, estimate, room } = c;
   if (estimate.status === 'closed' || estimate.percent === null || estimate.percent < 15) return false;
-  if (spot.onlyFor !== undefined) return false;
-  if (q.awayFrom !== undefined && (spot.buildingId === q.awayFrom || !HAS_SPACE.includes(estimate.label))) return false;
+  if (!surelyFor(spot, q.me)) return false;
+  if (q.awayFrom !== undefined && (onMap(spot.buildingId) === onMap(q.awayFrom) || !HAS_SPACE.includes(estimate.label))) return false;
   if (q.noLibraries && building.isLibrary) return false;
   if (q.outlets && !spot.amenities.includes('outlets')) return false;
   if (q.food && !spot.amenities.includes('food-allowed')) return false;
@@ -116,7 +120,7 @@ function reasonsFor({ spot, estimate, room }: Contender): string[] {
 /** Each building's best spot, given ranked `recs`. */
 function onePerBuilding(recs: readonly Recommendation[]): Recommendation[] {
   const best = new Map<string, Recommendation>();
-  for (const r of recs) if (!best.has(r.buildingId)) best.set(r.buildingId, r);
+  for (const r of recs) if (!best.has(onMap(r.buildingId))) best.set(onMap(r.buildingId), r);
   return [...best.values()];
 }
 

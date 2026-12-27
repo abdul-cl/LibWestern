@@ -8,7 +8,10 @@ import type { HoursMap } from '@/lib/libcal/hours';
 import { type Deps, getRooms, getSpotsView } from '@/lib/service';
 import type { DayHours } from '@/lib/types';
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }), usePathname: () => '/spots' }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }), usePathname: () => '/spots' }));
+/** What the browser sent that this person studies. */
+let study: string | undefined;
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: (name: string) => (name === 'study' && study !== undefined ? { name, value: study } : undefined) }) }));
 vi.mock('@/lib/service', async importOriginal => {
   const real = await importOriginal<typeof import('@/lib/service')>();
   return { ...real, getSpotsView: vi.fn(real.getSpotsView), getRooms: vi.fn(real.getRooms) };
@@ -62,6 +65,7 @@ const textOf = (html: string) =>
     .trim();
 
 beforeEach(async () => {
+  study = undefined;
   vi.useFakeTimers({ now, toFake: ['Date'] });
   await serve();
 });
@@ -117,6 +121,19 @@ describe('/spots', () => {
       expect(cells[1]).toMatch(/estimate$/);
       expect(cells[2]).not.toBe('');
     }
+  });
+
+  test('seats kept for some students say for whom, and give their chance only to those students', async () => {
+    const row = async () => textOf(/<tr[^>]*>(?:(?!<\/tr>).)*Reading Room 1051.*?<\/tr>/.exec(await render())![0]);
+    const others = await row();
+    expect(others).toContain('Only for Social Science undergraduates');
+    expect(others).not.toMatch(/%|estimate/);
+    study = 'social-science';
+    expect(await row()).toMatch(/Only for Social Science undergraduates \d+%/);
+    study = 'social-science,graduate';
+    expect(await row()).toBe(others);
+    study = 'nonsense<b>';
+    expect(await row()).toBe(others);
   });
 
   test('ids are unique', async () => {

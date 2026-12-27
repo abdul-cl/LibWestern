@@ -1,4 +1,6 @@
-import type { BuildingSummary } from '@/lib/map/buildings';
+import { PROGRAMS } from '@/data/programs';
+import type { KeptFor } from '@/lib/access';
+import { type BuildingSummary, placeLabel } from '@/lib/map/buildings';
 import { hoursLine } from '@/lib/map/panel';
 import { viewedAt } from '@/lib/map/time';
 import { displayName } from '@/lib/names';
@@ -9,13 +11,14 @@ function byName(a: BuildingSummary, b: BuildingSummary): number {
   return displayName(a).localeCompare(displayName(b), 'en');
 }
 
-/** 0 for places with a seat chance, 1 for unknown ones, 2 for closed ones. */
+/** 0 for places with a seat chance, 1 for unknown ones, 2 for those kept for others, 3 for closed ones. */
 function tier(s: BuildingSummary): number {
-  if (typeof s.best.percent === 'number') return 0;
-  return s.best.label === 'Closed' ? 2 : 1;
+  if (s.best.label === 'Closed') return 3;
+  if (s.keptFor) return 2;
+  return s.best.percent === null ? 1 : 0;
 }
 
-/** Best seat chance first (equal chances by name), then places with no estimate, then closed ones. */
+/** Best seat chance first (equal chances by name), then places with no estimate, then those kept for others, then closed ones. */
 export function rankPlaces(summaries: Iterable<BuildingSummary>): BuildingSummary[] {
   return [...summaries].sort((a, b) => {
     const ta = tier(a);
@@ -44,9 +47,9 @@ export function normalizeText(s: string): string {
 /** What students type for a building that neither its names nor its spots' names contain. */
 const ALIASES: Record<string, string> = {
   archives: 'arcc',
-  business: 'ivey bud',
   education: 'althouse teachers college',
   'fims-nursing': 'fnb',
+  ivey: 'business bud johnston library',
   music: 'talbot',
   nsc: 'nat sci',
   pab: 'physics astronomy',
@@ -65,8 +68,10 @@ export function matchesQuery(summary: BuildingSummary, query: string): boolean {
   return matchesWords(searchWords(summary), query);
 }
 
+/** Who a place is kept for finds it, too: "cs", "computer science". */
 function searchWords(s: BuildingSummary): string[] {
-  const names = [s.name, s.shortName ?? '', ALIASES[s.buildingId] ?? '', ...s.views.map(v => v.spot.name)];
+  const kept = s.views.flatMap(({ spot }) => [spot.onlyFor ?? '', ...PROGRAMS.filter(p => spot.access?.programs?.includes(p.id)).map(p => `${p.name} ${p.also ?? ''}`)]);
+  const names = [s.name, s.shortName ?? '', ALIASES[s.buildingId] ?? '', ...s.views.map(v => v.spot.name), ...kept];
   return normalizeText(names.join(' ')).split(' ');
 }
 
@@ -80,16 +85,20 @@ export function matchesWords(haystack: readonly string[], query: string): boolea
 export interface PlaceFacts {
   hours: string;
   label: Label;
+  /** Null when there is no estimate, or none for the person looking. */
   percent: number | null;
+  /** Nothing there is for them: who it is for. */
+  keptFor?: KeptFor;
 }
 
-/** A place's hours, status and chance, all read from its best estimate so they never disagree. */
+/** A place's hours, status and chance. */
 export function placeFacts(summary: BuildingSummary, at: string | null, now: Date = new Date()): PlaceFacts {
-  const { best } = summary;
+  const { best, hours, keptFor } = summary;
   return {
-    hours: hoursLine(best, viewedAt(at, now)),
-    label: best.label,
-    percent: best.percent === null ? null : Math.round(best.percent),
+    hours: hoursLine(hours, viewedAt(at, now)),
+    label: placeLabel(summary),
+    percent: keptFor || best.percent === null ? null : Math.round(best.percent),
+    ...(keptFor ? { keptFor } : {}),
   };
 }
 
@@ -101,7 +110,8 @@ export interface PlaceRow extends PlaceFacts {
   words: string[];
 }
 
-function chanceText({ label, percent }: PlaceFacts): string | null {
+function chanceText({ label, percent, keptFor }: PlaceFacts): string | null {
+  if (keptFor) return `only for ${keptFor.who}`;
   if (percent !== null) return `${percent}% ${label}`;
   if (label === 'Unknown') return 'no seat estimate';
   return label === 'Closed' ? null : label; // the hours say it is closed

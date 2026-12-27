@@ -4,6 +4,7 @@ import { invalidate } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { type FloorFocus, useLit, usePicked } from '@/components/floor/focus';
 import BookNow from '@/components/place/BookNow';
+import Lock from '@/components/study/Lock';
 import { heatColor, ROOM_COLORS } from '@/lib/floors/colors';
 import { areaFacts } from '@/lib/floors/describe';
 import { type PlanLabel, planLabels } from '@/lib/floors/labels';
@@ -23,6 +24,7 @@ function Contents({ label, now, lit, picked }: { label: PlanLabel; now: FloorNow
   if (label.kind === 'place') return <span className="ftag__line">{label.text}</span>;
   if (label.kind === 'room') {
     const { room } = label;
+    const words = roomWords(room);
     return (
       <>
         <span className="ftag__line">
@@ -31,25 +33,32 @@ function Contents({ label, now, lit, picked }: { label: PlanLabel; now: FloorNow
         </span>
         {lit ? (
           <span className="ftag__facts">
-            {roomWords(room)}
-            <br />
+            {words}
+            {words ? <br /> : null}
             {room.seats} seats{room.onlyFor ? `, only for ${room.onlyFor}` : null}
           </span>
         ) : null}
-        {picked && room.bookUrl ? <BookNow name={room.name} url={room.bookUrl} free={room.state === 'free'} /> : null}
+        {picked && room.bookUrl ? <BookNow name={room.name} url={room.bookUrl} free={room.state === 'free'} again /> : null}
       </>
     );
   }
   const { area } = label;
   const chance = now.chances.get(area.id);
+  const limit = now.limits.get(area.id);
   return (
     <>
       <span className="ftag__line">
         {chance === undefined ? null : <Mark color={heatColor(chance)} />}
         <span className="ftag__name">{area.name}</span>
-        {chance === undefined ? null : <span className="ftag__pct">{Math.round(chance * 100)}%</span>}
+        {limit && !limit.mine ? <Lock /> : now.closed.has(area.id) ? <span className="ftag__closed">Closed</span> : chance === undefined ? null : <span className="ftag__pct">{Math.round(chance * 100)}%</span>}
       </span>
-      {lit ? <span className="ftag__facts">{areaFacts(area, now.plan)}</span> : null}
+      {lit ? (
+        <span className="ftag__facts">
+          {limit ? `Only for ${limit.who}. ` : null}
+          {areaFacts(area, now.plan)}
+        </span>
+      ) : null}
+      {picked && limit?.mine && limit.bookAt ? <BookNow name={area.name} url={limit.bookAt} free again /> : null}
     </>
   );
 }
@@ -76,8 +85,9 @@ function layOut(layer: HTMLElement, labels: readonly PlanLabel[], frame: FloorSc
     const [x, z] = toWorld(frame, at);
     const last = board.get(key);
     const active = key === lit;
-    // Only a part with a figure has something shorter to show.
-    const tag = { x: 0, y: 0, full: full.get(key)!, short: kind === 'area' && !active ? short.get(key)! : { w: 0, h: 0 }, span: Infinity, rank, active, form: last?.tag.form ?? ('hidden' as const), box: last?.tag.box ?? { left: 0, top: 0, right: 0, bottom: 0 } };
+    // Only a part with a figure, or a word in its place, has something shorter to show.
+    const brief = kind === 'area' && !active && el.querySelector('.ftag__pct, .ftag__closed, .lock') !== null;
+    const tag = { x: 0, y: 0, full: full.get(key)!, short: brief ? short.get(key)! : { w: 0, h: 0 }, span: Infinity, rank, active, form: last?.tag.form ?? ('hidden' as const), box: last?.tag.box ?? { left: 0, top: 0, right: 0, bottom: 0 } };
     if (last) [tag.x, tag.y, tag.span] = [last.tag.x, last.tag.y, last.tag.span];
     el.dataset.form = tag.form;
     board.set(key, { el, x, z, half: half ? [arrow([half[0], 0]), arrow([0, half[1]])] : null, tag, written: last?.el === el ? last.written : { x: NaN, y: NaN } });

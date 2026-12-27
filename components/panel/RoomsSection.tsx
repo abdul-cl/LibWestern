@@ -18,9 +18,12 @@ export const NOT_LISTED = {
   far: `Room times are listed up to ${ROOM_WINDOW_DAYS} days ahead.`,
 };
 
+/** Who a room is for, when not everyone may book it. */
+const onlyForOf = (room: RoomStatus, building: BuildingSummary): string | undefined => building.views.find(v => v.spot.libcal?.eid === room.eid)?.spot.onlyFor;
+
 function Room({ line: { room, time }, building, free }: { line: RoomLine; building: BuildingSummary; free: boolean }) {
   const name = nameWithin(room.name, building);
-  const onlyFor = building.views.find(v => v.spot.libcal?.eid === room.eid)?.spot.onlyFor;
+  const onlyFor = onlyForOf(room, building);
   return (
     <li className={free ? 'room' : 'room room--later'}>
       <span className="room__name">
@@ -85,7 +88,7 @@ export default function RoomsSection({ summary, at }: { summary: BuildingSummary
   let hint: string | undefined = `${summary.rooms.total} rooms`;
   // Never summary.rooms' own count: after a time change that is still the old time's for a moment.
   if (res.status === 'loading') hint = undefined;
-  else if (res.status === 'ready' && res.data.liveAvailable) hint = roomsHint(res.data.rooms, when, at !== null);
+  else if (res.status === 'ready' && res.data.liveAvailable) hint = roomsHint(res.data.rooms.filter(r => !onlyForOf(r, summary)), when, at !== null);
   return (
     <Section title="Study rooms" hint={hint}>
       {() => (times === 'known' ? <Rooms res={res} at={when} building={summary} /> : <p className="pnote">{NOT_LISTED[times]}</p>)}

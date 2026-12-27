@@ -1,4 +1,4 @@
-import Chance from '@/components/spots/Chance';
+import Chance, { Kept } from '@/components/spots/Chance';
 import FloorsTable from '@/components/spots/FloorsTable';
 import StudyRooms from '@/components/spots/StudyRooms';
 import type { Place } from '@/components/spots/places';
@@ -11,7 +11,7 @@ function shape({ open, floors, rooms }: Place): string {
 
 /** One building: its name, best seat chance and hours on a line, then its floors and study rooms. */
 export default function PlaceSection({ place }: { place: Place }) {
-  const { id, name, hours, open, best, floors, rooms } = place;
+  const { id, name, hours, open, best, onlyFor, floors, rooms } = place;
   const nameId = `${id}-name`;
   return (
     <section id={id} className={`spots-place${shape(place)}`} aria-labelledby={nameId}>
@@ -19,7 +19,11 @@ export default function PlaceSection({ place }: { place: Place }) {
         <h2 id={nameId} className="spots-line__name">
           {name}
         </h2>
-        {open ? (
+        {open && onlyFor ? (
+          <p className="spots-line__best">
+            <Kept who={onlyFor} />
+          </p>
+        ) : open ? (
           <p className="spots-line__best">
             <span className="sr-only">Best seat chance </span>
             <Chance percent={best.percent} label={best.label} />

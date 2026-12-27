@@ -15,6 +15,11 @@ export default function SpotInfoSection({ summary }: { summary: BuildingSummary 
               {e.name ? <h4 className="fact__name">{e.name}</h4> : null}
               {e.tip ? <p className="fact__tip">{e.tip}</p> : null}
               <p className="fact__facts">{e.facts}</p>
+              {e.bookAt ? (
+                <a className="plink" href={e.bookAt} target="_blank" rel="noreferrer">
+                  Book a room
+                </a>
+              ) : null}
             </li>
           ))}
         </ul>

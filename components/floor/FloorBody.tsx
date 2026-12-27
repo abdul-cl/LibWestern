@@ -4,12 +4,14 @@ import { type CSSProperties, type ReactNode, useEffect, useRef } from 'react';
 import { NoLiveTimes, NOT_LISTED } from '@/components/panel/RoomsSection';
 import Section from '@/components/panel/Section';
 import BookNow from '@/components/place/BookNow';
+import Lock from '@/components/study/Lock';
+import ThatsMe from '@/components/study/ThatsMe';
 import { HEAT_GRADIENT, heatColor, ROOM_COLORS } from '@/lib/floors/colors';
 import { areaFacts, areaRows, BASIS_WORDS } from '@/lib/floors/describe';
 import { areaKey, type FloorNow, type FloorRoom, roomKey } from '@/lib/floors/now';
 import { ROOM_KEY, roomWords } from '@/lib/floors/rooms';
 import type { FloorPlan, PlanArea } from '@/lib/floors/types';
-import { formatTime } from '@/lib/map/panel';
+import { formatTime, whenWords } from '@/lib/map/panel';
 import { atBounds, wallText } from '@/lib/map/time';
 import type { Estimate } from '@/lib/types';
 import { type FloorFocus, useLit, usePicked } from './focus';
@@ -23,7 +25,7 @@ const isHall = (area: PlanArea) => area.seating === 'lecture';
 const onlyHall = (plan: FloorPlan) => plan.areas.every(isHall);
 
 /** Said right beside the plan of a floor that nobody has published one of, not only under how it is worked out. */
-const Sketch = () => <p className="pnote fsketch">A sketch: there is no public plan of this floor, so where things stand is a guess.</p>;
+const Sketch = () => <p className="pnote fsketch">A sketch: there is no full public plan of this floor, so where things stand is a guess.</p>;
 
 /** What the colours on the plan mean, and what the floor's own number (`percent`) does. */
 function Key({ plan, percent, rooms }: { plan: FloorPlan; percent: number | null; rooms: boolean }) {
@@ -67,6 +69,14 @@ function Closed({ estimate: { opensAt }, sketch, onAt }: { estimate: Estimate; s
     </div>
   );
 }
+
+/** Nothing on the floor is for the person looking, which its header says. */
+const Kept = ({ sketch }: { sketch: boolean }) => (
+  <div className="fclosed">
+    <p className="pnote">These seats aren&apos;t for everyone, so the plan shows where they are, but no colours.</p>
+    {sketch ? <Sketch /> : null}
+  </div>
+);
 
 interface LineProps {
   id: string;
@@ -112,25 +122,50 @@ function Line({ id, focus, mark, follows, children, extra }: LineProps) {
   );
 }
 
-function Areas({ now: { plan, chances }, focus, follows }: { now: FloorNow; focus: FloorFocus; follows: boolean }) {
-  return (
+function Areas({ view: { floor, rooms }, now: { plan, chances, limits, closed }, focus, follows }: { view: FloorView; now: FloorNow; focus: FloorFocus; follows: boolean }) {
+  const rows = areaRows(plan, chances).map(row => ({ ...row, limit: limits.get(row.area.id) }));
+  // Where all of the floor is for the same people, that is said once: here, or at the top if this isn't one of them.
+  const who = rows[0]?.limit?.who;
+  const same = who !== undefined && rows.every(r => r.limit?.who === who);
+  const list = (
     <ul className="flines">
-      {areaRows(plan, chances).map(({ area, chance }) => (
-        <Line key={area.id} id={areaKey(area.id)} focus={focus} follows={follows} mark={chance === null ? undefined : heatColor(chance)}>
-          <span className="fline__name">{area.name}</span>
-          {chance === null ? null : <span className="fline__pct">{Math.round(chance * 100)}%</span>}
-          <span className="fline__facts">
-            {areaFacts(area, plan)}
-            {area.onlyFor ? `. Only for ${area.onlyFor}` : null}
-            {area.note ? `. ${area.note}` : null}
-          </span>
-        </Line>
-      ))}
+      {rows.map(({ area, chance, limit }, i) => {
+        const locked = limit !== undefined && !limit.mine;
+        const shut = closed.get(area.id);
+        // Said once for all the places kept for the same people, and at the top already where nothing on the floor is for this one.
+        const asked = floor.keptFor || rows.findIndex(r => r.limit?.who === limit?.who) < i;
+        return (
+          <Line
+            key={area.id}
+            id={areaKey(area.id)}
+            focus={focus}
+            follows={follows}
+            mark={chance === null ? undefined : heatColor(chance)}
+            extra={locked ? (asked ? null : <ThatsMe {...limit} />) : limit?.bookAt ? <BookNow name={area.name} url={limit.bookAt} free={!shut} /> : null}
+          >
+            <span className="fline__name">{area.name}</span>
+            {locked ? <Lock /> : shut ? <span className="fline__closed">Closed</span> : chance === null ? null : <span className="fline__pct">{Math.round(chance * 100)}%</span>}
+            <span className="fline__facts">
+              {shut?.opensAt ? `Opens ${whenWords(shut.opensAt, rooms.when)}. ` : null}
+              {limit && !same ? `Only for ${limit.who}. ` : null}
+              {areaFacts(area, plan)}
+              {area.note ? `. ${area.note}` : null}
+            </span>
+          </Line>
+        );
+      })}
     </ul>
+  );
+  if (!same || floor.keptFor) return list;
+  return (
+    <>
+      <p className="pnote">Only for {who}.</p>
+      {list}
+    </>
   );
 }
 
-const STATES: readonly FloorRoom['state'][] = ['free', 'soon', 'busy', 'unknown'];
+const STATES: readonly FloorRoom['state'][] = ['free', 'soon', 'busy', 'closed', 'unknown'];
 
 /** Free rooms first, those that stay free longest at the top, then by how soon they are free. */
 function arrange(rooms: readonly FloorRoom[]): FloorRoom[] {
@@ -147,8 +182,7 @@ function StudyRooms({ view: { rooms: live }, now, focus, follows }: { view: Floo
           <Line key={room.eid} id={roomKey(room.eid)} focus={focus} follows={follows} mark={ROOM_COLORS[room.state]} extra={room.bookUrl ? <BookNow name={room.name} url={room.bookUrl} free={room.state === 'free'} /> : null}>
             <span className="fline__name">{room.name}</span>
             <span className="fline__facts">
-              {room.state === 'unknown' ? null : `${roomWords(room)}, `}
-              {room.seats} seats{room.onlyFor ? `, only for ${room.onlyFor}` : null}
+              {[roomWords(room), `${room.seats} seats`, room.onlyFor ? `only for ${room.onlyFor}` : null].filter(Boolean).join(', ')}
             </span>
           </Line>
         ))}
@@ -223,9 +257,21 @@ export default function FloorBody({ view, focus, onAt, follows = false }: Props)
   const sketch = now.plan.basis === 'sketch';
   return (
     <>
-      {closed ? <Closed estimate={floor.estimate} sketch={sketch} onAt={onAt} /> : <Key plan={now.plan} percent={floor.estimate.percent} rooms={now.rooms.length > 0} />}
-      <Section title={closed ? 'Seats on this floor' : 'Where to look'} defaultOpen>
-        {() => <Areas now={now} focus={focus} follows={follows} />}
+      {floor.keptFor ? (
+        <Kept sketch={sketch} />
+      ) : closed ? (
+        <Closed estimate={floor.estimate} sketch={sketch} onAt={onAt} />
+      ) : floor.bookAt ? (
+        sketch && (
+          <div className="fclosed">
+            <Sketch />
+          </div>
+        )
+      ) : (
+        <Key plan={now.plan} percent={floor.estimate.percent} rooms={now.rooms.length > 0} />
+      )}
+      <Section title={closed || floor.keptFor ? 'Seats on this floor' : floor.bookAt ? 'Rooms to book' : 'Where to look'} defaultOpen>
+        {() => <Areas view={view} now={now} focus={focus} follows={follows} />}
       </Section>
       {now.rooms.length ? (
         <Section title="Study rooms" hint={`${now.rooms.length} on this floor`} defaultOpen>

@@ -58,7 +58,7 @@ describe('catalogue', () => {
   });
 
   test('the rooms that not everyone may book say who may', () => {
-    const some = SPOTS.filter(s => s.onlyFor !== undefined).map(s => [s.name, s.onlyFor]);
+    const some = SPOTS.filter(s => s.onlyFor !== undefined && s.kind === 'bookable-room').map(s => [s.name, s.onlyFor]);
     expect(some).toEqual([
       ['Weldon Scholars Lab 7A', 'Graduate Student Commons members'],
       ['Weldon Scholars Lab 9A', 'Graduate Student Commons members'],
@@ -66,10 +66,19 @@ describe('catalogue', () => {
     ]);
   });
 
-  test('every static hours ref exists in STATIC_SCHEDULES', () => {
-    for (const b of BUILDINGS) {
-      if (b.hours.source === 'static') expect(STATIC_SCHEDULES[b.hours.scheduleId], b.id).toBeDefined();
+  test('rooms that have to be booked say where, on Western\'s own sites, and who for', () => {
+    const booked = SPOTS.filter((s) => s.bookAt !== undefined);
+    expect(booked.length).toBeGreaterThan(0);
+    for (const s of booked) {
+      expect(new URL(s.bookAt!).protocol, s.id).toBe('https:');
+      expect(new URL(s.bookAt!).hostname, s.id).toMatch(/\.uwo\.ca$/);
+      expect(s.kind, s.id).toBe('informal');
+      expect(s.onlyFor, s.id).toBeTruthy();
     }
+  });
+
+  test('every static hours ref exists in STATIC_SCHEDULES', () => {
+    for (const { id, hours } of [...BUILDINGS, ...SPOTS]) if (hours?.source === 'static') expect(STATIC_SCHEDULES[hours.scheduleId], id).toBeDefined();
   });
 
   test('at least one informal spot is gem: true and every informal spot has a tip', () => {
@@ -116,10 +125,11 @@ describe('catalogue', () => {
     }
   });
 
-  test('isLibrary agrees with the spots: library floors only in libraries, informal spots only outside', () => {
+  test('isLibrary agrees with the spots: library floors only in libraries, informal spots only outside, or on a floor of their own', () => {
     const byId = new Map(BUILDINGS.map((b) => [b.id, b]));
     for (const s of SPOTS.filter((x) => x.kind === 'library-floor')) expect(byId.get(s.buildingId)?.isLibrary, s.id).toBe(true);
-    for (const s of SPOTS.filter((x) => x.kind === 'informal')) expect(byId.get(s.buildingId)?.isLibrary, s.id).toBe(false);
+    const shelves = new Set(SPOTS.filter((x) => x.kind === 'library-floor').map((x) => `${x.buildingId} ${x.floor}`));
+    for (const s of SPOTS.filter((x) => x.kind === 'informal')) expect(shelves.has(`${s.buildingId} ${s.floor}`), s.id).toBe(false);
   });
 
   test('every libcal hours ref exists in the hours feed', () => {
@@ -206,9 +216,9 @@ describe('supported claims', () => {
 
   test('spots with no source for outlets do not claim them', () => {
     const unsupported = SPOTS.filter(
-      (s) => s.profile === 'lecture-hall' || ['pab-lounge', 'pab-upper-atrium', 'fims-nursing-atrium', 'fims-nursing-2', 'spencer-lounge', 'wirb-atrium', 'rec-centre-lounge', 'somerville-house'].includes(s.id),
+      (s) => ['nsc-lecture-halls', 'middlesex-lecture-halls', 'ssc-lecture-halls', 'pab-lounge', 'pab-upper-atrium', 'fims-nursing-atrium', 'spencer-davincis', 'ues-lounge', 'wirb-main', 'thompson-halls', 'rec-centre-lounge', 'nsc-tables', 'igab-atrium'].includes(s.id),
     );
-    expect(unsupported).toHaveLength(12);
+    expect(unsupported).toHaveLength(9);
     for (const s of unsupported) expect(s.amenities, s.id).not.toContain('outlets');
   });
 

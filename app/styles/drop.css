@@ -1,15 +1,18 @@
-/* The time chip and its panel. The phone query is PHONE_QUERY (lib/mobile/layout). */
+/* The chips that open a small panel: the time looked at, and what someone studies (components/topbar/Drop). The phone query is
+   PHONE_QUERY (lib/mobile/layout). */
 
-.time {
+.drop {
   position: relative;
   display: flex;
   flex: none;
+  min-width: 0;
 }
 
-.time-chip {
+.drop__chip {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
   min-height: 36px;
   padding: 0 12px;
   font: inherit;
@@ -23,22 +26,31 @@
   cursor: pointer;
 }
 
-.time-chip--set {
+.drop__chip--chosen {
   border-color: var(--accent);
 }
 
-.time-chip[aria-expanded='true'] .time-chip__chevron {
+.drop__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.drop__chevron {
+  flex: none;
+}
+
+.drop__chip[aria-expanded='true'] .drop__chevron {
   transform: rotate(180deg);
 }
 
-.time-backdrop {
+.drop__backdrop {
   position: fixed;
   inset: 0;
   z-index: 39;
 }
 
 /* Hangs just below the bar: the chip, the bar's padding and its line, then a gap. */
-.time-panel {
+.drop__panel {
   position: absolute;
   top: calc(100% + 8px + 1px + 6px);
   right: 0;
@@ -60,23 +72,32 @@
   box-shadow: var(--shadow-float);
 }
 
-.time-panel[hidden] {
+.drop__panel[hidden] {
   display: none;
 }
 
-.time-panel__title {
+.drop__title {
   font-size: var(--t-section);
   font-weight: 600;
   color: var(--text);
 }
 
-.time-panel__picks {
+/* Goes with the title, not with what follows. */
+.drop__lead {
+  margin-top: -8px;
+  font-size: var(--t-small);
+  line-height: 1.5;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+.drop__picks {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 
-.time-pick,
+.drop__pick,
 .time-input {
   min-height: 36px;
   font: inherit;
@@ -87,13 +108,13 @@
   border-radius: var(--r-control);
 }
 
-.time-pick {
+.drop__pick {
   padding: 6px;
   line-height: 1.2;
   cursor: pointer;
 }
 
-.time-pick[aria-pressed='true'] {
+.drop__pick[aria-pressed='true'] {
   font-weight: var(--w-strong);
   color: var(--accent);
   border-color: var(--accent);
@@ -101,13 +122,23 @@
 }
 
 @media (hover: hover) {
-  .time-chip:hover,
-  .time-pick:hover {
+  .drop__chip:hover,
+  .drop__pick:hover {
     background: color-mix(in srgb, var(--text) 6%, var(--bg));
   }
 }
 
-.time-panel__field {
+.drop__hint {
+  font-size: var(--t-small);
+  color: var(--text);
+}
+
+.drop__hint:empty {
+  margin-top: -12px;
+}
+
+/* The time panel's own field. */
+.time-field {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -137,25 +168,16 @@
   background: var(--accent);
 }
 
-.time-panel__hint {
-  font-size: var(--t-small);
-  color: var(--text);
-}
-
-.time-panel__hint:empty {
-  margin-top: -12px;
-}
-
-.time-chip:focus-visible,
-.time-pick:focus-visible,
+.drop__chip:focus-visible,
+.drop__pick:focus-visible,
 .time-input:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
 @media (pointer: coarse) {
-  .time-chip,
-  .time-pick,
+  .drop__chip,
+  .drop__pick,
   .time-input {
     min-height: 44px;
   }
@@ -163,17 +185,17 @@
 
 @media (max-width: 700px), (max-height: 500px) and (pointer: coarse) {
   /* The panel hangs from the whole bar, not from the chip. */
-  .time {
+  .drop {
     position: static;
   }
 
-  .time-chip,
-  .time-pick,
+  .drop__chip,
+  .drop__pick,
   .time-input {
     min-height: 44px;
   }
 
-  .time-panel {
+  .drop__panel {
     top: calc(100% + 6px);
     right: calc(10px + env(safe-area-inset-right));
     left: calc(10px + env(safe-area-inset-left));
@@ -186,4 +208,21 @@
   .time-input {
     font-size: 16px;
   }
+}
+
+/* In the phone's sheet: the panel lies at the foot of the screen, over a map that steps back. */
+.drop--low .drop__backdrop {
+  touch-action: none;
+  background: color-mix(in srgb, var(--bg) 60%, transparent);
+}
+
+.drop--low .drop__panel {
+  position: fixed;
+  top: auto;
+  right: calc(10px + env(safe-area-inset-right));
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  left: calc(10px + env(safe-area-inset-left));
+  width: auto;
+  max-width: 420px;
+  margin-inline: auto;
 }

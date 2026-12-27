@@ -1,11 +1,13 @@
 // What can be wrong with a building's floor plans (data/floors). Used by floors.test.ts.
 import { readFileSync } from 'node:fs';
 import { BUILDINGS } from '@/data/buildings';
+import { MAP_ALIASES } from '@/data/campus-overrides';
 import { SPOTS } from '@/data/spots';
-import { areaSeatPoints, seatsOn, toPlan } from '@/lib/floors/plan';
+import { areaSeatPoints, areaSeats, spotOf, toPlan } from '@/lib/floors/plan';
 import type { BuildingPlans, FloorPlan, PlanBlock, XY } from '@/lib/floors/types';
 import { pointInPolygon, polygonArea } from '@/lib/map/geo';
 import type { CampusData } from '@/lib/map/types';
+import type { Spot } from '@/lib/types';
 
 /** Buildings with a floor in the building next door: Taylor's Stacks stand inside the Natural Sciences Centre's walls. */
 const JOINED: Record<string, string> = { taylor: 'nsc' };
@@ -15,13 +17,13 @@ const campus = JSON.parse(readFileSync(new URL('../../public/campus.json', impor
 /** The buildings people can open on the map. */
 export const MAPPED: ReadonlySet<string> = new Set(campus.buildings.flatMap(b => b.buildingId ?? []));
 
-/** The floors a building's popup lists, with the seats and the bookable rooms the catalogue has on each. */
-export function catalogueFloors(buildingId: string): Map<string, { seats: number; eids: number[] }> {
-  const floors = new Map<string, { seats: number; eids: number[] }>();
-  const here = SPOTS.filter(s => s.buildingId === buildingId);
+/** The floors a building's popup lists, with the spots and the bookable rooms the catalogue has on each. */
+export function catalogueFloors(buildingId: string): Map<string, { spots: Spot[]; eids: number[] }> {
+  const floors = new Map<string, { spots: Spot[]; eids: number[] }>();
+  const here = SPOTS.filter(s => (MAP_ALIASES[s.buildingId] ?? s.buildingId) === buildingId);
   for (const s of here.filter(s => s.kind !== 'bookable-room')) {
-    const f = floors.get(s.floor) ?? { seats: 0, eids: [] };
-    f.seats += s.seats;
+    const f = floors.get(s.floor) ?? { spots: [], eids: [] };
+    f.spots.push(s);
     floors.set(s.floor, f);
   }
   for (const s of here) if (s.libcal) floors.get(s.floor)?.eids.push(s.libcal.eid);
@@ -142,11 +144,15 @@ export function problemsIn(plans: BuildingPlans): string[] {
   return out;
 }
 
-/** Floors whose plan has a different number of seats than the catalogue, by more than 1 in 20. */
+/** Spots with a different number of seats on their floor's plan than in the catalogue, by more than 1 in 20, and areas of no spot. */
 export function seatMismatches(plans: BuildingPlans): string[] {
   const catalogue = catalogueFloors(plans.buildingId);
   return plans.floors.flatMap(f => {
-    const [drawn, listed] = [seatsOn(f), catalogue.get(f.floor)?.seats ?? 0];
-    return Math.abs(drawn - listed) > listed / 20 ? [`${f.floor}: ${drawn} seats on the plan, ${listed} in data/spots.ts`] : [];
+    const spots = catalogue.get(f.floor)?.spots ?? [];
+    const off = spots.flatMap(s => {
+      const drawn = f.areas.reduce((sum, a) => sum + (spotOf(a, spots) === s ? areaSeats(a) : 0), 0);
+      return Math.abs(drawn - s.seats) > s.seats / 20 ? [`${f.floor}: ${drawn} seats of ${s.id} on the plan, ${s.seats} in data/spots.ts`] : [];
+    });
+    return [...off, ...f.areas.filter(a => !spotOf(a, spots)).map(a => `${f.floor}: area ${a.id} belongs to no spot`)];
   });
 }

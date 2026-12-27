@@ -1,5 +1,5 @@
 // What the numbers on a floor look like. Pure.
-import { THEME } from '@/lib/map/theme';
+import { STATUS_COLORS, THEME } from '@/lib/map/theme';
 import type { RoomState } from './rooms';
 
 /**
@@ -15,7 +15,7 @@ export const HEAT_STOPS: readonly (readonly [chance: number, color: string])[] =
 ];
 
 /** A bookable room's block: green to book now, orange when that is soon, red when it isn't. */
-export const ROOM_COLORS: Record<RoomState, string> = { free: '#5bb283', soon: '#d78903', busy: '#b94548', unknown: THEME.spot };
+export const ROOM_COLORS: Record<RoomState, string> = { free: '#5bb283', soon: '#d78903', busy: '#b94548', closed: STATUS_COLORS.Closed, unknown: THEME.spot };
 
 type Rgb = [number, number, number];
 

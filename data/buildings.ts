@@ -37,13 +37,13 @@ export const BUILDINGS: readonly Building[] = [
   // shortName: Thrive
   { id: 'kings', name: "King's University College (Cardinal Carter Library)", shortName: "King's", coords: { lat: 43.011, lng: -81.256568 }, hours: { source: 'static', scheduleId: 'kings-library' }, isLibrary: true }, // outline
   // shortName: Western Libraries ("Brescia Library Integration FAQ")
-  { id: 'brescia', name: 'Brescia (former Beryl Ivey Library)', shortName: 'Brescia', coords: { lat: 43.0036024, lng: -81.2829929 }, hours: { source: 'static', scheduleId: 'brescia-commons' }, isLibrary: false }, // OSM
+  { id: 'brescia', name: 'West Campus (former Brescia)', shortName: 'Brescia', coords: { lat: 43.0036024, lng: -81.2829929 }, hours: academic, isLibrary: false }, // OSM
 
   // ---- Non-library campus buildings ----
   // shortName: Directory
   { id: 'ucc', name: 'University Community Centre (UCC)', shortName: 'UCC', coords: { lat: 43.00872, lng: -81.276234 }, hours: { source: 'static', scheduleId: 'ucc' }, isLibrary: false }, // outline
   // shortName: Ivey blog ("Social Science basement")
-  { id: 'ssc', name: 'Social Science Centre', shortName: 'Social Science', coords: { lat: 43.009372, lng: -81.275252 }, hours: academic, isLibrary: false }, // outline
+  { id: 'ssc', name: 'Social Science Centre', shortName: 'Social Science', coords: { lat: 43.009372, lng: -81.275252 }, hours: { source: 'static', scheduleId: 'ssc' }, isLibrary: false }, // outline
   // shortName: Directory
   { id: 'wirb', name: 'Western Interdisciplinary Research Building (WIRB)', shortName: 'WIRB', coords: { lat: 43.0118166, lng: -81.2709781 }, hours: academic, isLibrary: false }, // OSM
   // shortName: campus usage
@@ -53,9 +53,9 @@ export const BUILDINGS: readonly Building[] = [
   // shortName: campus usage
   { id: 'thompson', name: 'Thompson Engineering Building', shortName: 'Thompson Eng', coords: { lat: 43.004257, lng: -81.275329 }, hours: academic, isLibrary: false }, // outline
   // shortName: Directory
-  { id: 'ivey', name: 'Richard Ivey Building', shortName: 'Ivey', coords: { lat: 43.0044245, lng: -81.278588 }, hours: academic, isLibrary: false }, // OSM
+  { id: 'ivey', name: 'Richard Ivey Building', shortName: 'Ivey', coords: { lat: 43.0044245, lng: -81.278588 }, hours: { source: 'static', scheduleId: 'ivey' }, isLibrary: false }, // OSM
   // shortName: Directory, Ivey blog
-  { id: 'sei', name: 'Ronald D. Schmeichel Building for Entrepreneurship and Innovation', shortName: 'SEI', coords: { lat: 43.007302, lng: -81.276325 }, hours: academic, isLibrary: false }, // outline
+  { id: 'sei', name: 'Ronald D. Schmeichel Building for Entrepreneurship and Innovation', shortName: 'SEI', coords: { lat: 43.007302, lng: -81.276325 }, hours: { source: 'static', scheduleId: 'sei' }, isLibrary: false }, // outline
   // shortName: campus usage
   { id: 'rec-centre', name: 'Western Student Recreation Centre', shortName: 'Rec Centre', coords: { lat: 43.0031349, lng: -81.274268 }, hours: academic, isLibrary: false }, // OSM
   // shortName: Directory

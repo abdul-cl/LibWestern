@@ -1,8 +1,9 @@
 import type { CSSProperties } from 'react';
 import { usePointed } from '@/components/floor/focus';
 import type { FloorDoors } from '@/components/floor/useFloor';
+import Lock from '@/components/study/Lock';
 import { floorTitle } from '@/lib/floors/describe';
-import type { BuildingSummary, FloorSummary } from '@/lib/map/buildings';
+import { type BuildingSummary, floorLabel, type FloorSummary } from '@/lib/map/buildings';
 import { statusColor } from '@/lib/map/theme';
 import Section from './Section';
 
@@ -37,10 +38,24 @@ export default function FloorsSection({ summary, defaultOpen = false, doors }: P
   );
 }
 
-const statusOf = ({ estimate: { label } }: FloorSummary) => ({ 'data-status': label, style: { '--status': statusColor(label) } as CSSProperties });
+const statusOf = (floor: FloorSummary) => ({ 'data-status': floorLabel(floor), style: { '--status': statusColor(floorLabel(floor)) } as CSSProperties });
 
-function Facts({ floor: { floor, estimate } }: { floor: FloorSummary }) {
-  const { percent, label } = estimate;
+/** What its line says at the end. */
+const labelOf = ({ estimate, bookAt }: FloorSummary) => (bookAt && estimate.label !== 'Closed' ? 'Rooms to book' : estimate.label);
+
+function Facts({ floor: summary }: { floor: FloorSummary }) {
+  const { floor, estimate, keptFor } = summary;
+  const { percent } = estimate;
+  if (keptFor)
+    return (
+      <>
+        <span>{floor}</span>
+        <span className="floor__kept">
+          <Lock />
+          Only for {keptFor.who}
+        </span>
+      </>
+    );
   return (
     <>
       <span>{floor}</span>
@@ -48,7 +63,7 @@ function Facts({ floor: { floor, estimate } }: { floor: FloorSummary }) {
         {percent === null ? null : <span style={{ width: `${percent}%` }} />}
       </span>
       <span className="floor__pct">{percent === null ? null : `${percent}%`}</span>
-      <span className="floor__label">{label}</span>
+      <span className="floor__label">{labelOf(summary)}</span>
     </>
   );
 }
@@ -62,12 +77,13 @@ const Row = ({ floor }: { floor: FloorSummary }) => (
 /** A floor that opens. It lights up on the building when it is pointed at here, and here when it is pointed at there. */
 function FloorDoor({ floor, doors: { focus, open } }: { floor: FloorSummary; doors: FloorDoors }) {
   const lit = usePointed(focus) === floor.floor;
-  const { percent, label } = floor.estimate;
+  const { percent } = floor.estimate;
+  const says = floor.keptFor ? `only for ${floor.keptFor.who}` : `${percent === null ? '' : `${percent}% `}${labelOf(floor)}`;
   return (
     <button
       type="button"
       className="floor floor--door"
-      aria-label={`${floorTitle(floor.floor)}, ${percent === null ? '' : `${percent}% `}${label}`}
+      aria-label={`${floorTitle(floor.floor)}, ${says}`}
       data-floor={floor.floor}
       data-lit={lit || undefined}
       {...statusOf(floor)}

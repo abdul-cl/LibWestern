@@ -15,7 +15,7 @@
   flex: none;
 }
 
-/* Above the time panel's backdrop, so the way home still takes a press while the panel is open. */
+/* Above an open panel's backdrop, so the way home still takes a press meanwhile. */
 .topbar a.brand {
   position: relative;
   z-index: 41;
@@ -24,7 +24,18 @@
 .topbar-right {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* Where the bar is too narrow for both chips, the one for the program gives way. */
+.topbar-study {
+  display: flex;
+  min-width: 0;
+}
+
+.topbar-study .drop {
+  flex: 0 1 auto;
 }
 
 .link {
@@ -32,6 +43,7 @@
   align-items: center;
   min-height: 36px;
   font-size: var(--t-section);
+  margin-left: 8px;
   white-space: nowrap;
   color: var(--muted);
 }
@@ -105,8 +117,8 @@
   animation: none;
 }
 
-/* The open time panel covers all but its two ends. */
-.topbar:has(.time-panel:not([hidden])) .topbar-note {
+/* An open panel covers all but its two ends. */
+.topbar:has(.drop__panel:not([hidden])) .topbar-note {
   opacity: 0;
 }
 
@@ -119,5 +131,25 @@
 
   .topbar .link {
     display: none;
+  }
+
+  /* On the map it is in the sheet. */
+  .app .topbar-study {
+    display: none;
+  }
+}
+
+/* On the All spots page a narrow phone has no room for the name beside both chips: the mark alone leads home. */
+@media (max-width: 440px) {
+  .topbar a.brand .mark {
+    margin-right: 0;
+  }
+
+  .topbar a.brand .brand__name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }

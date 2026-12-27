@@ -259,6 +259,25 @@
   color: var(--muted);
 }
 
+/* Kept for others: who it is for, over the columns the chance would take. */
+.floor__kept {
+  display: flex;
+  grid-column: 2 / 5;
+  align-items: baseline;
+  gap: 7px;
+  /* Its words fold rather than widen the columns. */
+  width: 0;
+  min-width: 100%;
+  font-size: var(--t-small);
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+.floor__kept .lock {
+  position: relative;
+  top: 1px;
+}
+
 /* Study rooms: name and seats, the time in one column, Book now. */
 .rooms {
   display: grid;

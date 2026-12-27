@@ -1,4 +1,5 @@
 import { buildPlaces, type Place } from '@/components/spots/places';
+import type { Me } from '@/lib/access';
 import type { RoomStatus } from '@/lib/libcal/grid';
 import { getRooms, getSpotsView, type SpotView } from '@/lib/service';
 import { torontoParts } from '@/lib/time';
@@ -11,11 +12,11 @@ async function roomTimes(views: readonly SpotView[], at: Date): Promise<Map<numb
   return new Map(answers.flatMap(a => (a.status === 'fulfilled' ? a.value.rooms : [])).map(r => [r.eid, r]));
 }
 
-/** Every building at that time, or null when there is nothing to show. */
-export async function loadPlaces(at: Date): Promise<Place[] | null> {
+/** Every building at that time, as it is for `me`, or null when there is nothing to show. */
+export async function loadPlaces(at: Date, me?: Me): Promise<Place[] | null> {
   try {
     const views = await getSpotsView(at);
-    const places = buildPlaces(views, at, await roomTimes(views, at));
+    const places = buildPlaces(views, at, await roomTimes(views, at), me);
     return places.length > 0 ? places : null;
   } catch (e) {
     console.error('[spots] could not load the page:', e);

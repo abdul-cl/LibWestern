@@ -22,6 +22,7 @@ describe('markerLabel', () => {
     expect(markerLabel('weldon', summary(42, 'Tight'))).toEqual({
       name: 'Weldon',
       percent: '42%',
+      locked: false,
       color: statusColor('Tight'),
       chance: 42,
       seats: 200,
@@ -33,6 +34,7 @@ describe('markerLabel', () => {
     expect(markerLabel('weldon', undefined)).toEqual({
       name: 'Weldon',
       percent: null,
+      locked: false,
       color: statusColor('Unknown'),
       chance: -1,
       seats: 0,
@@ -50,6 +52,12 @@ describe('markerLabel', () => {
     const closed = markerLabel('weldon', summary(null, 'Closed'));
     expect([closed.percent, closed.chance, closed.spoken]).toEqual([null, -1, 'Weldon, closed']);
     expect(markerLabel('weldon', summary(null, 'Unknown')).spoken).toBe('Weldon, no seat estimate');
+  });
+
+  test('one that is kept for others shows no figure and says who it is for; closed is still closed', () => {
+    const keptFor = { who: 'Law students' };
+    expect(markerLabel('weldon', summary(42, 'Tight', { keptFor }))).toMatchObject({ percent: null, locked: true, chance: -1, color: statusColor('Unknown'), spoken: 'Weldon, only for Law students' });
+    expect(markerLabel('weldon', summary(null, 'Closed', { keptFor })).color).toBe(statusColor('Closed'));
   });
 
   test('a building without a short name shows its official one', () => {

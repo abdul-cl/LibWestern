@@ -7,7 +7,7 @@ export interface OpenState {
   open: boolean;
   /** Next opening instant (when closed) within LOOKAHEAD_DAYS. */
   opensAt?: Date;
-  /** End of the current open stretch (when open). */
+  /** End of the current open stretch (when open), within LOOKAHEAD_DAYS. */
   closesAt?: Date;
 }
 
@@ -58,7 +58,7 @@ const LOOKAHEAD_DAYS = 14;
 
 /**
  * Is it open at `at`? Includes the previous day's intervals that run past
- * midnight, and looks up to LOOKAHEAD_DAYS ahead for the next opening.
+ * midnight, and looks up to LOOKAHEAD_DAYS ahead for the next opening or closing.
  */
 export function openState(lookup: HoursLookup, at: Date): OpenState {
   const todayISO = torontoParts(at).dateISO;
@@ -77,7 +77,9 @@ export function openState(lookup: HoursLookup, at: Date): OpenState {
     for (const s of spans) {
       if (s.start.getTime() <= end && s.end.getTime() > end) end = s.end.getTime();
     }
-    return { known: true, open: true, closesAt: new Date(end) };
+    // Still open at the end of the last day looked at: when it closes, if it ever does, is not known.
+    const seen = wallInstant(addDaysISO(todayISO, LOOKAHEAD_DAYS), '24:00').getTime();
+    return end < seen ? { known: true, open: true, closesAt: new Date(end) } : { known: true, open: true };
   }
 
   if (lookup(todayISO) === 'unknown') return { known: false, open: false };

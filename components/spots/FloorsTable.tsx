@@ -1,4 +1,5 @@
-import Chance from '@/components/spots/Chance';
+import BookNow from '@/components/place/BookNow';
+import Chance, { Kept } from '@/components/spots/Chance';
 import type { FloorRow } from '@/components/spots/places';
 
 /**
@@ -28,13 +29,14 @@ export default function FloorsTable({ name, floors }: { name: string; floors: re
       </thead>
       <tbody role="rowgroup">
         {floors.map(f => (
-          <tr key={f.id} role="row" className={f.same ? 'is-same' : undefined}>
+          <tr key={f.id} role="row" className={f.kept ? 'is-kept' : f.bookAt ? 'is-booked' : f.same ? 'is-same' : undefined}>
             <th role="rowheader" scope="row" className="spots-table__name">
               {f.floor}
               {f.spot === null ? null : <span className="spots-table__own">{`, ${f.spot}`}</span>}
+              {f.onlyFor && !f.kept ? <span className="spots-table__only"> Only for {f.onlyFor}</span> : null}
             </th>
             <td role="cell" className="spots-table__chance">
-              <Chance percent={f.percent} label={f.label} />
+              {f.onlyFor && f.kept ? <Kept who={f.onlyFor} /> : f.bookAt ? <BookNow name={f.spot ?? f.floor} url={f.bookAt} free /> : <Chance percent={f.percent} label={f.label} />}
             </td>
             <td role="cell" className="spots-table__estimate">
               {f.estimate}

@@ -1,10 +1,12 @@
 import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
 import Link from 'next/link';
 import { loadPlaces } from '@/app/spots/load';
 import { spotsHref } from '@/components/spots/href';
 import PlaceSection from '@/components/spots/PlaceSection';
 import SpotsShell from '@/components/spots/SpotsShell';
 import TimeForm from '@/components/spots/TimeForm';
+import { ME_COOKIE, meText, readMe } from '@/lib/access';
 import { parseAt } from '@/lib/api/params';
 import { ALL_CLOSED_NOTE } from '@/lib/map/buildings';
 import { formatTime } from '@/lib/map/panel';
@@ -28,10 +30,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
   const parsed = parseAt(asked, now);
   const picked = parsed.ok ? asked : null;
   const at = parsed.ok ? parsed.at : now;
-  const places = await loadPlaces(at);
+  const me = readMe((await cookies()).get(ME_COOKIE)?.value ?? '');
+  const places = await loadPlaces(at, me);
 
   return (
-    <SpotsShell at={picked}>
+    <SpotsShell at={picked} studies={meText(me)}>
       <main className="spots">
         <h1 className="spots__title">Every study spot</h1>
         <p className="spots__lead">Each percentage is an estimate of how likely you are to find a seat, not a count of empty chairs.</p>

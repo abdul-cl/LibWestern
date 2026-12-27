@@ -23,7 +23,7 @@ const plan = (floor: string): FloorPlan => ({
 const ROOM: FloorRoom = { eid: 7, name: 'Study Room 240', short: '240', seats: 4, state: 'free', time: null };
 const FRAME = { x: -20, z: -15, turn: 0 };
 const sceneOf = (floor: string, taken = 0.5): FloorScene => ({
-  key: `weldon/${floor}`, buildingId: 'weldon', frame: FRAME, now: floorNow(plan(floor), new Map([['tables', taken]]), [ROOM]), free: () => ({ left: 0, top: 0, right: 1000, bottom: 800 }),
+  key: `weldon/${floor}`, buildingId: 'weldon', frame: FRAME, now: floorNow(plan(floor), new Map([['tables', taken]]), new Map(), [ROOM]), free: () => ({ left: 0, top: 0, right: 1000, bottom: 800 }),
 });
 /** Where a place on the plan is on the campus. */
 const at = (x: number, y: number): [number, number, number] => [x + FRAME.x, FLOOR_Y, y + FRAME.z];
@@ -137,7 +137,7 @@ describe('an open floor', () => {
     frames(120);
     const [tray] = trays(state());
     const busy = chanceAtTables(tray);
-    const later = floorNow(first.now.plan, new Map([['tables', 0.2]]), [ROOM]);
+    const later = floorNow(first.now.plan, new Map([['tables', 0.2]]), new Map(), [ROOM]);
     await show({ scene: { ...first, now: later } });
     expect(trays(state())).toEqual([tray]);
     expect(chanceAtTables(tray)).toBeGreaterThan(busy + 50);

@@ -52,6 +52,19 @@ describe('recommendQuerySchema', () => {
   );
 });
 
+describe('who a recommendation is for', () => {
+  const parse = (text: string) => recommendQuerySchema.safeParse({ for: text });
+  test('programs, and whether they are a graduate student', () => {
+    expect(parse('law,graduate').data?.me).toEqual({ programs: new Set(['law']), graduate: true });
+    expect(recommendQuerySchema.parse({})).not.toHaveProperty('me');
+  });
+  test('a word that means nothing is an error that lists those that do', () => {
+    const r = parse('law,wizardry');
+    expect(r.success).toBe(false);
+    expect(r.error?.issues[0].message).toMatch(/^wizardry is not one of .*law.*graduate$/);
+  });
+});
+
 describe('parseRoomsQuery', () => {
   const q = (s: string) => parseRoomsQuery(new URLSearchParams(s), now);
   test('defaults date to today', () => {

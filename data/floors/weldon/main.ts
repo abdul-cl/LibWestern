@@ -72,7 +72,7 @@ export const MAIN: FloorPlan = {
       ],
     },
     {
-      id: 'silent-room', name: 'Silent Study Room', seating: 'carrels', outlets: 'most', window: true, noise: 'silent',
+      id: 'silent-room', name: 'Silent Study Room', seating: 'carrels', outlets: 'most', window: true, noise: 'silent', note: 'How its desks stand is our guess',
       room: [[-36, -4.8], [-19.2, -4.8], [-19.2, 15.4], [-36, 15.4]],
       pieces: [
         ...fill([[-32.4, -4.3], [-19.8, -4.3], [-19.8, 14.8], [-32.4, 14.8]], 'carrels', 76),

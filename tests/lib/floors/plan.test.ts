@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { areaAt, areaExtent, labelAt, partToShow, roomAt, seatsOn, toPlan, toWorld } from '@/lib/floors/plan';
+import { areaAt, areaExtent, labelAt, partToShow, roomAt, spotOf, toPlan, toWorld } from '@/lib/floors/plan';
 import type { FloorPlan, PlanArea, XY } from '@/lib/floors/types';
 
 const area = (id: string, over: Partial<PlanArea> = {}): PlanArea => ({ id, name: id, seating: 'tables', pieces: [], ...over });
@@ -60,9 +60,11 @@ describe('the frame', () => {
   });
 });
 
-test('seatsOn adds up every area that is for everyone', () => {
-  expect(seatsOn(PLAN)).toBe(17);
-  expect(seatsOn({ ...PLAN, areas: [...PLAN.areas, area('theirs', { onlyFor: 'Music students', pieces: [['chair', 1, 1, 0, 0.5, 0.5, 1]] })] })).toBe(17);
+test("an area belongs to the spot it names, else to the floor's first of its kind", () => {
+  const here = [{ id: 'hall', profile: 'lecture-hall' }, { id: 'atrium', profile: 'faculty-lounge' }, { id: 'lounge', profile: 'faculty-lounge' }] as const;
+  const of = (over: Partial<PlanArea>) => spotOf(area('a', over), here)?.id;
+  expect([of({}), of({ seating: 'lecture' }), of({ spot: 'lounge' }), of({ spot: 'elsewhere' })]).toEqual(['atrium', 'hall', 'lounge', undefined]);
+  expect(spotOf(area('a'), here.slice(0, 1))).toBeUndefined();
 });
 
 test('areaExtent is half of how far its seats go each way', () => {

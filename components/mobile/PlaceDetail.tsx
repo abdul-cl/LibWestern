@@ -5,6 +5,7 @@ import type { FloorDoors } from '@/components/floor/useFloor';
 import { BUILDINGS } from '@/data/buildings';
 import { useMinute } from '@/components/panel/useMinute';
 import PlaceSections from '@/components/place/PlaceSections';
+import OnlyFor from '@/components/study/OnlyFor';
 import type { BuildingSummary } from '@/lib/map/buildings';
 import { confidenceText } from '@/lib/confidence';
 import { liveDataNote } from '@/lib/map/panel';
@@ -55,7 +56,9 @@ export function PlaceDetailHeader({ buildingId, summary, viewsAt, error, onBack 
           <>
             <p className={`pdetail-head__hours${facts.label === 'Closed' ? ' pdetail-head__hours--closed' : ''}`}>{facts.hours}</p>
             {/* When it is closed, the hours say so and there is no chance to give. */}
-            {facts.label === 'Closed' ? null : facts.percent === null ? (
+            {summary.keptFor ? (
+              <OnlyFor keptFor={summary.keptFor} />
+            ) : facts.label === 'Closed' ? null : facts.percent === null ? (
               <p className="pdetail-head__none">No seat estimate</p>
             ) : (
               <p className="pdetail-head__chance" style={{ '--status': statusColor(facts.label) } as CSSProperties}>

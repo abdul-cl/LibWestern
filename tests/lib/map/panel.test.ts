@@ -55,7 +55,7 @@ describe('hoursLine', () => {
   const now = new Date('2026-12-17T15:00:00Z'); // Thu 10 AM in Toronto
   test('open with closing time the same day', () =>
     expect(hoursLine({ status: 'open', closesAt: '2026-12-18T02:00:00Z' }, now)).toBe('Open until 9 PM'));
-  test('open with no closing time', () => expect(hoursLine({ status: 'open' }, now)).toBe('Open now'));
+  test('a place that never closes says so, whatever time is looked at', () => expect(hoursLine({ status: 'open' }, now)).toBe('Open 24 hours'));
   test('a midnight close', () => expect(hoursLine({ status: 'open', closesAt: '2026-12-18T05:00:00Z' }, now)).toBe('Open until midnight'));
   test('overnight close before 6 AM reads naturally', () =>
     expect(hoursLine({ status: 'open', closesAt: '2026-12-18T06:00:00Z' }, now)).toBe('Open until 1 AM'));

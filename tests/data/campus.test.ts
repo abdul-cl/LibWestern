@@ -30,11 +30,11 @@ describe('public/campus.json', () => {
     }
   });
 
-  test('ivey is aliased to a matched business footprint, and never claims one itself', () => {
-    expect(MAP_ALIASES.ivey).toBe('business');
+  test('the business library is aliased to the footprint of the Ivey building, and never claims one itself', () => {
+    expect(MAP_ALIASES.business).toBe('ivey');
     const matched = campus.buildings.map((b) => b.buildingId);
-    expect(matched).toContain('business');
-    expect(matched).not.toContain('ivey');
+    expect(matched).toContain('ivey');
+    expect(matched).not.toContain('business');
   });
 
   test('every building stands where its outline does, so walking times are right', () => {

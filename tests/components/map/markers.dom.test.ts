@@ -13,7 +13,7 @@ import { CONTROLS_STRIP_PX } from '@/lib/mobile/layout';
 // The label only asks the scene for a frame.
 vi.mock('@react-three/fiber', () => ({ invalidate: () => {} }));
 
-const weldon: MarkerLabel = { name: 'Weldon', percent: '82%', color: '#9cbf8e', chance: 82, seats: 900, spoken: 'Weldon, 82% seat chance' };
+const weldon: MarkerLabel = { name: 'Weldon', percent: '82%', color: '#9cbf8e', chance: 82, seats: 900, locked: false, spoken: 'Weldon, 82% seat chance' };
 
 function marker() {
   const handlers = { over: vi.fn(), out: vi.fn(), markerOver: vi.fn(), markerOut: vi.fn(), markerTap: vi.fn(), click: vi.fn() };

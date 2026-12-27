@@ -65,7 +65,7 @@ describe('goodToKnow facts', () => {
 describe('goodToKnow', () => {
   test('spots with the same facts and tip are told once', () => {
     const names = goodToKnow(spotsOf('taylor'), building('taylor')).map(e => e.name);
-    expect(names).toEqual(['Lower Ground', 'Ground Floor', 'Main Floor', 'Stacks 1', 'Stacks 2, 3 and 4', 'Stacks 5 and 6']);
+    expect(names).toEqual(['Lower Ground', 'Ground Floor', 'Main Floor', 'Stacks 1', 'Stacks 2 and 4', 'Stacks 3', 'Stacks 5 and 6']);
   });
 
   test('names drop the building the reader is already in', () => {
@@ -76,12 +76,19 @@ describe('goodToKnow', () => {
     expect(goodToKnow(spotsOf('law'), building('law'))[0].name).toBeNull();
   });
 
-  test.each(['huron', 'education'])("a name that only repeats the building's gives no heading (%s)", id => {
-    expect(goodToKnow(spotsOf(id), building(id)).map(e => e.name)).toEqual([null]);
+  test("a name that only repeats the building's gives no heading", () => {
+    expect(goodToKnow(spotsOf('education'), building('education')).map(e => e.name)).toEqual([null]);
+    expect(goodToKnow(spotsOf('huron'), building('huron')).map(e => e.name)).toEqual([null]);
   });
 
   test('floors of one library keep their headings', () => {
     expect(goodToKnow(spotsOf('business'), building('business')).map(e => e.name)).toEqual(['Main Floor', 'Mezzanine']);
+  });
+
+  test('rooms that have to be booked come with the page for that', () => {
+    const rooms = goodToKnow(spotsOf('ssc'), building('ssc')).filter(e => e.bookAt);
+    expect(rooms.flatMap(e => e.ids)).toEqual(expect.arrayContaining(['ssc-group-rooms', 'ssc-anthropology', 'ssc-grad-rooms']));
+    expect(rooms.every(e => e.bookAt!.startsWith('https://calendar.lib.uwo.ca/reserve/'))).toBe(true);
   });
 
   test('every spot is told, in plain words, exactly once', () => {

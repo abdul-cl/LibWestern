@@ -1,0 +1,62 @@
+/* Places that are kept for some students: a lock and who may sit there, where their seat chance would be. */
+
+.lock {
+  flex: none;
+}
+
+/* In a place's header, where the chance would be. */
+.onlyfor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 6px;
+  font-size: var(--t-body);
+  color: var(--text);
+}
+
+.onlyfor__who {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  text-wrap: pretty;
+}
+
+.onlyfor .lock {
+  position: relative;
+  top: 1px;
+  color: var(--muted);
+}
+
+/* Says that they are one of them. */
+.thatsme {
+  min-height: 30px;
+  padding: 0 11px;
+  font: inherit;
+  font-size: var(--t-small);
+  font-weight: var(--w-medium);
+  white-space: nowrap;
+  color: var(--text);
+  cursor: pointer;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 48%, transparent);
+  border-radius: var(--r-plate);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.thatsme:hover {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+  border-color: var(--accent);
+}
+
+.thatsme:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .thatsme {
+    min-height: 40px;
+    padding: 0 14px;
+  }
+}

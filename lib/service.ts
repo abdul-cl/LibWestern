@@ -25,7 +25,7 @@ import {
   type RecommendQuery,
 } from '@/lib/recommend';
 import { addDaysISO, dayTypeOf, fromTorontoLocal, torontoParts, type TorontoParts } from '@/lib/time';
-import type { Building, DayType, Estimate, LatLng, LibcalRoom, Phase, Spot } from '@/lib/types';
+import type { Building, DayType, Estimate, HoursRef, LatLng, LibcalRoom, Phase, Spot } from '@/lib/types';
 
 export interface Deps {
   fetchGrid: typeof fetchGrid;
@@ -47,7 +47,7 @@ export interface SpotView {
   spot: Spot & { coords: LatLng };
   building: { id: string; name: string; shortName?: string };
   estimate: Estimate;
-  /** 'low' when the building's hours are approximate or could not be determined for the requested date. */
+  /** 'low' when its hours are approximate or could not be determined for the requested date. */
   hoursConfidence: 'high' | 'low';
   rooms?: { free: number; total: number; liveAvailable: boolean };
   alternatives?: Recommendation[];
@@ -91,15 +91,15 @@ interface RequestContext {
   ratioAt: (lid: number, t: Date) => number | null;
 }
 
-function hoursLookupFor(b: Building, hoursMap: HoursMap | null): HoursLookup {
-  if (b.hours.source === 'libcal') return libcalLookup(hoursMap, b.hours.lid);
-  const schedule = STATIC_SCHEDULES[b.hours.scheduleId];
+function hoursLookupFor(hours: HoursRef, hoursMap: HoursMap | null): HoursLookup {
+  if (hours.source === 'libcal') return libcalLookup(hoursMap, hours.lid);
+  const schedule = STATIC_SCHEDULES[hours.scheduleId];
   return schedule ? staticLookup(schedule) : () => 'unknown';
 }
 
-/** True when the building's hours come from a static schedule marked approximate. */
-function hoursApproximate(b: Building): boolean {
-  return b.hours.source === 'static' && STATIC_SCHEDULES[b.hours.scheduleId]?.approximate === true;
+/** True for a static schedule marked approximate. */
+function hoursApproximate(hours: HoursRef): boolean {
+  return hours.source === 'static' && STATIC_SCHEDULES[hours.scheduleId]?.approximate === true;
 }
 
 function gridWindowOpen(at: Date, now: Date): boolean {
@@ -175,7 +175,8 @@ async function buildContext(at: Date, deps: Deps): Promise<RequestContext> {
 /** The estimate context for one spot's building at instant `t`. */
 function contextAt(rc: RequestContext, spot: Spot, building: Building, t: Date): EstimateContext {
   const parts = torontoParts(t);
-  const open: OpenState = openState(hoursLookupFor(building, rc.hoursMap), t);
+  const hours = spot.hours ?? building.hours;
+  const open: OpenState = openState(hoursLookupFor(hours, rc.hoursMap), t);
   let signal: LiveSignal | undefined;
   if (spot.kind === 'library-floor' && building.spacesLid !== undefined) {
     const ratio = rc.ratioAt(building.spacesLid, t);
@@ -192,7 +193,7 @@ function contextAt(rc: RequestContext, spot: Spot, building: Building, t: Date):
     ...rc.dayInfo(parts),
     halfHour: parts.halfHour,
     open,
-    ...(hoursApproximate(building) ? { hoursApproximate: true } : {}),
+    ...(hoursApproximate(hours) ? { hoursApproximate: true } : {}),
     ...(signal ? { signal } : {}),
   };
 }
@@ -203,10 +204,9 @@ function buildEntries(rc: RequestContext): Entry[] {
     const building = rc.buildings.get(spot.buildingId);
     if (!building) continue;
     const ctx = contextAt(rc, spot, building, rc.at);
+    const hours = spot.hours ?? building.hours;
     const hoursConfidence: Entry['hoursConfidence'] =
-      hoursApproximate(building) || hoursLookupFor(building, rc.hoursMap)(torontoParts(rc.at).dateISO) === 'unknown'
-        ? 'low'
-        : 'high';
+      hoursApproximate(hours) || hoursLookupFor(hours, rc.hoursMap)(torontoParts(rc.at).dateISO) === 'unknown' ? 'low' : 'high';
 
     // A closed bookable room falls through to estimateSpot, which handles `closed` first.
     if (spot.kind === 'bookable-room' && !spotClosed(spot, rc.at)) {

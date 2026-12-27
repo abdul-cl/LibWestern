@@ -29,8 +29,13 @@ export default function PlaceSections({ summary, at, floorsOpen, doors, onPick, 
     <>
       {summary.multiFloor ? <FloorsSection summary={summary} defaultOpen={floorsOpen} doors={doors} /> : doors ? <PlanLink summary={summary} doors={doors} /> : null}
       <RoomsSection summary={summary} at={at} />
-      <BestTimeSection summary={summary} at={at} />
-      <WhySection summary={summary} />
+      {/* Of no use to someone for whom there is nothing here. */}
+      {summary.keptFor ? null : (
+        <>
+          <BestTimeSection summary={summary} at={at} />
+          <WhySection summary={summary} />
+        </>
+      )}
       <TryInsteadSection summary={summary} at={at} onPick={onPick} canPick={canPick} />
       <SpotInfoSection summary={summary} />
     </>

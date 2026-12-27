@@ -111,6 +111,15 @@ describe('estimateSpot', () => {
     expect(hall(96).percent).toBe(10);
   });
 
+  test('rooms that have to be booked have no chance: whether one is free is not a guess to make', () => {
+    const booked = spotWith({ bookAt: 'https://x.test/' });
+    const e = estimateSpot(booked, ctx());
+    expect(e).toMatchObject({ status: 'open', percent: null, label: 'Unknown', why: ['Has to be booked'], closesAt: OPEN.closesAt!.toISOString() });
+    expect(e).not.toHaveProperty('taken');
+    expect(estimateSpot(booked, ctx({ open: { known: true, open: false } })).label).toBe('Closed');
+    expect(estimateSpot(booked, ctx({ open: { known: false, open: false } })).status).toBe('unknown-hours');
+  });
+
   test('says how much of the place is taken, unless it is closed', () => {
     expect(estimateSpot(spotWith(), ctx()).taken).toBe(PROFILES['big-library'].weekday[28]);
     expect(estimateSpot(spotWith({ floorWeight: 1.013 }), ctx()).taken).toBe(0.881); // 0.87 * 1.013, to three places
@@ -266,6 +275,12 @@ describe('forecast', () => {
     const far: OpenState = { known: true, open: true, closesAt: fromTorontoLocal('2026-10-16 23:00') };
     const pts = forecast(spotWith(), fromTorontoLocal('2026-10-14 00:00'), d => ({ ...ctxAt(d), open: far }));
     expect(pts).toHaveLength(48);
+  });
+
+  test('a place that never closes gets the whole day ahead, also from late in the evening', () => {
+    const pts = forecast(spotWith(), fromTorontoLocal('2026-10-14 23:30'), d => ({ ...ctxAt(d), open: { known: true, open: true } }));
+    expect(pts).toHaveLength(48);
+    expect(pts.every(p => p.percent !== null)).toBe(true);
   });
 
   test('before opening, runs to the next Toronto midnight', () => {

@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FloorScene } from '@/components/map/floor/scene';
 import { type Rooms, useRooms } from '@/components/panel/useRooms';
-import { type FloorNow, floorNow, roomsOn, takenOn } from '@/lib/floors/now';
+import type { Me } from '@/lib/access';
+import { closedOn, type FloorNow, floorNow, limitsOn, roomsOn, takenOn } from '@/lib/floors/now';
 import type { FreeArea } from '@/lib/floors/view';
 import type { BuildingSummary, FloorSummary } from '@/lib/map/buildings';
 import { viewedAt } from '@/lib/map/time';
@@ -12,12 +13,15 @@ import { createFloorFocus, type FloorFocus } from './focus';
 import { type Plans, usePlans } from './usePlans';
 
 interface Options {
-  /** The open place, if it is pinned: only its floors can open. */
+  /** The open place, and the same if it is pinned: only then can its floors open. */
+  openId: string | null;
   pinnedId: string | null;
   summaries: ReadonlyMap<string, BuildingSummary>;
   /** The time the summaries are for; it lags behind `at` while a newly picked time loads. */
   viewsAt: string | null;
   at: string | null;
+  /** Who is looking. */
+  me?: Me;
   /** The part of the map nothing lies over, measured when asked. Always the same function. */
   free(): FreeArea;
 }
@@ -56,7 +60,7 @@ export interface FloorUse {
 const HOUR_STEP = 0.25;
 
 /** Which floor of the open place is open, and what there is to see on it at the time looked at. */
-export function useFloor({ pinnedId, summaries, viewsAt, at, free }: Options): FloorUse {
+export function useFloor({ openId, pinnedId, summaries, viewsAt, at, me, free }: Options): FloorUse {
   const [open, setOpen] = useState<{ buildingId: string; floor: string } | null>(null);
   // A floor closes with its place.
   if (open && open.buildingId !== pinnedId) setOpen(null);
@@ -74,9 +78,11 @@ export function useFloor({ pinnedId, summaries, viewsAt, at, free }: Options): F
   const hour = Math.round(minutes / 60 / HOUR_STEP) * HOUR_STEP;
   const live = rooms.res.status === 'ready' && rooms.res.data.liveAvailable ? rooms.res.data.rooms : null;
   const when = rooms.when.getTime();
-  const taken = useMemo(() => (plan && building ? takenOn(plan, building, hour) : null), [plan, building, hour]);
+  const taken = useMemo(() => (plan && building ? takenOn(plan, building, hour, me) : null), [plan, building, hour, me]);
+  const limits = useMemo(() => (plan && building ? limitsOn(plan, building, me) : null), [plan, building, me]);
+  const closed = useMemo(() => (plan && building ? closedOn(plan, building, me) : undefined), [plan, building, me]);
   const planRooms = useMemo(() => (plan && building ? roomsOn(plan, building, live, new Date(when)) : null), [plan, building, live, when]);
-  const now = useMemo(() => (plan && taken && planRooms ? floorNow(plan, taken, planRooms) : null), [plan, taken, planRooms]);
+  const now = useMemo(() => (plan && taken && limits && planRooms ? floorNow(plan, taken, limits, planRooms, closed) : null), [plan, taken, limits, planRooms, closed]);
   const buildingId = open?.buildingId;
   const frame = data?.frame;
   const scene = useMemo(() => (now && frame && buildingId ? { key: `${buildingId}/${now.plan.floor}`, buildingId, frame, now, free } : null), [now, frame, buildingId, free]);
@@ -98,6 +104,8 @@ export function useFloor({ pinnedId, summaries, viewsAt, at, free }: Options): F
     letGo();
     setOpen(null);
   }, [letGo]);
+  // What was pointed at goes with its building: a row that is taken away under the pointer doesn't say that the pointer left.
+  useEffect(() => () => floors.point(null), [openId, floors]);
   // Esc goes one step back out of the floor and leaves the building open: on its way up, the key gets here before the
   // listener on the window that closes the building.
   const isOpen = open !== null;

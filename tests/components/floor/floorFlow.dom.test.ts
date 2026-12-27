@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { estimate, screenIs, spotView } from '../../setup-dom';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { SpotView } from '@/lib/service';
@@ -90,6 +90,19 @@ describe('a floor on the desktop', () => {
     expect(heading('Main floor')).toBeNull();
   });
 
+  test('what was pointed at in one building is not lit up in the next', async () => {
+    const user = await start();
+    await user.click(screen.getByRole('button', { name: 'map weldon' }));
+    await user.hover(floorRow('2nd'));
+    const lit = () => document.querySelectorAll('.popup [data-lit]').length;
+    expect(lit()).toBe(1);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(popup()).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'map weldon' }));
+    await waitFor(() => expect(popup()).not.toBeNull());
+    expect(lit()).toBe(0);
+  });
+
   test('its list picks places on the plan, one at a time; Esc lets go of the place before it leaves the floor', async () => {
     const user = await start();
     await user.click(screen.getByRole('button', { name: 'map weldon Main' }));
@@ -166,6 +179,31 @@ describe('a floor on a phone', () => {
     expect(heading('2nd floor')).toBeNull();
     expect(heading(WELDON.name)).not.toBeNull();
     expect(watchers).toHaveLength(0);
+  });
+
+  test('with the time panel open, Back and Esc close that and nothing else', async () => {
+    const watchers: { onclose: (() => void) | null }[] = [];
+    vi.stubGlobal('CloseWatcher', class {
+      onclose: (() => void) | null = null;
+      constructor() {
+        watchers.push(this);
+      }
+      destroy() {
+        watchers.splice(watchers.indexOf(this), 1);
+      }
+    });
+    const user = await open();
+    const chip = screen.getByRole('button', { name: /^Show seats for/ });
+    await user.click(chip);
+    expect(watchers).toHaveLength(2);
+    act(() => watchers[1].onclose?.());
+    expect(chip.getAttribute('aria-expanded')).toBe('false');
+    expect(heading('2nd floor')).not.toBeNull();
+    await user.click(chip);
+    expect(fireEvent.keyDown(document.activeElement!, { key: 'Escape' })).toBe(false); // or the browser would call the floor's watcher as well
+    expect(chip.getAttribute('aria-expanded')).toBe('false');
+    expect(heading('2nd floor')).not.toBeNull();
+    expect(watchers).toHaveLength(1);
   });
 
   test('leaving the place leaves the floor', async () => {

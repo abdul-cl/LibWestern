@@ -166,6 +166,13 @@
   color: color-mix(in srgb, var(--status) 65%, var(--text));
 }
 
+/* Kept for others. */
+.spot-marker .lock {
+  width: 11px;
+  height: 11px;
+  color: var(--muted);
+}
+
 /* Closed, or no estimate: the name, quieter. */
 .spot-marker__plate[data-empty] {
   color: var(--muted);

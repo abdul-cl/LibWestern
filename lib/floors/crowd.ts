@@ -1,4 +1,4 @@
-// How the share of a floor that is taken spreads over its areas. Pure.
+// How the share of a spot that is taken spreads over the areas its seats are in. Pure.
 //
 // People don't fill a floor evenly: a carrel at a window goes long before a bench in a hallway. How much sooner comes from
 // places where somebody counted, as log-odds, so that it matters most on a half-full floor and fades as everything fills up,
@@ -13,16 +13,14 @@
 //             https://distantreader.org/stacks/journals/crl/crl-16490.pdf
 // The sizes below are ours, set to give about the differences those counts found. Even the best model there is ([UCL25], 24
 // facts about each desk) is right about a seat only 72% of the time.
-import type { SpotView } from '@/lib/service';
 import type { Noise } from '@/lib/types';
 import { areaSeats } from './plan';
-import type { FloorPlan, PlanArea, Seating } from './types';
+import type { PlanArea, Seating } from './types';
 
-/** How much of a floor is taken (0-1): its open seats, and its lecture hall. Null without an estimate, or without any. */
 export interface Crowd {
-  seats: number | null;
-  hall: number | null;
-  /** How loud the floor is. */
+  /** How much of the spot is taken (0-1). */
+  share: number;
+  /** How loud it is. */
   noise: Noise;
   /** Local hour of the day, 0-24. */
   hour: number;
@@ -39,9 +37,9 @@ export const placesPerSeat = (area: PlanArea): number => PLACES_PER_SEAT[area.se
 
 const LOUDNESS: Record<Noise, number> = { silent: 0, quiet: 1, social: 2 };
 
-/** How much sooner (above 0) or later than the rest of its floor an area fills, by what it is. */
-function pullOf(area: PlanArea, floor: Noise): number {
-  const noise = area.noise ?? floor;
+/** How much sooner (above 0) or later than the rest of its spot an area fills, by what it is. */
+function pullOf(area: PlanArea, rest: Noise): number {
+  const noise = area.noise ?? rest;
   let pull = 0;
   // 79% against 25 to 40% for group tables [Khoo16]; the first to fill, past 100%, on a quiet floor [Pitt19].
   if (area.seating === 'carrels') pull += 0.4;
@@ -55,7 +53,7 @@ function pullOf(area: PlanArea, floor: Noise): number {
   // The same tables with the same outlets: 31% in the window alcoves, 22% in the middle [Weldon22]. With a view 55%, without 43% [UCL25].
   if (area.window) pull += 0.35;
   // Quiet desks 50%, those in the noise 40% [UCL25].
-  pull += 0.3 * Math.sign(LOUDNESS[floor] - LOUDNESS[noise]);
+  pull += 0.3 * Math.sign(LOUDNESS[rest] - LOUDNESS[noise]);
   if (area.draw) pull += area.draw === 'first' ? 0.4 : -0.4;
   return pull;
 }
@@ -79,7 +77,7 @@ const COUNT_WEIGHT = 0.8;
 
 const placesIn = (area: PlanArea): number => areaSeats(area) * placesPerSeat(area);
 
-/** How much sooner each area fills than its floor does at that hour. */
+/** How much sooner each area fills than its spot does at that hour. */
 function pulls(areas: readonly PlanArea[], { noise, hour }: Crowd): number[] {
   const full = areas.map(a => (a.counted ? clamp(countedAt(a.counted, hour) / placesPerSeat(a), 0.02, 0.97) : null));
   const counted = areas.flatMap((a, i) => (full[i] === null ? [] : [{ full: full[i], places: placesIn(a) }]));
@@ -95,37 +93,17 @@ function pulls(areas: readonly PlanArea[], { noise, hour }: Crowd): number[] {
 /** The share of each area's places that is taken (0-1), by area id. Areas without an estimate are left out. */
 export type Taken = ReadonlyMap<string, number>;
 
-/** Spreads the share of a floor that is taken over its areas, so that together they come to that share again. */
-export function spread(plan: FloorPlan, crowd: Crowd): Taken {
-  const taken = new Map<string, number>();
-  if (crowd.hall !== null) for (const a of plan.areas) if (a.seating === 'lecture') taken.set(a.id, crowd.hall);
-  const share = crowd.seats;
-  if (share === null) return taken;
-  const areas = plan.areas.filter(a => a.seating !== 'lecture');
+/** Spreads the share of a spot that is taken over its areas, so that together they come to that share again. */
+export function spread(areas: readonly PlanArea[], crowd: Crowd): Taken {
   const pull = pulls(areas, crowd);
-  // Seats that not everyone may use aren't in the floor's estimate. They fill along with the rest.
-  const open = areas.map((a, i) => ({ places: a.onlyFor ? 0 : placesIn(a), pull: pull[i] }));
-  const all = open.reduce((s, a) => s + a.places, 0);
+  const places = areas.map(placesIn);
+  const taken = crowd.share * places.reduce((s, n) => s + n, 0);
   let [lo, hi] = [-12, 12];
   for (let i = 0; i < 40; i++) {
     const mid = (lo + hi) / 2;
-    const at = open.reduce((s, a) => s + a.places * logistic(mid + a.pull), 0);
-    if (at < share * all) lo = mid;
+    const at = places.reduce((s, n, k) => s + n * logistic(mid + pull[k]), 0);
+    if (at < taken) lo = mid;
     else hi = mid;
   }
-  areas.forEach((a, i) => taken.set(a.id, logistic((lo + hi) / 2 + pull[i])));
-  return taken;
-}
-
-/** The crowd on one floor of a building, from the estimates of the spots there. */
-export function crowdOn(views: readonly SpotView[], floor: string, hour: number): Crowd {
-  const here = views.filter(v => v.spot.floor === floor && v.spot.kind !== 'bookable-room');
-  const halls = here.filter(v => v.spot.profile === 'lecture-hall');
-  const open = here.find(v => v.spot.profile !== 'lecture-hall');
-  return {
-    seats: open?.estimate.taken ?? null,
-    hall: halls[0]?.estimate.taken ?? null,
-    noise: (open ?? halls[0])?.spot.noise ?? 'social',
-    hour,
-  };
+  return new Map(areas.map((a, i) => [a.id, logistic((lo + hi) / 2 + pull[i])]));
 }

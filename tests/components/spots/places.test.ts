@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { buildPlaces, type Place } from '@/components/spots/places';
 import { BUILDINGS } from '@/data/buildings';
+import { MAP_ALIASES } from '@/data/campus-overrides';
 import type { RoomStatus } from '@/lib/libcal/grid';
 import type { HoursMap } from '@/lib/libcal/hours';
 import { groupByBuilding } from '@/lib/map/buildings';
@@ -154,6 +155,7 @@ describe('floors', () => {
     const own = (b: SpotView['building'], name: string, floor: string) => only([view(b, { name, floor })]).floors[0].spot;
     expect(own(ucc, 'Mustang Lounge', '2nd')).toBe('Mustang Lounge');
     expect(own(ucc, 'UCC 3rd Floor', '3rd')).toBeNull();
+    expect(own(ucc, 'UCC 2nd Floor Atrium', '2nd')).toBe('Atrium');
     expect(own(weldon, 'Weldon Mezzanine', 'Mezzanine')).toBeNull();
     expect(own(huron, 'Huron Library', 'Main')).toBeNull();
   });
@@ -186,6 +188,44 @@ describe('floors', () => {
       view(weldon, { id: 'shut', floor: 'Main', level: 1 }, closed(['Closed for repairs'])),
     ]);
     expect(p.floors[1]).toMatchObject({ id: 'shut', percent: null, label: 'Closed', estimate: '', why: 'Closed for repairs' });
+  });
+});
+
+describe('places kept for some students', () => {
+  const lounge = view(ucc, { id: 'lounge', name: 'UCC Law Lounge', kind: 'informal', onlyFor: 'Law students', access: { programs: ['law'] } }, { percent: 95 });
+  const atrium = view(ucc, { id: 'atrium', name: 'UCC Atrium', kind: 'informal' }, { percent: 30, label: 'Tight' });
+  const law = { programs: new Set(['law' as const]), graduate: false };
+
+  test('are listed with who they are for, without a chance, and do not count', () => {
+    const [p] = buildPlaces([lounge, atrium], at, new Map());
+    expect(p.best.percent).toBe(30);
+    expect(p.onlyFor).toBeUndefined();
+    expect(p.floors.find(f => f.id === 'lounge')).toMatchObject({ onlyFor: 'Law students', kept: true, percent: null, estimate: '', why: '' });
+  });
+
+  test('come after the rest, whichever floor they are on', () => {
+    const upstairs = view(ucc, { id: 'up', name: 'UCC Law Loft', floor: '4th', kind: 'informal', onlyFor: 'Law students', access: { programs: ['law'] } });
+    const ids = (who?: typeof law) => buildPlaces([upstairs, lounge, atrium], at, new Map(), who)[0].floors.map(f => f.id);
+    expect(ids()).toEqual(['atrium', 'up', 'lounge']);
+    expect(ids(law)).toEqual(['up', 'lounge', 'atrium']);
+  });
+
+  test('are like any other for those students, still with who they are for', () => {
+    const [p] = buildPlaces([lounge, atrium], at, new Map(), law);
+    expect(p.best.percent).toBe(95);
+    expect(p.floors.find(f => f.id === 'lounge')).toMatchObject({ onlyFor: 'Law students', kept: false, percent: 95 });
+  });
+
+  test('rooms that have to be booked say where', () => {
+    const [p] = buildPlaces([atrium, view(ucc, { id: 'rooms', kind: 'informal', onlyFor: 'Law students', access: { programs: ['law'] }, bookAt: 'https://x.test/rooms' }, NO_DATA)], at, new Map(), law);
+    expect(p.best.percent).toBe(30);
+    expect(p.floors.find(f => f.id === 'rooms')).toMatchObject({ bookAt: 'https://x.test/rooms', kept: false, percent: null, estimate: '', why: '' });
+    expect(p.floors.map(f => f.id)).toEqual(['atrium', 'rooms']);
+  });
+
+  test('a building with nothing else says so instead of a chance', () => {
+    const [p] = buildPlaces([lounge], at, new Map());
+    expect(p).toMatchObject({ open: true, onlyFor: 'Law students' });
   });
 });
 
@@ -229,7 +269,9 @@ describe('study rooms', () => {
   test('says who a room is for when not everyone may book it', () => {
     const family = room(1, 'Weldon Family Room', FREE);
     family.spot.onlyFor = 'people with children';
-    expect(only([floor, family]).rooms?.rows[0].onlyFor).toBe('people with children');
+    const { rooms } = only([floor, family]);
+    expect(rooms?.rows[0].onlyFor).toBe('people with children');
+    expect(rooms?.count).toBe('0 of 0 free'); // not one that anyone may book
   });
 
   test('without times it still says free or booked', () => {
@@ -256,11 +298,12 @@ describe('with the real catalogue', () => {
     const views = await getSpotsView(when, deps);
     const list = rankPlaces(groupByBuilding(views).values());
     const page = buildPlaces(views, when, new Map());
-    const figures = new Map(page.map(p => [p.id, p.best.percent]));
-    expect(list.map(s => s.best.percent)).toEqual(list.map(s => figures.get(s.buildingId)));
+    // Two that share a building are one on the list, which goes by the better of them.
+    const own = (id: string) => page.filter(p => (MAP_ALIASES[p.id] ?? p.id) === id).map(p => p.best.percent ?? -1);
+    expect(list.map(s => s.best.percent ?? -1)).toEqual(list.map(s => Math.max(...own(s.buildingId))));
 
-    const onList = new Set(list.map(s => s.buildingId));
-    expect(page.filter(p => onList.has(p.id)).map(p => p.best.percent)).toEqual(list.map(s => s.best.percent));
+    const alone = new Set(list.map(s => s.buildingId).filter(id => own(id).length === 1));
+    expect(page.filter(p => alone.has(p.id)).map(p => p.best.percent)).toEqual(list.filter(s => alone.has(s.buildingId)).map(s => s.best.percent));
     expect(new Set(page.map(p => p.id))).toEqual(new Set(views.map(v => v.building.id)));
   });
 });

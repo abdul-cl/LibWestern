@@ -39,8 +39,9 @@ const summary = (buildingId: string, ...labels: Label[]): BuildingSummary => ({
   buildingId,
   name: buildingId,
   multiFloor: labels.length > 1,
-  floors: labels.map((label, i) => ({ floor: `${i + 1}`, level: i, spotIds: [], estimate: estimate(label), seats: 10 })),
+  floors: labels.map((label, i) => ({ floor: `${i + 1}`, level: i, spotIds: [], estimate: estimate(label), hours: estimate(label), seats: 10 })),
   best: estimate(labels[0]),
+  hours: estimate(labels[0]),
   views: [],
 });
 const SUMMARIES = new Map([
