@@ -66,6 +66,18 @@ describe('closing a place on a phone', () => {
   });
 });
 
+describe('the wordmark on a phone', () => {
+  test('closes the place and leaves the sheet as it was when the page opened, wherever the list had been', () => {
+    const phone = onPhone({ stop: 'full', top: 700 });
+    phone.act(a => a.choosePlace('weldon'));
+    phone.snapTo('full');
+    phone.act(a => a.goHome());
+    phone.act(a => expect(a.pinnedId).toBeNull());
+    expect(phone.returnTo).not.toHaveBeenCalled();
+    expect(phone.state()).toBe('half');
+  });
+});
+
 describe('a building clicked with a mouse', () => {
   /** Where the map takes Weldon, clicked `y` px down a map this tall. */
   function click(height: number, y: number, how: 'onSelect' | 'onGoTo' = 'onSelect'): number | null {

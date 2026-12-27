@@ -43,7 +43,7 @@ export default function MapApp() {
   const [sceneFailed, setSceneFailed] = useState(false);
   const openId = popup.mode === 'closed' ? null : popup.id;
   const pinnedId = popup.mode === 'pinned' ? openId : null;
-  const { map, mapArea, sheet, glideTo, onHover, onSelect, onGoTo, choosePlace, holdPlace, closePlace } = usePlaceActions({ phone, popup, openId, pinnedId, anchors, browser, send });
+  const { map, mapArea, sheet, glideTo, onHover, onSelect, onGoTo, choosePlace, holdPlace, closePlace, goHome } = usePlaceActions({ phone, popup, openId, pinnedId, anchors, browser, send });
   const floorPanel = useRef<HTMLElement>(null);
   const free = useFreeArea({ mapArea, panel: floorPanel, sheet, phone });
   const floor = useFloor({ openId, pinnedId, summaries: spots.summaries, viewsAt: spots.viewsAt, at, me, free });
@@ -55,6 +55,10 @@ export default function MapApp() {
     },
     [holdPlace, show],
   );
+  const home = useCallback(() => {
+    closeFloor();
+    goHome();
+  }, [closeFloor, goHome]);
   const doors = openId !== null && FLOOR_PLANS[openId] && campus && !sceneFailed ? { focus: floor.floors, open: (name: string) => openFloor(openId, name) } : null;
   const sceneError = useCallback(() => setSceneFailed(true), []);
   const note = spots.error ?? (!spots.stale && allClosed(spots.summaries) ? ALL_CLOSED_NOTE : null);
@@ -65,7 +69,7 @@ export default function MapApp() {
 
   return (
     <div className={`app${phone ? ` is-phone${sheetState === 'full' ? ' sheet-full' : ''}` : ''}`} data-stale={spots.stale || undefined}>
-      {phone ? <PhoneTopBar at={at} onAt={setAt} /> : <TopBar at={at} onAt={setAt} note={note} />}
+      {phone ? <PhoneTopBar at={at} onAt={setAt} onHome={home} /> : <TopBar at={at} onAt={setAt} note={note} onHome={home} />}
       <main className="map-wrap">
         <h1 className="sr-only">Study seats on a map of Western</h1>
         <MapArea

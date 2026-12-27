@@ -220,6 +220,22 @@ describe('the opening, seen from the camera', () => {
     expect(distance()).toBeCloseTo(HOME, 6);
   });
 
+  test('on its way home the camera goes round the campus, not over the top of it or through the middle', async () => {
+    const { camera, controls, handle } = await openMap();
+    run(2000);
+    const [x, , z] = start.position;
+    camera.position.set(-x, 300, -z);
+    act(() => controls().update());
+    act(() => handle.current?.goHome());
+    let nearest = Infinity;
+    for (let ms = 0; ms < 1500; ms += FRAME_MS) {
+      run(FRAME_MS);
+      nearest = Math.min(nearest, Math.hypot(camera.position.x, camera.position.z));
+    }
+    expect(nearest).toBeGreaterThan(Math.hypot(x, z) * 0.9);
+    camera.position.toArray().forEach((v, i) => expect(v).toBeCloseTo(start.position[i], 1));
+  });
+
   test('a glide sets off gently, however long the map rested before it', async () => {
     const { camera, handle } = await openMap();
     run(5000); // the first frame after a rest reports the whole rest
@@ -485,6 +501,30 @@ describe('an open floor, seen from the camera', () => {
     run(THERE);
     expect(camera.aspect).toBeCloseTo(700 / 900);
     fits(camera, shot.outline);
+  });
+
+  test('sent home, the camera goes to the opening view when the floor closes, also from half way back', async () => {
+    const { handle, open, press, isAt } = await settled();
+    const home = [...start.position, ...start.target];
+    act(() => handle.current?.focusBuilding('weldon'));
+    run(THERE);
+    open(floor(60, 40));
+    run(THERE);
+    press();
+    act(() => handle.current?.goHome());
+    open(null);
+    run(THERE);
+    isAt(home);
+
+    act(() => handle.current?.focusBuilding('weldon'));
+    run(THERE);
+    open(floor(60, 40));
+    run(THERE);
+    open(null);
+    run(150);
+    act(() => handle.current?.goHome());
+    run(THERE);
+    isAt(home);
   });
 
   test('a building chosen meanwhile is where the map is when the floor closes', async () => {

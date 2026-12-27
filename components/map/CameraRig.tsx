@@ -20,6 +20,8 @@ import type { Place } from './useStudyBuildings';
 export interface CampusHandle {
   /** Glides back to the opening view, or, with a floor open, to all of that floor. */
   resetView(): void;
+  /** Glides back to the opening view. With a floor open, which has to close then, the camera goes there from the floor. */
+  goHome(): void;
   /**
    * Glides the map (camera and target together, keeping distance and angles) so building `id`'s anchor, at its opened
    * height, ends at the horizontal centre and `screenY` (a fraction of the stage height; default 0.5) down. ~450 ms.
@@ -227,6 +229,17 @@ export default function CameraRig({ handle, start, bounds, places, floor = null 
     setOff('flight', FLIGHT_RATE);
   }, [camera, controls, setOff]);
 
+  /** Heads for the opening view, or has the open floor lead back there. */
+  const goHome = useCallback(() => {
+    const g = glide.current;
+    const goal = over.current?.home ?? g;
+    goal.position.set(...start.position);
+    goal.target.set(...start.target);
+    if (over.current) return;
+    if (g.motion === 'flight') setOff('flight', FLIGHT_RATE);
+    else setOff('glide', RESET_RATE);
+  }, [start, setOff]);
+
   const width = useThree(s => s.size.width);
   const height = useThree(s => s.size.height);
   useEffect(() => {
@@ -266,14 +279,10 @@ export default function CameraRig({ handle, start, bounds, places, floor = null 
     handle,
     () => ({
       resetView() {
-        if (over.current) {
-          fitFloor();
-          return;
-        }
-        glide.current.position.set(...start.position);
-        glide.current.target.set(...start.target);
-        setOff('glide', RESET_RATE);
+        if (over.current) fitFloor();
+        else goHome();
       },
+      goHome,
       focusBuilding(id, opts) {
         const place = places.get(id);
         if (!place || !controls) return;
@@ -300,7 +309,7 @@ export default function CameraRig({ handle, start, bounds, places, floor = null 
         if (over.current && !over.current.moved) fitFloor();
       },
     }),
-    [start, places, bounds, controls, camera, fitFloor, setOff],
+    [places, bounds, controls, camera, fitFloor, goHome, setOff],
   );
 
   useFrame(({ camera }, delta) => {
@@ -313,11 +322,10 @@ export default function CameraRig({ handle, start, bounds, places, floor = null 
     const k = g.motion === 'opening' ? easeStep(g.left, dt) : 1 - glideLeft(g.rate * (g.time + dt)) / glideLeft(g.rate * g.time);
     g.left -= dt;
     g.time += dt;
-    if (flying) fly(camera, controls.target, g, k);
-    else {
+    if (g.motion === 'opening') {
       camera.position.lerp(g.position, k);
       controls.target.lerp(g.target, k);
-    }
+    } else fly(camera, controls.target, g, k);
     if (camera.position.distanceToSquared(g.position) + controls.target.distanceToSquared(g.target) < 0.01) {
       camera.position.copy(g.position);
       controls.target.copy(g.target);

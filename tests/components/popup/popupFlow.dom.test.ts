@@ -4,7 +4,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, test, vi } from 'vitest';
 import type { Recommendation } from '@/lib/recommend';
-import { openApp } from '../mobile/appHarness';
+import { openApp, sceneHome } from '../mobile/appHarness';
 
 vi.mock('@/components/map/CampusCanvas', async () => ({ default: (await import('../mobile/appHarness')).Scene }));
 vi.mock('@/lib/map/useCampus', () => ({ useCampus: () => ({ campus: {}, error: null }) }));
@@ -56,6 +56,14 @@ describe('the desktop popup', () => {
     await user.keyboard('{Escape}');
     expect(popup()).toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(opener()));
+  });
+
+  test('the wordmark closes it and sends the map back to the opening view', async () => {
+    const user = await openByKeyboard();
+    sceneHome.mockClear();
+    await user.click(screen.getByRole('button', { name: 'LibWestern, back to the whole campus' }));
+    expect(popup()).toBeNull();
+    expect(sceneHome).toHaveBeenCalledTimes(1);
   });
 
   test('its Close button closes it', async () => {

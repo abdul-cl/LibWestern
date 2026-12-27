@@ -53,6 +53,8 @@ interface PlaceActions {
   holdPlace(id: string): void;
   /** Closes the open place, on either layout. */
   closePlace(): void;
+  /** Back to how the page opened: no place open, the campus in the opening view, and the phone's sheet at half. */
+  goHome(): void;
 }
 
 /** What hovering, choosing and closing a place do, on both layouts. */
@@ -117,6 +119,12 @@ export function usePlaceActions({ phone, popup, openId, pinnedId, anchors, brows
     setGlide(null);
     send({ type: 'close' });
   }, [send, map]);
+  const goHome = useCallback(() => {
+    listAt.current = null;
+    closePlace();
+    sheet.current?.snapTo('half');
+    map.goHome();
+  }, [closePlace, map]);
   usePlaceHistory({
     phone,
     place: pinnedId,
@@ -186,5 +194,5 @@ export function usePlaceActions({ phone, popup, openId, pinnedId, anchors, brows
   }, [openId, closePlace]);
 
   const glideTo = pinnedId !== null && glide?.id === pinnedId ? glide.screenY : null;
-  return { map, mapArea, sheet, glideTo, onHover, onSelect, onGoTo, choosePlace, holdPlace, closePlace };
+  return { map, mapArea, sheet, glideTo, onHover, onSelect, onGoTo, choosePlace, holdPlace, closePlace, goHome };
 }
