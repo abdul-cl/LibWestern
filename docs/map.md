@@ -10,7 +10,7 @@ Resting the pointer on a building or its label opens a popup. At first this is o
 
 The popup opens above its building, or below it where there is too little room above, and follows it as the map moves. If the building goes out of view, the popup waits at the edge of the map. Scrolling or dragging inside the popup never moves the map.
 
-Below the hours and the seat chance, the popup has sections that open and close: Floors (if there are several), Study rooms (at the three libraries that have them), Best time today (or the day you're looking at), What this is based on, Try instead and Good to know. Floors starts open. Choosing a place under Try instead takes the map there and opens it.
+Below the hours and the seat chance, the popup has sections that open and close: Floors (if there are several), Study rooms (at the three libraries that have them), Best time today (or the day you're looking at), What this is based on, Try instead and Good to know. Floors starts open. Choosing a place under Try instead takes the map there and opens it. Choosing a floor opens its plan ([below](#a-floor-up-close)), and a building that is all on one floor has a Floor plan line for that.
 
 Dragging moves the map, dragging with the right button turns it, and the wheel zooms toward the pointer. Reset view goes back to the opening view. Labels and edge pointers are buttons, so the keyboard reaches them. A popup opened from the keyboard takes the focus and gives it back when it closes.
 
@@ -27,6 +27,20 @@ The sheet lists buildings with the best seat chance first, then those without an
 Choosing a building in the list or on the map shows its details in the sheet, and moves the map so that the building is in the part still in view. The phone's Back button returns to the list. In browsers that have `CloseWatcher`, Back also lowers a sheet that was raised for a search.
 
 Phones draw the map at a lower resolution to save battery.
+
+## A floor up close
+
+Every floor has a plan with a heat map on it: the chance of a free seat within a few steps of each spot. A floor opens from the list of floors, or with a click on it in the open building, so a double-click on a building opens the floor under the pointer.
+
+The floor slides out of its building and comes to rest over the campus, which goes dark, while the camera moves to look down on it. Its walls and furniture stand up, and then the colours come on. A panel on the left, or the sheet on a phone, has the floor's own chance, the building's other floors, what the colours mean, the parts of the floor with the best chance first, and the study rooms. A room that can be booked is a block on the plan: green if it is free, orange if it is free within the hour, red if it is booked for longer. Its line in the list says until when and has a Book now link to the libraries' booking page.
+
+Pointing at a part of the floor or a room lights it up, both on the plan and in the list, and a click or tap keeps it lit. The plan can be dragged, turned and zoomed like the map, and Reset view shows all of the floor again. When another time is picked, the colours turn to that time. While the building is closed, the plan shows where the seats are but has no colours.
+
+The arrow at the top leads back to the building, with the map as it was. So do Esc, a click beside the floor and, on a phone, the Back button.
+
+A label on the plan shows how good the chance is there, and its name where there is room for it. Labels don't cover each other, and the less important ones go first, as on the map ([`lib/floors/tags.ts`](../lib/floors/tags.ts)).
+
+The plans are in [`data/floors`](../data/floors), one file or folder for each building, and are fetched when somebody opens it. They are in metres, square to the building's main walls, and each lists what it was drawn from. A test checks them against the campus map and the catalogue: a floor has to lie inside its building, have about as many seats as [`data/spots.ts`](../data/spots.ts) says, and have every room that can be booked.
 
 ## Labels and edge pointers
 
@@ -54,4 +68,4 @@ If the campus file doesn't load, the map area says "Couldn't load the campus map
 
 The server sends the top bar and an empty map area, so there is something to see at once. When the scene has been drawn for the first time, the map fades in while the camera moves a little closer, and the labels and controls follow. A press, a scroll or a key skips to the end. It plays once per page load, so going to All spots and back doesn't repeat it. The phone sheet doesn't wait for the map, because its list is useful without it. A slow load adds the line "Loading the campus map".
 
-With reduced motion set, the map and its labels share one short fade, and from then on the map cuts to a place rather than gliding there.
+With reduced motion set, the map and its labels share one short fade, and from then on the map cuts to a place, or a floor, rather than gliding there.
