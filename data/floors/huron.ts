@@ -1,3 +1,4 @@
+import { row } from '@/lib/floors/pieces';
 import type { BuildingPlans, FloorPlan, Piece } from '@/lib/floors/types';
 
 /** Four armchairs round a small table. */
@@ -7,6 +8,47 @@ const group = (x: number, y: number): Piece[] => [
 
 /** Tables for four at every pair of these places. */
 const tables = (xs: number[], ys: number[]): Piece[] => ys.flatMap(y => xs.map((x): Piece => ['table', x, y, 0, 1.8, 1, 4]));
+
+// One level below the main floor. Walls, stairs and the three rooms are from Huron's own map, which cuts off the far 9 m: there the main floor's outline is used.
+// The library's page puts carrels round the edge. Guessed: how many there are, where the shelves stand, and which room has which letter.
+const UPPER_STACKS: FloorPlan = {
+  floor: 'Upper Stacks',
+  basis: 'plan',
+  outline: [[-15.15, -10.72], [15.15, -10.72], [15.15, 10.72], [-0.36, 10.72], [-0.36, 15.1], [-4.9, 15.1], [-4.9, 11], [-15.15, 11]],
+  walls: [
+    // Between the two halves of the stacks, and the hallway to the rooms.
+    [-0.5, -0.7, -0.5, 5.95, 0.45], [-0.4, 5.95, 15.1, 5.95], [-0.36, 7, 0.45, 7], [1.4, 7, 5.95, 7], [6.85, 7, 8.95, 7], [9.85, 7, 13.6, 7], [14.5, 7, 15.1, 7],
+    [-0.36, 7, -0.36, 10.7], [5.6, 7, 5.6, 10.6], [8.65, 7, 8.65, 10.6], [11.75, 7, 11.75, 10.6],
+    // The other stairs, and the way to the elevator.
+    [-15.1, 7.3, -9.45, 7.3], [-9.45, 7.3, -9.45, 9.75], [-9.45, 10.55, -9.45, 11], [-7.6, 9.8, -2.75, 9.8], [-1.6, 9.8, -0.36, 9.8], [-4.8, 11, -2.45, 11], [-2.45, 11, -2.45, 13.2],
+    [-2.45, 14.3, -2.45, 15], [-0.36, 10.7, -0.36, 15],
+  ],
+  blocks: [
+    { kind: 'room', ring: [[5.7, 7.1], [8.55, 7.1], [8.55, 10.5], [5.7, 10.5]], label: 'Room E' },
+    { kind: 'room', ring: [[8.75, 7.1], [11.65, 7.1], [11.65, 10.5], [8.75, 10.5]], label: 'Room F' },
+    { kind: 'room', ring: [[11.85, 7.1], [15.05, 7.1], [15.05, 10.5], [11.85, 10.5]], label: 'Room G' },
+    { kind: 'stairs', ring: [[1.8, 7.4], [5.45, 7.4], [5.45, 10.5], [1.8, 10.5]], label: 'Stairs to the Commons' },
+    { kind: 'stairs', ring: [[-14, 7.4], [-11.4, 7.4], [-11.4, 10.9], [-14, 10.9]], label: 'Stairs' },
+    { kind: 'stairs', ring: [[-7.5, 9.9], [-4.3, 9.9], [-4.3, 10.8], [-7.5, 10.8]] },
+    { kind: 'lift', ring: [[-4.75, 12.6], [-2.6, 12.6], [-2.6, 15], [-4.75, 15]], label: 'Elevator' },
+    { kind: 'solid', ring: [[-4.75, 11.1], [-2.6, 11.1], [-2.6, 12.5], [-4.75, 12.5]] },
+    { kind: 'shelves', ring: [[-12.4, -8], [-2, -8], [-2, -2.2], [-12.4, -2.2]], turn: 90 },
+    { kind: 'shelves', ring: [[-12.4, -0.8], [-2, -0.8], [-2, 5.4], [-12.4, 5.4]], turn: 90 },
+    { kind: 'shelves', ring: [[1.4, -8], [12.4, -8], [12.4, -2.2], [1.4, -2.2]], turn: 90 },
+    { kind: 'shelves', ring: [[1.4, -0.8], [12.4, -0.8], [12.4, 4.4], [1.4, 4.4]], turn: 90 },
+  ],
+  areas: [
+    { id: 'carrels-south', name: 'Carrels along the south wall', seating: 'carrels', pieces: row(8, 0, 2, ['desk', -14.75, -8.4, -90, 1, 0.65, 1]) },
+    { id: 'carrels-west', name: 'Carrels along the west wall', seating: 'carrels', pieces: [...row(7, 1.7, 0, ['desk', -12.2, -10.3, 0, 1, 0.65, 1]), ...row(7, 1.7, 0, ['desk', 2, -10.3, 0, 1, 0.65, 1])] },
+    { id: 'carrels-north', name: 'Carrels along the north wall', seating: 'carrels', pieces: row(8, 0, 1.8, ['desk', 14.75, -8.4, 90, 1, 0.65, 1]) },
+  ],
+  rooms: [],
+  marks: [{ at: [3.5, 6.5], label: 'Ramp' }],
+  sources: [
+    { name: "Huron's Administration Wing map, 2024", url: 'https://huronu.ca/wp-content/uploads/HUR2444-Huron-Administration-Wing-Map-2024-Legal-Vertical-FA.pdf' },
+    { name: "Huron University Library's page on its study spaces", url: 'https://huronu.ca/library/' },
+  ],
+};
 
 // Rooms, doors and stairs are from Huron's own map. How the seats stand, and how many there are in each room, is a guess: only the kinds are published.
 // Also guessed: where the desks and the reference shelves stand, and the way into the Commons, which the map leaves out.
@@ -58,4 +100,4 @@ const MAIN: FloorPlan = {
   ],
 };
 
-export const HURON: BuildingPlans = { buildingId: 'huron', frame: { x: -213.22, z: -136.21, turn: -79.6 }, floors: [MAIN] };
+export const HURON: BuildingPlans = { buildingId: 'huron', frame: { x: -213.22, z: -136.21, turn: -79.6 }, floors: [UPPER_STACKS, MAIN] };

@@ -66,4 +66,20 @@ export const BUILDINGS: readonly Building[] = [
   { id: 'nsc', name: 'Natural Sciences Centre', shortName: 'Natural Sciences', coords: { lat: 43.010571, lng: -81.273138 }, hours: academic, isLibrary: false }, // outline
   // shortName: campus usage
   { id: 'middlesex', name: 'Middlesex College', shortName: 'Middlesex', coords: { lat: 43.0093783, lng: -81.2701132 }, hours: academic, isLibrary: false }, // OSM
+  // shortName: Directory
+  { id: 'thames-hall', name: 'Thames Hall', shortName: 'Thames Hall', coords: { lat: 43.006866, lng: -81.274390 }, hours: academic, isLibrary: false }, // outline
+  // shortName: Directory
+  { id: 'ncb', name: 'North Campus Building', shortName: 'North Campus', coords: { lat: 43.010398, lng: -81.269328 }, hours: academic, isLibrary: false }, // outline
+  // shortName: campus usage
+  { id: 'aceb', name: 'Amit Chakma Engineering Building (ACEB)', shortName: 'Amit Chakma Eng', coords: { lat: 43.004231, lng: -81.276306 }, hours: academic, isLibrary: false }, // outline
+  // shortName: Directory
+  { id: 'igab', name: 'International and Graduate Affairs Building', shortName: 'IGAB', coords: { lat: 43.007482, lng: -81.272274 }, hours: academic, isLibrary: false }, // outline
+  // shortName: Directory
+  { id: 'university-college', name: 'University College', shortName: 'University College', coords: { lat: 43.008596, lng: -81.273263 }, hours: academic, isLibrary: false }, // outline
+  // shortName: Directory
+  { id: 'cmlp', name: 'Claudette MacKay-Lassonde Pavilion', shortName: 'CMLP', coords: { lat: 43.004987, lng: -81.275422 }, hours: academic, isLibrary: false }, // outline
+  // shortName: Directory
+  { id: 'hsb', name: 'Arthur and Sonia Labatt Health Sciences Building', shortName: 'Health Sciences', coords: { lat: 43.005366, lng: -81.272829 }, hours: academic, isLibrary: false }, // outline
+  // shortName: campus usage
+  { id: 'kings-slc', name: "Darryl J. King Student Life Centre (King's)", shortName: "King's SLC", coords: { lat: 43.011208, lng: -81.256137 }, hours: academic, isLibrary: false }, // outline
 ];

@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { PROGRAMS } from '@/data/programs';
 import { SPOTS } from '@/data/spots';
 import { ANYONE, isAnyone, isFor, keptFor, type Me, meName, meText, oneOf, readMe } from '@/lib/access';
 import type { Access, ProgramId } from '@/lib/types';
@@ -72,5 +73,10 @@ test('what they are called, on a chip', () => {
 describe('the catalogue', () => {
   test('whoever may use a place that goes by program is named', () => {
     for (const s of SPOTS) if (s.access) expect(s.onlyFor, s.id).toBeTruthy();
+  });
+
+  test('every program that can be picked opens a place, and every one that opens a place can be picked', () => {
+    const opens = new Set(SPOTS.flatMap(s => s.access?.programs ?? []));
+    expect(PROGRAMS.map(p => p.id).sort()).toEqual([...opens].sort());
   });
 });

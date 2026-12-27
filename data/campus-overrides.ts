@@ -12,6 +12,14 @@ export const CAMPUS_OVERRIDES: Record<string, string> = {
   'fims-nursing': 'way/558927474', // "FIMS & Nursing Building"
   ivey: 'relation/7379137', // "Richard Ivey Building"
   sei: 'way/1300081894', // "Ronald D. Schmeichel Building for Entrepreneurship and Innovation"
+  'thames-hall': 'way/118764095', // "Thames Hall"
+  ncb: 'way/142286116', // "North Campus Building"
+  aceb: 'way/626520018', // "Amit Chakma Engineering Building"
+  igab: 'way/126668337', // "International & Graduate Affairs"
+  'university-college': 'way/118764092', // "University College"
+  cmlp: 'way/1203780928', // "Claudette Mackay-Lassonde Pavilion"
+  hsb: 'way/126668543', // "Health Sciences Building"
+  'kings-slc': 'way/452311875', // "Darryl J. King Student Life Centre"
 };
 
 /**

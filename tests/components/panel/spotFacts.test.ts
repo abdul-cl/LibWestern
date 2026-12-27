@@ -78,7 +78,7 @@ describe('goodToKnow', () => {
 
   test("a name that only repeats the building's gives no heading", () => {
     expect(goodToKnow(spotsOf('education'), building('education')).map(e => e.name)).toEqual([null]);
-    expect(goodToKnow(spotsOf('huron'), building('huron')).map(e => e.name)).toEqual([null]);
+    expect(goodToKnow(spotsOf('huron'), building('huron')).map(e => e.name)).toEqual([null, 'Upper Stacks']);
   });
 
   test('floors of one library keep their headings', () => {

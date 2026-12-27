@@ -218,7 +218,7 @@ describe('supported claims', () => {
     const unsupported = SPOTS.filter(
       (s) => ['nsc-lecture-halls', 'middlesex-lecture-halls', 'ssc-lecture-halls', 'pab-lounge', 'pab-upper-atrium', 'fims-nursing-atrium', 'spencer-davincis', 'ues-lounge', 'wirb-main', 'thompson-halls', 'rec-centre-lounge', 'nsc-tables', 'igab-atrium'].includes(s.id),
     );
-    expect(unsupported).toHaveLength(9);
+    expect(unsupported).toHaveLength(13);
     for (const s of unsupported) expect(s.amenities, s.id).not.toContain('outlets');
   });
 
