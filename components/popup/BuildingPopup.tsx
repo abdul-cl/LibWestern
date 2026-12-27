@@ -1,6 +1,7 @@
 'use client';
 
 import { type CSSProperties, type ReactNode, type Ref, useId, useRef } from 'react';
+import type { FloorDoors } from '@/components/floor/useFloor';
 import { useMinute } from '@/components/panel/useMinute';
 import PlaceSections from '@/components/place/PlaceSections';
 import { BUILDINGS } from '@/data/buildings';
@@ -13,7 +14,7 @@ import { viewedAt } from '@/lib/map/time';
 import type { Estimate } from '@/lib/types';
 import { useAnchoredPlacement } from './useAnchoredPlacement';
 import { useGliding } from './useGliding';
-import { usePopupFocus } from './usePopupFocus';
+import { useFocusBack, usePopupFocus } from './usePopupFocus';
 import { useShield } from './useShield';
 
 // The popup lives outside the map stage (a sibling of the map area), so wheel, drags and taps inside it never reach the
@@ -83,6 +84,10 @@ interface Props {
    * the building is in place, then opens there.
    */
   glideTo: number | null;
+  /** One of the building's floors is open: the popup is out of the way until the camera is back from there. */
+  away: boolean;
+  /** Opens the building's floors. */
+  doors: FloorDoors | null;
   anchors: AnchorStore;
   onClose(): void;
   onPointerEnter(): void;
@@ -96,7 +101,7 @@ interface Props {
 }
 
 /** A card beside a study building: its name, hours and seat chance, then the dropdown sections. */
-export default function BuildingPopup({ buildingId, summary, viewsAt, at, loading, error, pinned, coarse, glideTo, anchors, onClose, onPointerEnter, onPointerLeave, onPress, onPick, canPick }: Props) {
+export default function BuildingPopup({ buildingId, summary, viewsAt, at, loading, error, pinned, coarse, glideTo, away, doors, anchors, onClose, onPointerEnter, onPointerLeave, onPress, onPick, canPick }: Props) {
   const layer = useRef<HTMLDivElement>(null);
   const popup = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
@@ -104,10 +109,11 @@ export default function BuildingPopup({ buildingId, summary, viewsAt, at, loadin
   const body = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const titleId = useId();
-  const gliding = useGliding(anchors, buildingId, glideTo);
+  const gliding = useGliding(anchors, buildingId, glideTo, away);
   useAnchoredPlacement({ layerRef: layer, popupRef: popup, headRef: head, bodyRef: body }, anchors, buildingId, !gliding);
   useShield(card, onPress);
   usePopupFocus(popup, title, pinned, !gliding);
+  useFocusBack(popup, away, !gliding);
 
   const name = summary?.name ?? BUILDINGS.find(b => b.id === buildingId)?.name ?? buildingId;
   return (
@@ -145,7 +151,7 @@ export default function BuildingPopup({ buildingId, summary, viewsAt, at, loadin
               </header>
               <div ref={body} className="popup__body">
                 {summary ? (
-                  <PlaceSections summary={summary} at={at} floorsOpen={!coarse} onPick={onPick} canPick={canPick} />
+                  <PlaceSections summary={summary} at={at} floorsOpen={!coarse} doors={doors} onPick={onPick} canPick={canPick} />
                 ) : (
                   <p className={`pnote popup__note${error ? ' pnote--error' : ''}`} role="status">
                     {liveDataNote(loading, error)}

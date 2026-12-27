@@ -2,6 +2,7 @@
 
 import { useFrame } from '@react-three/fiber';
 import { useState } from 'react';
+import type { FloorFocus } from '@/components/floor/focus';
 import type { BuildingSummary } from '@/lib/map/buildings';
 import type { CampusBuilding } from '@/lib/map/types';
 import { createMovers } from './motion';
@@ -16,10 +17,12 @@ interface Props {
   chosenId: string | null;
   handlers: SpotHandlers;
   motions: SpotMotions;
+  /** Which floor of the open building is pointed at. Null: its floors cannot be opened. */
+  floors: FloorFocus | null;
 }
 
 /** The study buildings, and the one frame callback that moves them. */
-export default function StudyBuildings({ spots, summaries, hoveredId, openId, chosenId, handlers, motions }: Props) {
+export default function StudyBuildings({ spots, summaries, hoveredId, openId, chosenId, handlers, motions, floors }: Props) {
   const [movers] = useState(createMovers);
   // Before the anchors are read (priority 0), so the pills ride along.
   useFrame((state, delta) => {
@@ -37,6 +40,7 @@ export default function StudyBuildings({ spots, summaries, hoveredId, openId, ch
       handlers={handlers}
       motions={motions}
       movers={movers}
+      floors={floors}
     />
   ));
 }

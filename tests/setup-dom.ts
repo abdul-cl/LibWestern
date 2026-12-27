@@ -27,6 +27,7 @@ window.ResizeObserver = class {
 };
 
 Element.prototype.scrollTo = () => {};
+Element.prototype.scrollIntoView = () => {};
 globalThis.CSS ??= {} as typeof CSS;
 CSS.escape ??= (s: string) => s.replace(/["\\]/g, '\\$&');
 if (!document.fonts) Object.defineProperty(document, 'fonts', { value: new EventTarget() });

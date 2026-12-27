@@ -54,6 +54,8 @@ function open(x: number, y: number) {
       pinned: true,
       coarse: false,
       glideTo: null,
+      away: false,
+      doors: null,
       anchors,
       onClose: noop,
       onPointerEnter: noop,

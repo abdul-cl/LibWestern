@@ -91,7 +91,7 @@
   color: color-mix(in srgb, var(--accent) 60%, var(--text));
 }
 
-:is(.rooms, .why) + .pnote {
+:is(.rooms, .why, .floors) + .pnote {
   margin-top: 8px;
 }
 
@@ -180,18 +180,54 @@
 /* Floors: one grid for the whole list, so every bar starts and ends on the same lines. */
 .floors {
   display: grid;
-  grid-template-columns: max-content minmax(24px, 1fr) max-content max-content;
+  grid-template-columns: max-content minmax(24px, 1fr) max-content max-content auto;
   column-gap: 10px;
+}
+
+.floors > li {
+  display: contents;
 }
 
 .floor {
   display: grid;
   grid-column: 1 / -1;
-  grid-template-columns: 90px minmax(24px, 1fr) 36px 78px; /* without subgrid: the widest of each */
+  grid-template-columns: 90px minmax(24px, 1fr) 36px 78px 12px; /* without subgrid: the widest of each */
   grid-template-columns: subgrid;
   align-items: center;
   column-gap: 10px;
   min-height: 28px;
+}
+
+/* One that opens its plan. It lights up as a strip a little wider than its text. */
+.floor--door {
+  min-height: 32px;
+  margin: 0 -8px;
+  padding: 0 8px;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: var(--r-control);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.floor--door[data-lit] {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+
+.floor--door:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.floor__go {
+  color: var(--muted);
+}
+
+.floor--door[data-lit] .floor__go {
+  color: var(--text);
 }
 
 .floor__bar {

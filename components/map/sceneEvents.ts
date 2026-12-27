@@ -6,6 +6,13 @@ import { clickPointerType, pointerNdc } from '@/lib/map/pointer';
 import { tapSlop } from '@/lib/map/tap';
 import type { SpotHandlers } from './SpotBuilding';
 
+interface Actions {
+  onHover(id: string | null): void;
+  onSelect(id: string | null, touch: boolean): void;
+  /** One floor of the chosen building was clicked or tapped. */
+  onFloor(id: string, floor: string): void;
+}
+
 /**
  * The Canvas's event source is the stage, not the canvas element, and pills inside it can be the event target, so the
  * default offsetX/Y pointer is wrong. Use client coordinates relative to the stage's rectangle (the stage does not
@@ -23,6 +30,8 @@ export const stageEvents: Parameters<typeof Canvas>[0]['events'] = store => ({
 
 export interface SceneRouter {
   handlers: SpotHandlers;
+  /** The pointer type of a click on the scene if it was a tap (the press barely moved), else null. */
+  tap(e: ThreeEvent<MouseEvent>): string | null;
   /** A press began on the stage (anywhere: scene, pill or edge pointer). */
   pressed(e: { pointerType: string }): void;
   dragStart(): void;
@@ -36,14 +45,14 @@ export interface SceneRouter {
 }
 
 /**
- * Turns scene and marker pointer events into MapApp's onHover/onSelect. The hovered building is the marker under the
+ * Turns scene and marker pointer events into MapApp's onHover, onSelect and onFloor. The hovered building is the marker under the
  * pointer, else the building under it. Hover changes wait while the camera is being dragged, and are only reported
  * when they change (so a zoom after Esc does not reopen the popup).
  */
-export function useSceneRouter(onHover: (id: string | null) => void, onSelect: (id: string | null, touch: boolean) => void): SceneRouter {
-  const latest = useRef({ onHover, onSelect });
+export function useSceneRouter(actions: Actions): SceneRouter {
+  const latest = useRef(actions);
   useLayoutEffect(() => {
-    latest.current = { onHover, onSelect };
+    latest.current = actions;
   });
   const pointer = useRef({
     scene: null as string | null,
@@ -64,8 +73,7 @@ export function useSceneRouter(onHover: (id: string | null) => void, onSelect: (
       latest.current.onHover(id);
     };
     const select = (id: string | null, pointerType: string) => latest.current.onSelect(id, pointerType === 'touch');
-    /** The pointer type of a click on the scene if it was a tap (the press barely moved), else null. */
-    const tapType = (e: ThreeEvent<MouseEvent>): string | null => {
+    const tap = (e: ThreeEvent<MouseEvent>): string | null => {
       const pointerType = clickPointerType(e.nativeEvent, pointer.current.press);
       return e.delta <= tapSlop(pointerType) ? pointerType : null;
     };
@@ -90,11 +98,14 @@ export function useSceneRouter(onHover: (id: string | null) => void, onSelect: (
           report();
         },
         markerTap: select,
-        click: (id, e) => {
-          const pointerType = tapType(e);
-          if (pointerType !== null) select(id, pointerType);
+        click: (id, e, floor) => {
+          const pointerType = tap(e);
+          if (pointerType === null) return;
+          if (floor === null) select(id, pointerType);
+          else latest.current.onFloor(id, floor);
         },
       },
+      tap,
       pressed: e => {
         pointer.current.press = e.pointerType;
       },
@@ -111,7 +122,7 @@ export function useSceneRouter(onHover: (id: string | null) => void, onSelect: (
       },
       missed: () => select(null, ''),
       groundClick: e => {
-        const pointerType = tapType(e);
+        const pointerType = tap(e);
         if (pointerType !== null) select(null, pointerType);
       },
     };

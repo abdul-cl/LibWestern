@@ -10,6 +10,14 @@ const UPDATES_PER_SECOND = 120;
 /** Longest step taken (s). With on-demand rendering the first frame after a pause reports the whole pause. */
 const MAX_STEP = 1 / 30;
 
+/** A part of the map (m, see lib/map/types). */
+export interface Area {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
 /** The share of what is left of a move that `seconds` cover, for a damping `factor` tuned at UPDATES_PER_SECOND. */
 export function dampingOver(factor: number, seconds: number): number {
   return 1 - Math.pow(1 - factor, seconds * UPDATES_PER_SECOND);
@@ -21,6 +29,8 @@ export function dampingOver(factor: number, seconds: number): number {
  */
 export class FrameControls extends MapControls {
   private readonly requestFrame: () => void;
+  /** What the target has to stay on, when that is less than the whole map (see CameraControls). */
+  area: Area | null = null;
 
   constructor(camera: Camera, requestFrame: () => void) {
     super(camera);

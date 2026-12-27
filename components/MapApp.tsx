@@ -1,6 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useFloor } from '@/components/floor/useFloor';
+import { useFreeArea } from '@/components/floor/useFreeArea';
 import type { PlaceBrowserHandle } from '@/components/mobile/PlaceBrowser';
 import { usePopupState } from '@/components/popup/usePopupState';
 import DesktopShell from '@/components/shell/DesktopShell';
@@ -8,6 +10,7 @@ import MapArea from '@/components/shell/MapArea';
 import PhoneShell from '@/components/shell/PhoneShell';
 import { usePlaceActions } from '@/components/shell/usePlaceActions';
 import TopBar, { PhoneTopBar } from '@/components/TopBar';
+import { FLOOR_PLANS } from '@/data/floors';
 import { createAnchorStore } from '@/lib/map/anchors';
 import { ALL_CLOSED_NOTE, allClosed } from '@/lib/map/buildings';
 import { lastPicked, rememberPicked } from '@/lib/map/pickedTime';
@@ -38,9 +41,24 @@ export default function MapApp() {
   const [sceneFailed, setSceneFailed] = useState(false);
   const openId = popup.mode === 'closed' ? null : popup.id;
   const pinnedId = popup.mode === 'pinned' ? openId : null;
-  const { map, mapArea, sheet, glideTo, onHover, onSelect, onGoTo, choosePlace, closePlace } = usePlaceActions({ phone, popup, openId, pinnedId, browser, send });
+  const { map, mapArea, sheet, glideTo, onHover, onSelect, onGoTo, choosePlace, holdPlace, closePlace } = usePlaceActions({ phone, popup, openId, pinnedId, browser, send });
+  const floorPanel = useRef<HTMLElement>(null);
+  const free = useFreeArea({ mapArea, panel: floorPanel, sheet, phone });
+  const floor = useFloor({ pinnedId, summaries: spots.summaries, viewsAt: spots.viewsAt, at, free });
+  const { show, close: closeFloor } = floor;
+  const openFloor = useCallback(
+    (id: string, name: string) => {
+      holdPlace(id);
+      show(id, name);
+    },
+    [holdPlace, show],
+  );
+  const doors = openId !== null && FLOOR_PLANS[openId] && campus && !sceneFailed ? { focus: floor.floors, open: (name: string) => openFloor(openId, name) } : null;
   const sceneError = useCallback(() => setSceneFailed(true), []);
   const note = spots.error ?? (!spots.stale && allClosed(spots.summaries) ? ALL_CLOSED_NOTE : null);
+  // Lowered or raised, the phone's sheet leaves an open floor another part of the map, and so does a note under the top bar.
+  const noted = note !== null;
+  useEffect(() => map.current?.refitFloor(), [map, sheetState, noted]);
   const resetView = campus && !sceneFailed ? () => map.current?.resetView() : null;
 
   return (
@@ -61,6 +79,11 @@ export default function MapApp() {
           onHover={onHover}
           onSelect={onSelect}
           onGoTo={onGoTo}
+          floor={floor.scene}
+          focus={floor.focus}
+          floors={doors?.focus ?? null}
+          onFloor={openFloor}
+          onLeaveFloor={closeFloor}
           onSceneError={sceneError}
         />
         {phone ? (
@@ -68,6 +91,9 @@ export default function MapApp() {
             at={at}
             spots={spots}
             placeId={pinnedId}
+            floor={floor}
+            doors={doors}
+            onAt={setAt}
             browser={browser}
             sheet={sheet}
             onSheetState={setSheetState}
@@ -83,6 +109,10 @@ export default function MapApp() {
             openId={openId}
             pinned={popup.mode === 'pinned'}
             glideTo={glideTo}
+            floor={floor}
+            doors={doors}
+            floorPanel={floorPanel}
+            onAt={setAt}
             onGoTo={onGoTo}
             send={send}
             onClose={closePlace}

@@ -1,0 +1,503 @@
+/* A floor opened from its building: the labels on its plan, and what goes with the plan, in a panel down the left of the map
+   or in the phone sheet. */
+
+/* The campus steps back, and its labels with it. */
+.map-stage :is(.spot-markers, .edge-pointers) {
+  transition: opacity 200ms ease-out, visibility 0s;
+}
+
+.map-stage.is-floor :is(.spot-markers, .edge-pointers) {
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 120ms ease-out, visibility 0s 120ms;
+}
+
+/* The labels, on the campus labels' plates. The scene places them, and decides which show, and how much of each
+   (lib/floors/tags). They come on with the heat, when the floor has settled. */
+.ftags {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: clip;
+  isolation: isolate;
+  pointer-events: none;
+  animation: ftags-in 260ms 600ms ease-out backwards;
+}
+
+@keyframes ftags-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.ftag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  width: max-content;
+  max-width: 236px;
+  padding: 4px 8px 4px 7px;
+  font-size: var(--t-label);
+  line-height: 16px;
+  color: var(--text);
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+  border-radius: var(--r-plate);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--bg) 80%, transparent), 0 3px 8px color-mix(in srgb, var(--bg) 40%, transparent);
+  will-change: transform;
+}
+
+.ftag[data-form='hidden'] {
+  visibility: hidden;
+}
+
+.ftag__line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  font-stretch: 82%;
+}
+
+.ftag__mark {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+}
+
+.ftag__pct {
+  font-weight: var(--w-strong);
+  font-stretch: 90%;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The figure alone, on a place that shows its colour itself. */
+.ftag[data-form='short'] {
+  padding: 2px 6px;
+}
+
+.ftag[data-form='short'] :is(.ftag__mark, .ftag__name, .ftag__facts) {
+  display: none;
+}
+
+/* A room's number, on the colour of how it stands (ROOM_COLORS in lib/floors/colors): on a small screen it covers its room. */
+.ftag[data-kind='room']:not([data-lit]) {
+  padding: 2px 6px;
+  color: #17110b;
+  background: #cbb49a;
+}
+
+.ftag[data-state='free']:not([data-lit]) {
+  background: #5bb283;
+}
+
+.ftag[data-state='soon']:not([data-lit]) {
+  background: #d78903;
+}
+
+.ftag[data-state='busy']:not([data-lit]) {
+  color: #fff6ea;
+  background: #b94548;
+}
+
+.ftag__facts {
+  display: block;
+  margin-top: 1px;
+  color: var(--muted);
+}
+
+/* What there is on the floor besides seats and rooms: not a plate, as there is nothing to press. */
+.ftag[data-kind='place'] {
+  z-index: 0;
+  padding: 0 2px;
+  color: color-mix(in srgb, var(--text) 72%, var(--bg));
+  text-shadow: 0 0 3px var(--bg), 0 0 6px var(--bg), 0 1px 1px var(--bg);
+  background: none;
+  box-shadow: none;
+}
+
+.ftag[data-kind='place'] .ftag__line {
+  font-weight: var(--w-medium);
+}
+
+/* Pointed at, or picked. */
+.ftag[data-lit] {
+  z-index: 2;
+  background: color-mix(in srgb, var(--text) 8%, var(--panel));
+}
+
+.ftag .book {
+  margin: 6px 0 4px;
+  pointer-events: auto;
+}
+
+.app.is-phone .ftag .book {
+  min-height: 40px;
+  padding: 0 14px;
+}
+
+/* The panel, on the desktop layout. It ends above the map credit. */
+.floor-panel {
+  position: absolute;
+  top: 12px;
+  left: calc(12px + env(safe-area-inset-left));
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  width: 348px;
+  max-height: calc(100% - 40px - env(safe-area-inset-bottom));
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--r-panel);
+  box-shadow: var(--shadow-float);
+  animation: floor-panel-in 280ms 120ms var(--ease-out) backwards;
+}
+
+@keyframes floor-panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+}
+
+.app:has(.topbar-note:not(:empty)) .floor-panel {
+  top: 40px;
+  max-height: calc(100% - 68px - env(safe-area-inset-bottom));
+}
+
+.floor-panel .fhead {
+  padding: 8px 16px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.floor-panel__body {
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--muted) 40%, var(--panel)) transparent;
+}
+
+.floor-panel .psec:last-child {
+  border-bottom: 0;
+}
+
+.floor-panel :is(.fkey, .fclosed, .fwait) {
+  padding: 14px 16px;
+}
+
+/* The top of an open floor. */
+.fhead__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  margin-left: -8px;
+  padding: 0 8px 0 4px;
+  font: inherit;
+  font-size: var(--t-small);
+  color: var(--muted);
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: var(--r-control);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.fhead__back:is(:hover, :focus-visible) {
+  color: var(--text);
+}
+
+.fhead__back:focus-visible,
+.fhead__title:focus-visible,
+.ftab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.fhead__title {
+  font-size: var(--t-name);
+  font-weight: var(--w-strong);
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.fhead__title:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.fhead__hours,
+.fhead__none {
+  margin-top: 2px;
+  font-size: var(--t-small);
+  color: var(--muted);
+}
+
+.fhead__hours--closed {
+  font-size: var(--t-body);
+  color: var(--text);
+}
+
+.fhead__chance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+  margin-top: 4px;
+  line-height: 1.15;
+  color: color-mix(in srgb, var(--status) 88%, var(--text));
+}
+
+.fhead__pct {
+  font-size: var(--t-figure);
+  font-weight: var(--w-strong);
+  font-stretch: 90%;
+  font-variant-numeric: tabular-nums;
+}
+
+.fhead__label {
+  font-size: var(--t-section);
+  font-weight: var(--w-medium);
+}
+
+.fhead__sure {
+  margin-left: auto;
+  font-size: var(--t-small);
+  color: var(--muted);
+}
+
+/* The building's floors, lowest first, as one strip. */
+.ftabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 12px;
+}
+
+.ftab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 9px 0 8px;
+  font: var(--w-medium) var(--t-label) / 1 var(--font-ui);
+  font-stretch: 88%;
+  color: var(--muted);
+  white-space: nowrap;
+  cursor: pointer;
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: var(--r-plate);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ftab::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  background: var(--status);
+  border-radius: 50%;
+}
+
+.ftab:hover {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--text) 30%, var(--border));
+}
+
+.ftab[aria-current] {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  border-color: color-mix(in srgb, var(--text) 34%, transparent);
+}
+
+/* What the colours mean. */
+.fkey {
+  font-size: var(--t-small);
+  color: var(--muted);
+}
+
+.floor-panel .fkey,
+.floor-panel .fclosed {
+  border-bottom: 1px solid var(--border);
+}
+
+.fkey__says {
+  color: var(--text);
+}
+
+.fkey__floor {
+  margin-top: 6px;
+}
+
+.fsketch {
+  margin-top: 10px;
+}
+
+.fkey__ramp {
+  height: 8px;
+  margin-top: 8px;
+  border-radius: 2px;
+}
+
+.fkey__ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 3px;
+  font-size: var(--t-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.fkey__rooms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin-top: 8px;
+  list-style: none;
+}
+
+.fkey__rooms li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fkey__rooms li::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  background: var(--mark);
+  border-radius: 2px;
+}
+
+.fclosed .btn {
+  margin-top: 10px;
+}
+
+/* The lines that go with the plan: a line lights up with its place on the plan, and the other way round. */
+.flines {
+  margin: 0 -8px;
+}
+
+.fline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 8px;
+  border-radius: var(--r-control);
+}
+
+.fline[data-lit] {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+
+.fline__pick {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  column-gap: 9px;
+  align-items: baseline;
+  min-width: 0;
+  padding: 7px 0 7px 8px;
+  font: inherit;
+  line-height: 1.35;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: var(--r-control);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.fline__pick::before {
+  content: '';
+  align-self: center;
+  width: 10px;
+  height: 10px;
+  background: var(--mark, transparent);
+  border-radius: 2px;
+}
+
+.fline__pick:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.fline__name {
+  font-weight: var(--w-medium);
+}
+
+.fline__pct {
+  font-weight: var(--w-strong);
+  font-stretch: 90%;
+  font-variant-numeric: tabular-nums;
+}
+
+.fline__facts {
+  grid-column: 2 / -1;
+  font-size: var(--t-small);
+  color: var(--muted);
+}
+
+.flines + .pnote,
+.pnote + .pnote,
+.flines + .pload {
+  margin-top: 8px;
+}
+
+.fabout {
+  display: grid;
+  gap: 8px;
+  font-size: var(--t-small);
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.psec__inner .fabout ul {
+  padding-left: 16px;
+  list-style: disc;
+}
+
+.fabout a {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--text) 40%, transparent);
+  text-underline-offset: 3px;
+}
+
+.fabout a:hover {
+  text-decoration-color: currentcolor;
+}
+
+/* In the phone sheet. */
+.psheet .ftabs {
+  flex-wrap: nowrap;
+  margin: 10px -16px 0;
+  padding: 0 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.psheet .ftabs::-webkit-scrollbar {
+  display: none;
+}
+
+.psheet .ftab {
+  flex: none;
+  min-height: 36px;
+  padding: 0 12px 0 10px;
+  font-size: var(--t-small);
+}
+
+.psheet .fkey,
+.psheet .fclosed {
+  padding: 2px 0 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ftags,
+  .floor-panel {
+    animation: none;
+  }
+}

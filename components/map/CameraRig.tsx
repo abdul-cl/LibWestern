@@ -1,27 +1,40 @@
 'use client';
 
 import { useFrame, useThree } from '@react-three/fiber';
-import { type Ref, useCallback, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type Ref, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { anchorHeight } from '@/lib/map/anchors';
-import { controlSettings } from '@/lib/map/controls';
+import { angleTo, type FloorBox, type FloorView, floorView, type FreeArea } from '@/lib/floors/view';
+import { controlSettings, MAP_DISTANCE } from '@/lib/map/controls';
 import { focusShift } from '@/lib/map/focus';
 import { CAMERA_FOV, type CameraStart, cameraStart } from '@/lib/map/geometry';
-import type { CampusData } from '@/lib/map/types';
+import type { CampusData, XZ } from '@/lib/map/types';
 import { CAMERA_EASE_MS, easeStep, opening, stepBack } from '@/lib/opening';
+import type { Area } from './frameControls';
+import { FLIGHT_RATE, glideLeft } from './glide';
 import MapControls, { type MapControlsImpl } from './MapControls';
 import { MAX_STEP } from './motion';
 import type { Place } from './useStudyBuildings';
 
 /** What the rest of the app can ask of the camera. */
 export interface CampusHandle {
-  /** Glides back to the opening view. */
+  /** Glides back to the opening view, or, with a floor open, to all of that floor. */
   resetView(): void;
   /**
    * Glides the map (camera and target together, keeping distance and angles) so building `id`'s anchor, at its opened
    * height, ends at the horizontal centre and `screenY` (a fraction of the stage height; default 0.5) down. ~450 ms.
    */
   focusBuilding(id: string, opts?: { screenY?: number }): void;
+  /** The free part of the map has changed: fits the open floor in it again, unless the reader has moved it. */
+  refitFloor(): void;
+}
+
+/** A floor to look at. */
+export interface FloorShot extends FloorBox {
+  /** Which way its walls run (degrees, see lib/floors/types). */
+  turn: number;
+  /** The part of the map nothing lies over, measured when asked. */
+  free(): FreeArea;
 }
 
 type Bounds = CampusData['bounds'];
@@ -31,8 +44,10 @@ const EDGE_MARGIN = 150;
 /** Camera glides close in on their goal at these rates (1/s): reset view about 500 ms to settle, focus about 450 ms. */
 const RESET_RATE = 13;
 const FOCUS_RATE = 14.5;
-/** The share of a glide that is left at `x`, its rate times how long it has run (s): it sets off gently, then closes in like a damped spring. */
-const glideLeft = (x: number): number => (1 + x) * Math.exp(-x);
+/** With a floor open, the nearest the camera comes to it (m), how much farther out than all of it, and how far past its edge. */
+const FLOOR_NEAREST = 14;
+const FLOOR_OUT = 1.5;
+const FLOOR_MARGIN = 3;
 /** With reduced motion a glide is a cut: at this rate its first frame lands it. */
 const CUT_RATE = 1e6;
 const glideRate = (rate: number): number => (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? CUT_RATE : rate);
@@ -68,8 +83,9 @@ export function CameraControls({ target, bounds, coarse, onStart, onEnd }: Contr
   const keepOnMap = useCallback(
     (c: MapControlsImpl) => {
       const t = c.target;
-      const x = THREE.MathUtils.clamp(t.x, bounds.minX - EDGE_MARGIN, bounds.maxX + EDGE_MARGIN);
-      const z = THREE.MathUtils.clamp(t.z, bounds.minZ - EDGE_MARGIN, bounds.maxZ + EDGE_MARGIN);
+      const [on, margin] = c.area ? [c.area, FLOOR_MARGIN] : [bounds, EDGE_MARGIN];
+      const x = THREE.MathUtils.clamp(t.x, on.minX - margin, on.maxX + margin);
+      const z = THREE.MathUtils.clamp(t.z, on.minZ - margin, on.maxZ + margin);
       if (x === t.x && z === t.z) return;
       // Move the camera with the target so the view slides along the edge instead of turning.
       c.object.position.x += x - t.x;
@@ -87,13 +103,58 @@ interface RigProps {
   start: CameraStart;
   bounds: Bounds;
   places: ReadonlyMap<string, Place>;
+  /** The open floor: the camera flies to it, stays over it, and goes back to where the map was when it closes. */
+  floor?: FloorShot | null;
 }
 
 const focusPoint = new THREE.Vector3();
 const focusMove = new THREE.Vector3();
+const way = new THREE.Vector3();
+const from = new THREE.Spherical();
+const to = new THREE.Spherical();
 
-/** What is moving the camera: nothing, a glide, or the opening, which has it wait a little farther back and then eases it in. */
-type Motion = 'none' | 'glide' | 'waiting' | 'opening';
+/**
+ * What is moving the camera: nothing, a glide, a flight to a floor or back, or the opening, which has it wait a little
+ * farther back and then eases it in.
+ */
+type Motion = 'none' | 'glide' | 'flight' | 'waiting' | 'opening';
+
+interface Pose {
+  position: THREE.Vector3;
+  target: THREE.Vector3;
+}
+
+/**
+ * Takes the camera the share `k` of what is left of its way to `goal`. It turns, tilts and closes in as it goes: a straight
+ * line would seem to stand still and then rush in at the end.
+ */
+function fly(camera: THREE.Camera, target: THREE.Vector3, goal: Pose, k: number): void {
+  from.setFromVector3(way.subVectors(camera.position, target));
+  to.setFromVector3(way.subVectors(goal.position, goal.target));
+  from.theta += angleTo(from.theta, to.theta) * k;
+  from.phi += (to.phi - from.phi) * k;
+  from.radius *= (to.radius / from.radius) ** k;
+  target.lerp(goal.target, k);
+  camera.position.setFromSpherical(from).add(target);
+}
+
+const pose = (): Pose => ({ position: new THREE.Vector3(), target: new THREE.Vector3() });
+
+function boxOf(outline: readonly XZ[]): Area {
+  const [xs, zs] = [outline.map(p => p[0]), outline.map(p => p[1])];
+  return { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) };
+}
+
+/**
+ * How far the controls let the camera go: over the campus, or over a floor whose whole is `distance` away. In flight it goes
+ * where it has to, and a drag has to wait: half way there is nowhere to be.
+ */
+function setReach(controls: MapControlsImpl, flying: boolean, floor: { area: Area; distance: number } | null): void {
+  controls.enabled = !flying;
+  controls.area = floor?.area ?? null;
+  controls.minDistance = flying ? 0 : floor ? FLOOR_NEAREST : MAP_DISTANCE.min;
+  controls.maxDistance = flying ? Infinity : floor ? floor.distance * FLOOR_OUT : MAP_DISTANCE.max;
+}
 
 /** Calls `fn` once the scene has been drawn for the first time. */
 function useFirstDraw(fn: () => void) {
@@ -112,18 +173,21 @@ function useFirstDraw(fn: () => void) {
  * asks for the next). It goes before CameraControls: both run at the same frame priority, in the order they mount, and a glide
  * moves the camera first.
  */
-export default function CameraRig({ handle, start, bounds, places }: RigProps) {
+export default function CameraRig({ handle, start, bounds, places, floor = null }: RigProps) {
   const controls = useThree(s => s.controls) as MapControlsImpl | null;
   const camera = useThree(s => s.camera);
   const invalidate = useThree(s => s.invalidate);
   // What is moving the camera, and where to. A glide has run for `time` s at `rate` (1/s); the opening lands in `left` s.
-  const glide = useRef({ motion: 'none' as Motion, rate: 0, time: 0, left: 0, position: new THREE.Vector3(), target: new THREE.Vector3() });
+  const glide = useRef({ motion: 'none' as Motion, rate: 0, time: 0, left: 0, ...pose() });
+  // The floor the camera is over: how far out all of it is, whether the reader has moved since, and where the map was before.
+  const over = useRef<{ shot: FloorShot; area: Area; distance: number; moved: boolean; home: Pose } | null>(null);
 
   // Touching the map takes over, also while the camera still waits for the opening.
   useLayoutEffect(() => {
     if (!controls) return;
     const stop = () => {
       glide.current.motion = 'none';
+      if (over.current) over.current.moved = true;
     };
     controls.addEventListener('start', stop);
     return () => controls.removeEventListener('start', stop);
@@ -137,48 +201,119 @@ export default function CameraRig({ handle, start, bounds, places }: RigProps) {
     glide.current.motion = 'waiting';
   }, [camera, controls, start]);
 
+  /** Sets off for the goal that is now in `glide`. */
+  const setOff = useCallback(
+    (motion: 'glide' | 'flight', rate: number) => {
+      Object.assign(glide.current, { motion, rate: glideRate(rate), time: 0 });
+      invalidate();
+    },
+    [invalidate],
+  );
+  /** Flies to all of the open floor. */
+  const fitFloor = useCallback(() => {
+    const g = glide.current;
+    const o = over.current;
+    if (!o || !controls || !(camera instanceof THREE.PerspectiveCamera)) return;
+    way.subVectors(controls.target, camera.position);
+    const view: FloorView = floorView(o.shot, o.shot.turn, Math.atan2(way.x, -way.z), camera, o.shot.free());
+    g.position.set(...view.position);
+    g.target.set(...view.target);
+    o.distance = g.position.distanceTo(g.target);
+    o.moved = false;
+    setOff('flight', FLIGHT_RATE);
+  }, [camera, controls, setOff]);
+
+  const width = useThree(s => s.size.width);
+  const height = useThree(s => s.size.height);
+  useEffect(() => {
+    const g = glide.current;
+    if (!controls) return;
+    if (floor) {
+      let home = over.current?.home;
+      if (!home) {
+        // Where the map is, or was on its way to.
+        home = pose();
+        const waits = g.motion === 'waiting';
+        home.position.copy(g.motion === 'none' ? camera.position : g.position);
+        home.target.copy(g.motion === 'none' ? controls.target : g.target);
+        if (waits) {
+          home.position.set(...start.position);
+          home.target.set(...start.target);
+        }
+      }
+      over.current = { shot: floor, area: boxOf(floor.outline), distance: 0, moved: false, home };
+      fitFloor();
+    } else if (over.current) {
+      g.position.copy(over.current.home.position);
+      g.target.copy(over.current.home.target);
+      over.current = null;
+      setOff('flight', FLIGHT_RATE);
+    }
+  }, [floor, controls, camera, start, fitFloor, setOff]);
+  // The window has another size: what fitted may not any more.
+  const fitted = useRef({ width, height });
+  useEffect(() => {
+    if (fitted.current.width === width && fitted.current.height === height) return;
+    fitted.current = { width, height };
+    fitFloor();
+  }, [width, height, fitFloor]);
+
   useImperativeHandle(
     handle,
     () => ({
       resetView() {
-        const g = glide.current;
-        g.position.set(...start.position);
-        g.target.set(...start.target);
-        g.motion = 'glide';
-        g.rate = glideRate(RESET_RATE);
-        g.time = 0;
-        invalidate();
+        if (over.current) {
+          fitFloor();
+          return;
+        }
+        glide.current.position.set(...start.position);
+        glide.current.target.set(...start.target);
+        setOff('glide', RESET_RATE);
       },
       focusBuilding(id, opts) {
         const place = places.get(id);
         if (!place || !controls) return;
-        const g = glide.current;
+        // From over a floor, which is about to close, it goes there from where the map was.
+        const home = over.current?.home;
+        const at = home ?? { position: camera.position, target: controls.target };
+        const eye = home ? camera.clone() : camera;
+        if (home) {
+          eye.position.copy(home.position);
+          eye.lookAt(home.target);
+        }
         // Aim at the anchor as it will be once the building is open (its floors apart), since it is about to be.
         focusPoint.set(place.x, anchorHeight(place.height, place.floors, 1), place.z);
-        focusShift(camera, controls.target, focusPoint, opts?.screenY ?? 0.5, focusMove);
+        focusShift(eye, at.target, focusPoint, opts?.screenY ?? 0.5, focusMove);
         // Keep the goal on the map, as the controls would, so the glide can land.
-        g.target.copy(controls.target).add(focusMove);
-        g.target.x = THREE.MathUtils.clamp(g.target.x, bounds.minX - EDGE_MARGIN, bounds.maxX + EDGE_MARGIN);
-        g.target.z = THREE.MathUtils.clamp(g.target.z, bounds.minZ - EDGE_MARGIN, bounds.maxZ + EDGE_MARGIN);
-        g.position.copy(camera.position).add(focusMove.subVectors(g.target, controls.target));
-        g.motion = 'glide';
-        g.rate = glideRate(FOCUS_RATE);
-        g.time = 0;
-        invalidate();
+        const goal = home ?? glide.current;
+        focusMove.x = THREE.MathUtils.clamp(at.target.x + focusMove.x, bounds.minX - EDGE_MARGIN, bounds.maxX + EDGE_MARGIN) - at.target.x;
+        focusMove.z = THREE.MathUtils.clamp(at.target.z + focusMove.z, bounds.minZ - EDGE_MARGIN, bounds.maxZ + EDGE_MARGIN) - at.target.z;
+        goal.position.copy(at.position).add(focusMove);
+        goal.target.copy(at.target).add(focusMove);
+        if (!home) setOff('glide', FOCUS_RATE);
+      },
+      refitFloor() {
+        if (over.current && !over.current.moved) fitFloor();
       },
     }),
-    [invalidate, start, places, bounds, controls, camera],
+    [start, places, bounds, controls, camera, fitFloor, setOff],
   );
 
   useFrame(({ camera }, delta) => {
     const g = glide.current;
-    if (!controls || g.motion === 'none' || g.motion === 'waiting') return;
+    if (!controls) return;
+    const flying = g.motion === 'flight';
+    setReach(controls, flying, flying ? null : over.current);
+    if (g.motion === 'none' || g.motion === 'waiting') return;
     const dt = Math.min(delta, g.motion === 'opening' ? 0.1 : MAX_STEP);
     const k = g.motion === 'opening' ? easeStep(g.left, dt) : 1 - glideLeft(g.rate * (g.time + dt)) / glideLeft(g.rate * g.time);
     g.left -= dt;
     g.time += dt;
-    camera.position.lerp(g.position, k);
-    controls.target.lerp(g.target, k);
+    if (flying) fly(camera, controls.target, g, k);
+    else {
+      camera.position.lerp(g.position, k);
+      controls.target.lerp(g.target, k);
+    }
     if (camera.position.distanceToSquared(g.position) + controls.target.distanceToSquared(g.target) < 0.01) {
       camera.position.copy(g.position);
       controls.target.copy(g.target);

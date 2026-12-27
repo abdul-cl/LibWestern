@@ -16,6 +16,9 @@ export interface ControlSettings {
   touches: { ONE: TOUCH; TWO: TOUCH };
 }
 
+/** How near and how far the camera goes from what it looks at (m), with nothing but the campus on the map. */
+export const MAP_DISTANCE = { min: 60, max: 2600 } as const;
+
 /**
  * Camera control settings for the map. A mouse gets drag-to-pan, right-drag rotation and wheel zoom toward the cursor
  * (two fingers on a touch screen keep the library default, pinch-zoom + rotate). A touch screen (coarse pointer) gets
@@ -28,8 +31,8 @@ export function controlSettings(coarse: boolean): ControlSettings {
     dampingFactor: 0.08,
     zoomToCursor: true,
     screenSpacePanning: false,
-    minDistance: 60,
-    maxDistance: 2600,
+    minDistance: MAP_DISTANCE.min,
+    maxDistance: MAP_DISTANCE.max,
   } as const;
   if (!coarse) return { ...base, enableRotate: true, maxPolarAngle: 1.2, touches: { ONE: TOUCH.PAN, TWO: TOUCH.DOLLY_ROTATE } };
   return { ...base, enableRotate: false, maxPolarAngle: 1.05, touches: { ONE: TOUCH.PAN, TWO: TOUCH.DOLLY_PAN } };

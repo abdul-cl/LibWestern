@@ -91,6 +91,15 @@
   min-height: 40px;
 }
 
+/* A finger's height. */
+.pdetail .floor--door {
+  min-height: 44px;
+}
+
+.pdetail .floor--door:active {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+
 /* As wide as the sheet, for the strip a pressed row in it lights up as. Its padding keeps the text in line. */
 .pdetail .psec__inner {
   margin-inline: -16px;

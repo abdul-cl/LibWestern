@@ -44,6 +44,8 @@ interface PlaceActions {
   onGoTo(id: string, touch: boolean): void;
   /** Opens a place on the phone layout. */
   choosePlace(id: string): void;
+  /** Pins a place for one of its floors to open, with the phone's sheet at half: the plan needs the room above it. */
+  holdPlace(id: string): void;
   /** Closes the open place, on either layout. */
   closePlace(): void;
 }
@@ -98,6 +100,13 @@ export function usePlaceActions({ phone, popup, openId, pinnedId, browser, send 
     if (listAt.current) sheet.current?.returnTo(listAt.current);
     listAt.current = null;
   }, [pinnedId]);
+  const holdPlace = useCallback(
+    (id: string) => {
+      send({ type: 'pin', id });
+      sheet.current?.snapTo('half');
+    },
+    [send],
+  );
   const closePlace = useCallback(() => {
     map.forget();
     setGlide(null);
@@ -167,5 +176,5 @@ export function usePlaceActions({ phone, popup, openId, pinnedId, browser, send 
   }, [openId, closePlace]);
 
   const glideTo = pinnedId !== null && glide?.id === pinnedId ? glide.screenY : null;
-  return { map, mapArea, sheet, glideTo, onHover, onSelect, onGoTo, choosePlace, closePlace };
+  return { map, mapArea, sheet, glideTo, onHover, onSelect, onGoTo, choosePlace, holdPlace, closePlace };
 }

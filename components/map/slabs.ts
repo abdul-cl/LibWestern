@@ -17,6 +17,13 @@ export interface Slab {
   wall: Paint;
 }
 
+/** The floor whose slab, or the gap above it, is at height `y` (m) while the floors are `explode` apart. */
+export function floorAt(slabs: readonly Slab[], summary: BuildingSummary | undefined, explode: number, y: number): string | null {
+  if (!summary?.floors.length) return null;
+  if (!summary.multiFloor) return summary.floors[0].floor;
+  return (slabs.findLast(s => s.y + s.rise * explode <= y) ?? slabs[0]).key;
+}
+
 /**
  * A study building `height` metres tall, bottom to top: a slab per floor in the colour of that floor's seat chance, under
  * a sand roof; or one sand block whose roof shows the chance. A closed building has no sand, so it never looks lit. Until

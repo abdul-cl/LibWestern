@@ -1,6 +1,7 @@
 'use client';
 
 import { type CSSProperties, useMemo } from 'react';
+import type { FloorDoors } from '@/components/floor/useFloor';
 import { BUILDINGS } from '@/data/buildings';
 import { useMinute } from '@/components/panel/useMinute';
 import PlaceSections from '@/components/place/PlaceSections';
@@ -24,6 +25,8 @@ interface Props extends Pick<HeaderProps, 'summary' | 'error'> {
   at: string | null;
   /** /api/spots is still answering the first time for this `at`. */
   loading: boolean;
+  /** Opens the place's floors. */
+  doors: FloorDoors | null;
   onPick(buildingId: string): void;
   /** Which buildings Try instead may open (the ones on the map). */
   canPick?: (buildingId: string) => boolean;
@@ -74,11 +77,11 @@ export function PlaceDetailHeader({ buildingId, summary, viewsAt, error, onBack 
 }
 
 /** The sheet's body for an open place: its sections, or why there is no data for it. */
-export default function PlaceDetail({ summary, at, loading, error, onPick, canPick }: Props) {
+export default function PlaceDetail({ summary, at, loading, error, doors, onPick, canPick }: Props) {
   return (
     <div className="pdetail">
       {summary ? (
-        <PlaceSections summary={summary} at={at} floorsOpen onPick={onPick} canPick={canPick} />
+        <PlaceSections summary={summary} at={at} floorsOpen doors={doors} onPick={onPick} canPick={canPick} />
       ) : (
         <p className={`pnote${error ? ' pnote--error' : ''}`} role="status">
           {liveDataNote(loading, error)}

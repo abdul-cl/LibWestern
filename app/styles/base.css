@@ -67,14 +67,14 @@ html:has(.app) body {
    the new ones come at once. */
 .app :is(
   .popup__chance, .popup__hours, .prow__score, .prow__hours, .pdetail-head__chance, .pdetail-head__hours,
-  .spot-marker__pct, .spot-marker__dot, .edge-chip__dot, .floors, .why, .recs
+  .spot-marker__pct, .spot-marker__dot, .edge-chip__dot, .floors, .why, .recs, .fhead__chance, .fhead__hours, .ftag__pct, .fline__pct
 ) {
   transition: opacity 160ms var(--ease-out);
 }
 
 .app[data-stale] :is(
   .popup__chance, .popup__hours, .prow__score, .prow__hours, .pdetail-head__chance, .pdetail-head__hours,
-  .spot-marker__pct, .spot-marker__dot, .edge-chip__dot, .floors, .why, .recs
+  .spot-marker__pct, .spot-marker__dot, .edge-chip__dot, .floors, .why, .recs, .fhead__chance, .fhead__hours, .ftag__pct, .fline__pct
 ) {
   opacity: 0.45;
   transition-delay: 150ms;

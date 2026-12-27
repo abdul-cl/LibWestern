@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { paintOf } from '@/components/map/look';
-import { slabsOf } from '@/components/map/slabs';
+import { floorAt, slabsOf } from '@/components/map/slabs';
 import type { BuildingSummary } from '@/lib/map/buildings';
 import { SLAB_GAP, stackHeight } from '@/lib/map/geometry';
 import { statusColor, THEME } from '@/lib/map/theme';
@@ -52,5 +52,25 @@ describe('slabsOf', () => {
 
   test('very low floors keep most of their height', () => {
     expect(slabsOf(1, summary('Tight', 'Tight'))[0].height).toBeCloseTo(0.3, 9);
+  });
+});
+
+describe('floorAt', () => {
+  const stack = summary('Tight', 'Filling up', 'Lots of space');
+  const slabs = slabsOf(12, stack);
+
+  test('is the floor at that height, together or apart', () => {
+    expect([1, 5, 9, 12].map(y => floorAt(slabs, stack, 0, y))).toEqual(['1', '2', '3', '3']);
+    expect([1, 5 + SLAB_GAP, 9 + 2 * SLAB_GAP].map(y => floorAt(slabs, stack, 1, y))).toEqual(['1', '2', '3']);
+  });
+
+  test('gives the gap above a floor to that floor, and the ground to the lowest', () => {
+    expect(floorAt(slabs, stack, 1, 4 + SLAB_GAP / 2)).toBe('1');
+    expect(floorAt(slabs, stack, 0, -0.5)).toBe('1');
+  });
+
+  test('a building with one floor is that floor all over; one without live data has none', () => {
+    expect(floorAt(slabsOf(12, summary('Tight')), summary('Tight'), 0, 7)).toBe('1');
+    expect(floorAt(slabsOf(12, undefined), undefined, 0, 7)).toBeNull();
   });
 });
