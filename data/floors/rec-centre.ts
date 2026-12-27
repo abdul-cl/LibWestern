@@ -1,16 +1,18 @@
 import { row } from '@/lib/floors/pieces';
 import type { BuildingPlans, FloorPlan } from '@/lib/floors/types';
 
-// Walls are from Campus Recreation's map, the benches and the counter from its photo of the Main Atrium.
-// Guessed: how many benches there are, and that the counter along the windows has stools. The Weight Room, left of the pool, is left out.
-const MAIN: FloorPlan = {
-  floor: 'Main',
+// Walls are from Campus Recreation's map, the benches and the counter from its photo of the Main Atrium. Jugo Juice is where its pictures of the new front entry show it.
+// Guessed: how many benches there are, that the window counter has stools, and how big the glass room of Jugo Juice is. The Weight Room is left out.
+const LEVEL_3: FloorPlan = {
+  floor: 'Level 3',
   basis: 'plan',
   outline: [
-    [-66.3, -27], [34.7, -26.9], [34.7, -24.9], [41, -24.9], [40.9, -20.7], [59.2, -20.6], [59.3, 8.5], [53.5, 8.5], [53.5, 13.1], [40.9, 13.1], [40.9, 15.4], [-15.4, 15.4],
-    [-15.5, 43.1], [-44, 43.1], [-44, -14.2], [-66.3, -14.2],
+    [-71, -27], [34.7, -26.9], [34.7, -24.9], [41, -24.9], [40.9, -20.7], [59.2, -20.6], [59.3, 8.5], [53.5, 8.5], [53.5, 13.1], [40.9, 13.1], [40.9, 15.4], [-15.4, 15.4],
+    [-15.5, 43.1], [-44, 43.1], [-44, -14.2], [-71, -14.2],
   ],
   walls: [
+    // The glass wall between the entrance and Jugo Juice.
+    [-66.3, -26.9, -66.3, -24.4, 0.12], [-66.3, -20.8, -66.3, -14.3, 0.12],
     // The windows over the pool, and the columns in front of them.
     [-43.8, -17.8, -15.4, -17.8, 0.2], [-40.1, -18.2, -39.5, -18.2, 0.6], [-33.8, -18.2, -33.2, -18.2, 0.6], [-27.5, -18.2, -26.9, -18.2, 0.6], [-21.4, -18.2, -20.8, -18.2, 0.6],
     // Washrooms and squash courts.
@@ -21,6 +23,8 @@ const MAIN: FloorPlan = {
   ],
   blocks: [
     { kind: 'desk', ring: [[-63, -24.6], [-58.4, -24.6], [-58.4, -18.6], [-63, -18.6]], label: 'Welcome Desk' },
+    { kind: 'cafe', ring: [[-70.8, -20.4], [-68.9, -20.4], [-68.1, -19.6], [-68.1, -14.4], [-70.8, -14.4]], label: 'Jugo Juice' },
+    { kind: 'solid', ring: [[-62.1, -17], [-58.6, -17], [-58.6, -14.4], [-62.1, -14.4]], label: 'Shop' },
     { kind: 'lift', ring: [[-47.6, -17.2], [-44.4, -17.2], [-44.4, -14.6], [-47.6, -14.6]], label: 'Elevator' },
     { kind: 'void', ring: [[-43.6, -17.4], [-15.9, -17.4], [-15.9, 42.7], [-43.6, 42.7]], label: 'Pool below' },
     { kind: 'washrooms', ring: [[-15.2, -18.8], [-9.3, -18.8], [-9.3, -4.3], [-15.2, -4.3]], label: 'Washrooms' },
@@ -39,7 +43,11 @@ const MAIN: FloorPlan = {
   ],
   rooms: [],
   marks: [{ at: [-60.7, -26.5], label: 'Main entrance' }, { at: [-8.6, -24], label: 'Cardio machines' }],
-  sources: [{ name: "Campus Recreation's self-guided walking tour, with a map of each level", url: 'https://www.uwo.ca/campusrec/orientation/WSRC-Walking-Tour.pdf' }],
+  sources: [
+    { name: "Campus Recreation's self-guided walking tour, with a map of each level", url: 'https://www.uwo.ca/campusrec/orientation/WSRC-Walking-Tour.pdf' },
+    { name: 'Jugo Juice at the Rec Centre, Hospitality Services', url: 'https://food.uwo.ca/jugo-juice-rec' },
+    { name: 'Pictures of the front entry renovation, 2026', url: 'https://www.uwo.ca/campusrec/news/2026/western_campus_recreation_renovation_update.html' },
+  ],
 };
 
-export const REC_CENTRE: BuildingPlans = { buildingId: 'rec-centre', frame: { x: 96.2, z: 512.1, turn: -3.9 }, floors: [MAIN] };
+export const REC_CENTRE: BuildingPlans = { buildingId: 'rec-centre', frame: { x: 96.2, z: 512.1, turn: -3.9 }, floors: [LEVEL_3] };
