@@ -1,5 +1,5 @@
 import { row } from '@/lib/floors/pieces';
-import type { BuildingPlans, FloorPlan } from '@/lib/floors/types';
+import type { BuildingPlans, FloorPlan, PlanBlock, Wall, XY } from '@/lib/floors/types';
 
 // Walls are from the plan. Most furniture was placed from four of the Libraries' photos and may be a metre off.
 // Guessed: two of the three tables by the windows, the long table at the north end, and how many computers there are.
@@ -26,7 +26,7 @@ const SECOND: FloorPlan = {
   blocks: [
     { kind: 'room', ring: [[9.9, -11.6], [17.1, -11.6], [17.1, 4.9], [11.6, 4.9], [11.6, 3.15], [9.9, 3.15]], label: 'Staff offices' },
     { kind: 'solid', ring: [[8, 5.2], [13.6, 5.2], [13.6, 7.65], [8, 7.65]] },
-    { kind: 'lift', ring: [[11.4, 7.75], [13.5, 7.75], [13.5, 9.5], [11.4, 9.5]] },
+    { kind: 'lift', ring: [[11.4, 7.75], [13.5, 7.75], [13.5, 9.5], [11.4, 9.5]], label: 'Elevator to the stacks' },
     { kind: 'room', ring: [[9.1, 9.75], [14, 9.75], [14, 15.4], [9.1, 15.4]] },
     { kind: 'desk', ring: [[5.1, 10.8], [8.9, 10.8], [8.9, 14.9], [5.1, 14.9]], label: 'Info Desk' },
     { kind: 'lift', ring: [[5.75, 18.05], [8, 18.05], [8, 20.2], [5.75, 20.2]], label: 'Elevator' },
@@ -74,4 +74,96 @@ const SECOND: FloorPlan = {
   ],
 };
 
-export const LAW: BuildingPlans = { buildingId: 'law', frame: { x: -58.11, z: 141.85, turn: -4 }, floors: [SECOND] };
+// Only the outer walls and that the common room is down here are known. Its place in the basement, its size and
+// all of its furniture are guesses.
+const BASEMENT: FloorPlan = {
+  floor: 'Basement',
+  basis: 'sketch',
+  outline: [
+    [-21.1, -40.3], [-20.9, 0.2], [-23.4, 0.2], [-23.6, 18.8], [-25.7, 18.8], [-25.8, 23.7], [-23.4, 23.7], [-23.4, 28.6], [7.95, 27.3], [8, 30.5], [18.3, 30.1], [18.4, 34.1], [29.2, 34], [29.4, 31], [42.6, 30.3],
+    [42.6, 5.7], [29.4, 5.6], [29.4, 2.1], [28.1, 2.1], [28.1, -7.2], [22.3, -7], [22.2, -24.6], [15.5, -24.6], [15.1, -40.1],
+  ],
+  walls: [[-9, -20, 5, -20], [5, -20, 5, -10], [-9, -20, -9, -10], [-9, -10, -3, -10], [-1.4, -10, 5, -10]],
+  blocks: [
+    { kind: 'solid', ring: [[-20.9, -40.1], [14.9, -39.9], [15.3, -24.4], [22, -24.4], [22.1, -6.8], [5.2, -6.8], [5.2, -20.2], [-9.2, -20.2], [-9.2, -6.8], [-20.7, -6.8]] },
+    {
+      kind: 'solid',
+      ring: [
+        [-20.7, -6.6], [27.9, -6.6], [27.9, 2.3], [29.2, 2.3], [29.2, 5.8], [42.4, 5.9], [42.4, 30.1], [29.2, 30.8], [29, 33.8], [18.6, 33.9], [18.5, 29.9], [8.2, 30.3], [8.1, 27.1], [-23.2, 28.4], [-23.2, 23.5], [-25.6, 23.5], [-25.5, 19], [-23.4, 19], [-23.2, 0.4], [-20.7, 0.4],
+      ],
+    },
+  ],
+  areas: [
+    {
+      id: 'common-room-sofas', name: 'Sofas and armchairs in the common room', seating: 'lounge', at: [-2, -14.1], note: 'Where in the basement this room is has not been published',
+      pieces: [
+        ['sofa', -6, -19, 0, 2.2, 0.85, 3], ['table', -6, -17.7, 0, 1.2, 0.6, 0], ['sofa', -6, -16.4, 180, 2.2, 0.85, 3],
+        ['sofa', 2, -19, 0, 2.2, 0.85, 3], ['table', 2, -17.7, 0, 1.2, 0.6, 0], ['sofa', 2, -16.4, 180, 2.2, 0.85, 3],
+        ['armchair', -2.6, -18.6, 0, 0.8, 0.8, 1], ['armchair', -1.4, -18.6, 0, 0.8, 0.8, 1],
+      ],
+    },
+    { id: 'common-room-tables', name: 'Tables in the common room', seating: 'tables', at: [-2, -11], pieces: row(4, 3.2, 0, ['table', -6.8, -12.7, 0, 1.4, 0.8, 4]) },
+  ],
+  rooms: [],
+  sources: [
+    { name: 'Student Common Room, Western Law news, 2012', url: 'https://law.uwo.ca/news/2012/norton_rose_canada_llp_supports_student_experience.html' },
+    { name: 'Wikipedia, Faculty of Law: a student lounge in the basement', url: 'https://en.wikipedia.org/wiki/University_of_Western_Ontario_Faculty_of_Law' },
+  ],
+};
+
+/** The two stack levels lie right under the Reading Room and have the same walls. */
+const STACK_OUTLINE: XY[] = [
+  [-17, 5.95], [8.9, 5.95], [8.9, 4.95], [16.7, 4.95], [16.7, 10.85], [14.3, 10.85], [14.3, 15.5], [9.1, 15.5], [9.1, 20.65], [-11.4, 20.65], [-11.4, 22.8], [-16.9, 22.8],
+];
+const STACK_WALLS: Wall[] = [
+  [-16.9, 6.17, 9, 6.17, 0.45], [-16.75, 6.17, -16.75, 20.4, 0.45], [9, 6.17, 9, 8.75], [9, 10.6, 9, 20.4], [9, 10.75, 14.2, 10.75], [11.35, 9.65, 13.55, 9.65],
+  [-16.9, 20.35, -16.1, 20.35, 0.35], [-15, 20.35, 5.6, 20.35, 0.35], [5.6, 18, 5.6, 20.3], [5.6, 18, 8.4, 18],
+  // Pillars.
+  [-12.6, 10.1, -12, 10.1, 0.35], [-8.4, 10.1, -7.8, 10.1, 0.35], [-4.15, 10.1, -3.55, 10.1, 0.35], [0.05, 10.1, 0.65, 10.1, 0.35], [4.3, 10.1, 4.9, 10.1, 0.35],
+  [-12.6, 16.4, -12, 16.4, 0.35], [-8.4, 16.4, -7.8, 16.4, 0.35], [-4.15, 16.4, -3.55, 16.4, 0.35],
+];
+const STACK_BLOCKS: PlanBlock[] = [
+  { kind: 'shelves', ring: [[-14.4, 7.75], [7.4, 7.75], [7.4, 10.6], [-14.4, 10.6]], turn: 90 },
+  { kind: 'shelves', ring: [[-14.4, 12], [7.4, 12], [7.4, 16.9], [-14.4, 16.9]], turn: 90 },
+  { kind: 'lift', ring: [[11.4, 7.75], [13.5, 7.75], [13.5, 9.5], [11.4, 9.5]], label: 'Elevator' },
+  { kind: 'solid', ring: [[9.2, 5.1], [16.5, 5.1], [16.5, 7.05], [13.6, 7.05], [13.6, 7.55], [9.2, 7.55]] },
+  { kind: 'lift', ring: [[5.8, 18.2], [8.2, 18.2], [8.2, 20.4], [5.8, 20.4]] },
+  { kind: 'stairs', ring: [[-15, 20.75], [-11.5, 20.75], [-11.5, 22.7], [-15, 22.7]], label: 'Stairs to the library' },
+];
+/** A desk stands at the end of a shelf row, and whoever sits there has their back to the next row. */
+const stackAreas = (spot: string): FloorPlan['areas'] => [
+  { id: 'wall-desks', name: 'Desks at the ends of the shelves', seating: 'carrels', outlets: 'most', spot, at: [-3.5, 8.3], pieces: row(16, 1.41, 0, ['desk', -14.1, 6.95, -90, 0.95, 0.6, 1]) },
+  { id: 'aisle-desks', name: 'Desks along the back aisle', seating: 'carrels', outlets: 'most', spot, at: [-4.5, 16.3], pieces: row(14, 1.41, 0, ['desk', -14.1, 17.75, -90, 0.95, 0.6, 1]) },
+  { id: 'end-desks', name: 'Desks by the end wall', seating: 'carrels', outlets: 'most', spot, at: [-14.8, 13.5], pieces: row(10, 0, 1.2, ['desk', -16.15, 7.7, -90, 0.95, 0.6, 1]) },
+];
+const STACK_SOURCES: FloorPlan['sources'] = [
+  { name: "Western Libraries' Space Master Plan, 2017 (page 28)", url: 'https://www.lib.uwo.ca/files/spacemasterplan/spacemasterplan.pdf' },
+  { name: "Photo of a desk in the stacks on the Law Library's study space page", url: 'https://www.lib.uwo.ca/law/studyspace.html' },
+];
+
+// Walls, shelves, pillars, stairs and elevators are from the plan, one photo shows a desk at the end of a shelf row.
+// Guessed: how many desks there are, and which ends of the shelves have one.
+const LOWER_STACKS: FloorPlan = {
+  floor: 'Lower Stacks',
+  basis: 'plan',
+  outline: STACK_OUTLINE,
+  walls: STACK_WALLS,
+  blocks: [...STACK_BLOCKS, { kind: 'room', ring: [[9.2, 10.95], [14.1, 10.95], [14.1, 15.3], [9.2, 15.3]], label: 'Staff' }],
+  areas: stackAreas('law-lower-stacks'),
+  rooms: [],
+  sources: STACK_SOURCES,
+};
+
+// The same as the Lower Stacks: the walls are from the plan, the number of desks and their places are a guess.
+const UPPER_STACKS: FloorPlan = {
+  floor: 'Upper Stacks',
+  basis: 'plan',
+  outline: STACK_OUTLINE,
+  walls: [...STACK_WALLS, [0.05, 16.4, 0.65, 16.4, 0.35]],
+  blocks: [...STACK_BLOCKS, { kind: 'void', ring: [[9.2, 10.95], [14.1, 10.95], [14.1, 15.3], [9.2, 15.3]] }],
+  areas: stackAreas('law-upper-stacks'),
+  rooms: [],
+  sources: STACK_SOURCES,
+};
+
+export const LAW: BuildingPlans = { buildingId: 'law', frame: { x: -58.11, z: 141.85, turn: -4 }, floors: [BASEMENT, LOWER_STACKS, UPPER_STACKS, SECOND] };

@@ -6,7 +6,7 @@ export default function Brand({ link = false }: { link?: boolean }) {
   const lockup = (
     <>
       <Mark />
-      LibWestern
+      <span className="brand__name">LibWestern</span>
     </>
   );
   return link ? (

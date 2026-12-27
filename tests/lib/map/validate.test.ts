@@ -20,6 +20,17 @@ describe('parseSpotsBody', () => {
     expect(parseSpotsBody({ spots: [counted] })).toEqual([counted]);
     expect(console.warn).not.toHaveBeenCalled();
   });
+  test('who a spot is for is passed on when it makes sense, and otherwise the spot is skipped: it may not be for everyone', () => {
+    const kept = (access: unknown) => ({ ...view, spot: { ...view.spot, onlyFor: 'Law students', access } });
+    const good = [kept({ programs: ['law'] }), kept({ level: 'graduate' })];
+    expect(parseSpotsBody({ spots: good })).toEqual(good);
+    for (const bad of [{ programs: 'law' }, { level: 'dean' }, 'law']) expect(parseSpotsBody({ spots: [kept(bad), view] })).toEqual([view]);
+  });
+  test('where its rooms are booked is an address or nothing', () => {
+    const booked = (bookAt: unknown) => ({ ...view, spot: { ...view.spot, bookAt } });
+    expect(parseSpotsBody({ spots: [booked('https://x.test/')] })).toEqual([booked('https://x.test/')]);
+    expect(parseSpotsBody({ spots: [booked(7), view] })).toEqual([view]);
+  });
   test('a wrong envelope is null', () => {
     for (const body of [null, 'x', {}, { spots: {} }]) expect(parseSpotsBody(body)).toBeNull();
   });

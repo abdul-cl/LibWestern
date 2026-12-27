@@ -11,8 +11,9 @@ const summary = (...labels: Label[]): BuildingSummary => ({
   buildingId: 'b',
   name: 'B',
   multiFloor: labels.length > 1,
-  floors: labels.map((label, i) => ({ floor: `${i + 1}`, level: i, spotIds: [], estimate: estimate(label), seats: 10 })),
+  floors: labels.map((label, i) => ({ floor: `${i + 1}`, level: i, spotIds: [], estimate: estimate(label), hours: estimate(label), seats: 10 })),
   best: estimate(labels[0]),
+  hours: estimate(labels[0]),
   views: [],
 });
 const paint = (label: Label) => paintOf(statusColor(label));
@@ -41,6 +42,14 @@ describe('slabsOf', () => {
       expect(slab).toMatchObject({ top: paint('Closed'), wall: paint('Closed') });
     }
     expect(slabsOf(12, summary('Lots of space', 'Closed'))[1]).toMatchObject({ top: sand, wall: paint('Closed') });
+  });
+
+  test('nor has one that is kept for others, and a floor that is has no colour of its own', () => {
+    const keptFor = { who: 'Law students' };
+    const mixed = summary('Tight', 'Lots of space');
+    mixed.floors[1].keptFor = keptFor;
+    expect(slabsOf(12, mixed).map(s => s.wall)).toEqual([paint('Tight'), paint('Unknown')]);
+    expect(slabsOf(12, { ...summary('Tight'), keptFor })).toMatchObject([{ top: paint('Unknown'), wall: paint('Unknown') }]);
   });
 
   test('coming apart, the top slab rises to the height the anchors expect', () => {

@@ -1,11 +1,13 @@
 'use client';
 
-import { MAP_ALIASES } from '@/data/campus-overrides';
+import { onMap } from '@/data/campus-overrides';
+import { isAnyone, meText } from '@/lib/access';
 import type { BuildingSummary } from '@/lib/map/buildings';
 import { mainSpot } from '@/lib/map/panel';
 import type { Lazy } from '@/lib/map/useLazy';
 import { parseRecommendations } from '@/lib/map/validate';
 import type { Recommendation } from '@/lib/recommend';
+import { useMe } from '@/lib/useMe';
 import LoadState from './LoadState';
 import Section from './Section';
 import { useSectionData } from './useSectionData';
@@ -18,8 +20,6 @@ interface Choice {
   /** Whether a building can be opened (it is on the map). Every building can when absent. */
   canPick?: (buildingId: string) => boolean;
 }
-
-const onMap = (buildingId: string): string => MAP_ALIASES[buildingId] ?? buildingId;
 
 function Place({ rec, onPick, canPick }: { rec: Recommendation } & Choice) {
   const walk = rec.walkMinutes === null ? null : `${rec.walkMinutes} min walk`;
@@ -42,19 +42,19 @@ function Place({ rec, onPick, canPick }: { rec: Recommendation } & Choice) {
 }
 
 function Places({ summary, at, open, ...choice }: { summary: BuildingSummary; at: string | null; open: boolean } & Choice) {
-  // A packed place comes with its alternatives; for any other they are fetched.
+  const me = useMe();
+  const anyone = isAnyone(me);
+  // A packed place comes with its alternatives, those that are for everyone. For any other place or person they are fetched.
   const { spot, alternatives } = mainSpot(summary);
-  const given = alternatives && alternatives.length > 0 ? alternatives : null;
-  // One more than shown, as the map may hold one of them in this same building.
-  const url = `/api/recommend?from=${encodeURIComponent(spot.id)}&elsewhere=true&limit=${SHOWN + 1}${at ? `&at=${encodeURIComponent(at)}` : ''}`;
+  const given = anyone && alternatives && alternatives.length > 0 ? alternatives : null;
+  const url = `/api/recommend?from=${encodeURIComponent(spot.id)}&elsewhere=true&limit=${SHOWN}${anyone ? '' : `&for=${encodeURIComponent(meText(me))}`}${at ? `&at=${encodeURIComponent(at)}` : ''}`;
   const fetched = useSectionData(given ? null : url, parseRecommendations, open);
   const res: Lazy<Recommendation[]> = given ? { status: 'ready', data: given } : fetched;
   if (res.status !== 'ready') return <LoadState res={res} what="other spots" />;
-  const recs = res.data.filter(r => onMap(r.buildingId) !== summary.buildingId).slice(0, SHOWN);
-  if (recs.length === 0) return <p className="pnote">Nowhere else has much space at this time.</p>;
+  if (res.data.length === 0) return <p className="pnote">Nowhere else has much space at this time.</p>;
   return (
     <ul className="recs">
-      {recs.map(rec => (
+      {res.data.map(rec => (
         <li key={rec.spotId}>
           <Place rec={rec} {...choice} />
         </li>

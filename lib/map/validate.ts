@@ -37,6 +37,8 @@ const isLabel = oneOf('Lots of space', 'Filling up', 'Tight', 'Very unlikely', '
 const isConfidence = oneOf('low', 'medium', 'high');
 const isKind = oneOf('library-floor', 'bookable-room', 'informal');
 
+const isAccess = (v: unknown): boolean => isObj(v) && optional(v.programs, p => listOf(p, isStr, 1)) && optional(v.level, oneOf('undergraduate', 'graduate')) && optional(v.some, s => s === true);
+
 function isView(v: unknown): boolean {
   if (!isObj(v) || !isObj(v.spot) || !isObj(v.building) || !isObj(v.estimate)) return false;
   const { spot: s, building: b, estimate: e } = v;
@@ -53,6 +55,8 @@ function isView(v: unknown): boolean {
     optional(s.level, isNum) &&
     optional(s.libcal, x => isObj(x) && isNum(x.lid) && isNum(x.eid)) &&
     optional(s.onlyFor, isStr) &&
+    optional(s.access, isAccess) &&
+    optional(s.bookAt, isStr) &&
     isStr(b.id) &&
     isStr(b.name) &&
     optional(b.shortName, isStr) &&

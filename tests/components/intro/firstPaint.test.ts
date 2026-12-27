@@ -25,9 +25,10 @@ describe('the first paint', () => {
     expect(boxes(html)).toBe(boxes(renderToStaticMarkup(createElement(TopBar, props))));
   });
 
-  test('without the link, which phones hide, it takes up exactly the room of the phone bar', () => {
+  test('without the link and the program chip, which phones hide, it takes up exactly the room of the phone bar', () => {
     const phone = boxes(html)
       .replace('<i class="link">All spots</i>', '')
+      .replace(/<div class="topbar-study">.*?<\/div><\/div>/, '')
       .replace(/<div class="topbar-right">(.*)<\/div>/, '$1');
     expect(phone).toBe(boxes(renderToStaticMarkup(createElement(PhoneTopBar, props))));
   });

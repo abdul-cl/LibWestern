@@ -19,7 +19,7 @@ const SPOTS = [
     alternatives: [{ spotId: 'taylor-main', name: 'Taylor main floor', buildingId: 'taylor', score: 1, walkMinutes: 4, reasons: ['quiet'] }],
   }),
   spotView({ id: 'law', name: 'John and Dotsa Bitove Family Law Library', shortName: 'Law Library' }, null),
-  spotView({ id: 'business', name: 'C.B. "Bud" Johnston Library (Business)', shortName: 'Business Library' }, 60),
+  spotView({ id: 'ivey', name: 'Richard Ivey Building', shortName: 'Ivey' }, 60),
 ];
 
 beforeEach(() => {
@@ -55,7 +55,7 @@ async function start() {
 describe('the phone list', () => {
   test('ranks by chance, closed places last', async () => {
     await start();
-    expect(names()).toEqual(['Weldon', 'Business Library', 'Taylor', 'Law Library']);
+    expect(names()).toEqual(['Weldon', 'Ivey', 'Taylor', 'Law Library']);
   });
 
   test('with everything closed, its subtitle says so', async () => {
@@ -66,8 +66,8 @@ describe('the phone list', () => {
 
   test('search takes official names and what students call a place, and says when nothing matches', async () => {
     const user = await start();
-    await user.type(search(), 'ivey');
-    expect(names()).toEqual(['Business Library']);
+    await user.type(search(), 'business lib');
+    expect(names()).toEqual(['Ivey']);
     await user.clear(search());
     await user.type(search(), 'betty');
     expect(names()).toEqual(['Taylor']);

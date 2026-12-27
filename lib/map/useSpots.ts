@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useReducer } from 'react';
+import type { Me } from '@/lib/access';
 import { groupByBuilding, type BuildingSummary } from '@/lib/map/buildings';
 import { FetchError, fetchJson } from '@/lib/map/fetchJson';
 import { GENERIC_ERROR, httpErrorMessage, initialSpotsState, presentSpots, spotsReducer } from '@/lib/map/spotsState';
@@ -55,8 +56,8 @@ export function startPolling(run: () => void, ms: number, doc: Visibility): () =
   };
 }
 
-/** Polls /api/spots. Keeps the last good data when a refresh of the same time fails. */
-export function useSpots(at: string | null): UseSpots {
+/** Polls /api/spots, and sums up each building as it is for `me`. Keeps the last good data when a refresh of the same time fails. */
+export function useSpots(at: string | null, me?: Me): UseSpots {
   const [state, dispatch] = useReducer(spotsReducer, initialSpotsState);
 
   useEffect(() => {
@@ -83,6 +84,6 @@ export function useSpots(at: string | null): UseSpots {
   }, [at]);
 
   const { views, viewsAt, loading, error, stale } = presentSpots(state, at);
-  const summaries = useMemo(() => groupByBuilding(views), [views]);
+  const summaries = useMemo(() => groupByBuilding(views, me), [views, me]);
   return { summaries, viewsAt, loading, error, stale };
 }

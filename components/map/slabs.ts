@@ -1,4 +1,4 @@
-import type { BuildingSummary } from '@/lib/map/buildings';
+import { type BuildingSummary, floorLabel, placeLabel } from '@/lib/map/buildings';
 import { floorSlabs, SLAB_GAP } from '@/lib/map/geometry';
 import { statusColor, THEME } from '@/lib/map/theme';
 import { type Paint, paintOf } from './look';
@@ -26,18 +26,19 @@ export function floorAt(slabs: readonly Slab[], summary: BuildingSummary | undef
 
 /**
  * A study building `height` metres tall, bottom to top: a slab per floor in the colour of that floor's seat chance, under
- * a sand roof; or one sand block whose roof shows the chance. A closed building has no sand, so it never looks lit. Until
- * live data arrives, a plain sand block.
+ * a sand roof; or one sand block whose roof shows the chance. A closed building has no sand, so it never looks lit, and nor
+ * has one that is kept for others. Until live data arrives, a plain sand block.
  */
 export function slabsOf(height: number, summary: BuildingSummary | undefined): Slab[] {
   const sand = paintOf(THEME.spot);
   if (!summary) return [{ key: 'block', y: 0, rise: 0, height, top: sand, wall: sand }];
-  const { floors, best, multiFloor } = summary;
-  const chance = paintOf(statusColor(best.label));
-  const board = best.label === 'Closed' ? chance : sand;
+  const { floors, multiFloor } = summary;
+  const label = placeLabel(summary);
+  const chance = paintOf(statusColor(label));
+  const board = label === 'Closed' || summary.keptFor ? chance : sand;
   if (!multiFloor) return [{ key: 'block', y: 0, rise: 0, height, top: chance, wall: board }];
   return floorSlabs(height, floors.length, 0).map(({ y, h }, i) => {
-    const wall = paintOf(statusColor(floors[i].estimate.label));
+    const wall = paintOf(statusColor(floorLabel(floors[i])));
     const roof = i === floors.length - 1;
     return { key: floors[i].floor, y, rise: i * SLAB_GAP, height: roof ? h : Math.max(h - SEAM, h * 0.6), top: roof ? board : wall, wall };
   });

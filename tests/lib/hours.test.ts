@@ -27,6 +27,14 @@ describe('openState', () => {
     expect(s.closesAt).toEqual(L('2026-12-16 01:00'));
   });
 
+  test('what never closes has no closing time, unless it closes for a holiday soon', () => {
+    const anyHour = staticLookup(STATIC_SCHEDULES['any-hour']);
+    expect(openState(anyHour, L('2027-01-19 23:30'))).toEqual({ known: true, open: true });
+    const before = openState(anyHour, L('2026-12-15 12:00'));
+    expect(before.closesAt!.getTime()).toBeLessThan(L('2026-12-29 00:00').getTime());
+    expect(openState(anyHour, before.closesAt!).open).toBe(false);
+  });
+
   test('boundaries: open at the opening instant, closed at the closing instant', () => {
     expect(openState(weldon, L('2026-12-15 08:00')).open).toBe(true);
     expect(openState(weldon, L('2026-12-15 01:00')).open).toBe(false);

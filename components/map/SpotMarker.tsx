@@ -4,6 +4,7 @@ import { invalidate } from '@react-three/fiber';
 import { type CSSProperties, type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { type Anchor, type Box, boxAbove, LABEL_DOT_PX, onPixel } from '@/lib/map/anchors';
 import type { LabelBox } from '@/lib/map/declutter';
+import Lock from '@/components/study/Lock';
 import type { MarkerLabel } from '@/lib/map/markers';
 import type { SpotHandlers } from './SpotBuilding';
 import { useTap } from './useTap';
@@ -181,10 +182,10 @@ export default function SpotMarker({ id, label, active, open, covered, handlers,
           if (e.detail === 0) handlers.markerTap(id, 'keyboard');
         }}
       >
-        <span ref={plate} className="spot-marker__plate" data-empty={label.percent === null ? '' : undefined}>
+        <span ref={plate} className="spot-marker__plate" data-empty={label.percent === null && !label.locked ? '' : undefined}>
           <span className="spot-marker__dot" />
           <span className="spot-marker__name">{label.name}</span>
-          {label.percent === null ? null : <span className="spot-marker__pct">{label.percent}</span>}
+          {label.locked ? <Lock /> : label.percent === null ? null : <span className="spot-marker__pct">{label.percent}</span>}
         </span>
       </button>
     </div>

@@ -19,6 +19,7 @@ import { usePreventPageZoom } from '@/lib/map/usePreventPageZoom';
 import { useSpots } from '@/lib/map/useSpots';
 import type { SheetState } from '@/lib/mobile/layout';
 import { usePhoneLayout } from '@/lib/mobile/usePhoneLayout';
+import { useMe } from '@/lib/useMe';
 
 /**
  * The map page: the state both layouts share, the top bar and the map, and over the map the desktop's or the phone's shell.
@@ -28,7 +29,8 @@ import { usePhoneLayout } from '@/lib/mobile/usePhoneLayout';
 export default function MapApp() {
   const [at, setAt] = useState(lastPicked);
   useEffect(() => rememberPicked(at), [at]);
-  const spots = useSpots(at);
+  const me = useMe();
+  const spots = useSpots(at, me);
   const [anchors] = useState(createAnchorStore);
   const [popup, send] = usePopupState();
   const phone = usePhoneLayout();
@@ -44,7 +46,7 @@ export default function MapApp() {
   const { map, mapArea, sheet, glideTo, onHover, onSelect, onGoTo, choosePlace, holdPlace, closePlace } = usePlaceActions({ phone, popup, openId, pinnedId, anchors, browser, send });
   const floorPanel = useRef<HTMLElement>(null);
   const free = useFreeArea({ mapArea, panel: floorPanel, sheet, phone });
-  const floor = useFloor({ pinnedId, summaries: spots.summaries, viewsAt: spots.viewsAt, at, free });
+  const floor = useFloor({ openId, pinnedId, summaries: spots.summaries, viewsAt: spots.viewsAt, at, me, free });
   const { show, close: closeFloor } = floor;
   const openFloor = useCallback(
     (id: string, name: string) => {

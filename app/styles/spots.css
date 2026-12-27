@@ -142,6 +142,21 @@ html:has(.spots) {
   color: var(--text);
 }
 
+/* Kept for others: who it is for, where the chance would be. */
+.spots-kept {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  font-size: var(--t-small);
+  line-height: 18px;
+  color: var(--muted);
+}
+
+.spots-kept .lock {
+  position: relative;
+  top: 1px;
+}
+
 /* Floors and study rooms. Each row draws the rule above it, so the rule can stop where a shared fact begins. */
 .spots-table {
   position: relative;
@@ -284,6 +299,10 @@ html:has(.spots) {
   color: var(--muted);
 }
 
+.spots-table :is(.is-kept, .is-booked) :is(.spots-table__estimate, .spots-table__why) {
+  display: none;
+}
+
 /* For screen readers only: every row says all its facts, also those shown once for several floors. */
 .spots-table caption,
 .spots-table .is-same :is(.spots-table__estimate, .spots-table__why),
@@ -347,7 +366,7 @@ html:has(.spots) {
 }
 
 @media (scripting: none) {
-  body:has(.spots) .time {
+  body:has(.spots) .drop {
     display: none;
   }
 }
@@ -453,18 +472,26 @@ html:has(.spots) {
       'name chance';
   }
 
-  .spots-table--floors tbody tr:not(.is-same)::before {
+  .spots-table--floors tbody tr:not(.is-same, .is-kept, .is-booked)::before {
     margin-top: 8px;
   }
 
-  .spots-table--floors tbody tr:not(.is-same, :first-child) {
+  .spots-table--floors tbody tr:not(.is-same, .is-kept, .is-booked, :first-child) {
     padding-top: 10px;
   }
 
-  .spots-table--floors tbody tr.is-same {
+  .spots-table--floors tbody tr:is(.is-same, .is-booked) {
     grid-template-areas:
       'rule rule'
       'name chance';
+  }
+
+  .spots-table--floors tbody tr.is-kept {
+    grid-template-areas:
+      'rule rule'
+      'name name'
+      'chance chance';
+    row-gap: 2px;
   }
 
   .spots-table--rooms tbody tr {
@@ -504,7 +531,7 @@ html:has(.spots) {
     margin-top: 2px;
   }
 
-  .is-single .spots-table tbody tr {
+  .is-single .spots-table tbody :is(tr, th, td) {
     display: block;
   }
 }
@@ -574,6 +601,12 @@ html:has(.spots) {
     grid-template-areas:
       'rule rule rule rule'
       'name chance estimate why';
+  }
+
+  .spots-table--floors tbody tr:is(.is-kept, .is-booked) {
+    grid-template-areas:
+      'rule rule rule rule'
+      'name chance chance chance';
   }
 
   /* Facts shared with the floor above read as one tall cell: nothing is repeated, and no rule cuts through it. */

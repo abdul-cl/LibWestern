@@ -47,8 +47,6 @@ export interface PlanArea {
   counted?: [number, number, number, number];
   /** The spot in data/spots.ts these seats belong to, where there are several on the floor. Left out: the floor's first. */
   spot?: string;
-  /** Only these people may sit here ("Social Science undergraduates"), so its seats don't count as the floor's. */
-  onlyFor?: string;
   /** What else to know before going there, such as when it is open. */
   note?: string;
 }

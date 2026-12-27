@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { roomNow, roomWords } from '@/lib/floors/rooms';
+import { closedRoom, roomNow, roomWords } from '@/lib/floors/rooms';
 import type { RoomStatus } from '@/lib/libcal/grid';
 
 const at = new Date('2027-01-20T18:10:00Z'); // 1:10 PM in Toronto
@@ -25,6 +25,12 @@ describe('a room on the plan', () => {
   });
 
   it('says nothing about a room without live times', () => {
-    expect(words(undefined)).toEqual(['unknown', 'No live times']);
+    expect(words(undefined)).toEqual(['unknown', null]);
+  });
+
+  it('is not called booked while its library is closed, and says when it can be had', () => {
+    expect(roomWords(closedRoom(room(), at))).toBe('Closed');
+    expect(roomWords(closedRoom(undefined, at))).toBe('Closed');
+    expect(roomWords(closedRoom(room(['22:00', '23:00']), at))).toBe('Free from 5 PM');
   });
 });

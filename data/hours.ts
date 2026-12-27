@@ -4,6 +4,7 @@ import { addDaysISO } from '@/lib/time';
 // Hand-written schedules for non-library buildings (library hours come from LibCal).
 
 const span = (from: string, to: string) => [{ from, to }];
+const ALL_DAY = span('00:00', '24:00');
 
 // Winter-break closure: every date from Dec 23, 2026 through Jan 3, 2027 inclusive (covers Dec 25, Dec 26 and Jan 1).
 // Source: Western Academic Calendar Sessional Dates 2026/27: 'Winter Break - All Years' Dec 23, 2026 - Jan 3, 2027
@@ -52,21 +53,91 @@ export const STATIC_SCHEDULES: Record<string, StaticSchedule> = {
     overrides: WINTER_BREAK,
   },
 
-  // Common spaces in the former Beryl Ivey Library, now Western International College. The library closed on
-  // 2024-05-01 (lib.uwo.ca/news/2024/brescia_library_integration_faq.html).
-  // Source: Western Gazette, "WesternIC takes over former Brescia library space": Monday to Friday, 8 a.m. to 6 p.m.
-  //   approximate: no weekend hours are given, so weekends are treated as closed.
-  'brescia-commons': {
-    id: 'brescia-commons',
-    approximate: true,
+  // The Richard Ivey Building.
+  // Source: https://www.ivey.uwo.ca/iveybrand/event-planning/facilities/: Monday to Thursday 7 a.m. to 7 p.m., Friday to 5 p.m.,
+  //   weekends 11 a.m. to 5 p.m., closed on statutory holidays. It says they can change after December exams and in summer.
+  ivey: {
+    id: 'ivey',
+    weekly: {
+      0: span('11:00', '17:00'),
+      1: span('07:00', '19:00'),
+      2: span('07:00', '19:00'),
+      3: span('07:00', '19:00'),
+      4: span('07:00', '19:00'),
+      5: span('07:00', '17:00'),
+      6: span('11:00', '17:00'),
+    },
+    overrides: WINTER_BREAK,
+  },
+
+  // The Social Science Centre.
+  // Source: https://ssts.uwo.ca/access/ssc-card-access.html: doors open Monday to Friday 6:00 to 22:30, weekends 7:00 to 22:30.
+  ssc: {
+    id: 'ssc',
+    weekly: {
+      0: span('07:00', '22:30'),
+      1: span('06:00', '22:30'),
+      2: span('06:00', '22:30'),
+      3: span('06:00', '22:30'),
+      4: span('06:00', '22:30'),
+      5: span('06:00', '22:30'),
+      6: span('07:00', '22:30'),
+    },
+    overrides: WINTER_BREAK,
+  },
+
+  // The Schmeichel Building (SEI).
+  // Source: https://entrepreneurship.uwo.ca, the building's space use policy of September 2025: open daily 7:00 to 21:00.
+  sei: {
+    id: 'sei',
+    weekly: {
+      0: span('07:00', '21:00'),
+      1: span('07:00', '21:00'),
+      2: span('07:00', '21:00'),
+      3: span('07:00', '21:00'),
+      4: span('07:00', '21:00'),
+      5: span('07:00', '21:00'),
+      6: span('07:00', '21:00'),
+    },
+    overrides: WINTER_BREAK,
+  },
+
+  // Rooms whose students can get in at any hour with their card.
+  // Sources: the Ivey page above ("24/7" for Ivey students) and https://ssc.uwo.ca/graduate/study_rooms.html (rooms 4095 to 4097).
+  'any-hour': {
+    id: 'any-hour',
+    weekly: { 0: ALL_DAY, 1: ALL_DAY, 2: ALL_DAY, 3: ALL_DAY, 4: ALL_DAY, 5: ALL_DAY, 6: ALL_DAY },
+    overrides: WINTER_BREAK,
+  },
+
+  // The Social Science undergraduates' Reading Room, SSC 1051.
+  // Source: https://ssc.uwo.ca/undergraduate/Reading_Room.html: Monday to Friday, 7 a.m. to 7 p.m., closed on weekends.
+  'ssc-reading-room': {
+    id: 'ssc-reading-room',
     weekly: {
       0: null,
-      1: span('08:00', '18:00'),
-      2: span('08:00', '18:00'),
-      3: span('08:00', '18:00'),
-      4: span('08:00', '18:00'),
-      5: span('08:00', '18:00'),
+      1: span('07:00', '19:00'),
+      2: span('07:00', '19:00'),
+      3: span('07:00', '19:00'),
+      4: span('07:00', '19:00'),
+      5: span('07:00', '19:00'),
       6: null,
+    },
+    overrides: WINTER_BREAK,
+  },
+
+  // The FIMS Graduate Library, FNB 3020.
+  // Source: https://lib.fims.uwo.ca: Monday to Thursday 10 a.m. to 7 p.m., Friday to 4 p.m., Saturday 1 p.m. to 4 p.m.
+  'fims-grad-library': {
+    id: 'fims-grad-library',
+    weekly: {
+      0: null,
+      1: span('10:00', '19:00'),
+      2: span('10:00', '19:00'),
+      3: span('10:00', '19:00'),
+      4: span('10:00', '19:00'),
+      5: span('10:00', '16:00'),
+      6: span('13:00', '16:00'),
     },
     overrides: WINTER_BREAK,
   },

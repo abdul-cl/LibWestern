@@ -1,6 +1,7 @@
 // Where things are on a floor plan, and where the plan is on campus. Pure.
 import { centroid, pointInPolygon } from '@/lib/map/geo';
 import type { XZ } from '@/lib/map/types';
+import type { Spot } from '@/lib/types';
 import { seatPoints, seatsIn } from './pieces';
 import type { BuildingPlans, FloorPlan, PlanArea, PlanRoom, XY } from './types';
 
@@ -25,8 +26,9 @@ export const placeOf = (area: PlanArea): string => (area.seating === 'lecture' ?
 
 export const areaSeats = (area: PlanArea): number => seatsIn(area.pieces);
 
-/** Seats on a floor that any student can use. */
-export const seatsOn = (plan: FloorPlan): number => plan.areas.reduce((sum, a) => sum + (a.onlyFor ? 0 : areaSeats(a)), 0);
+/** Which of the spots on its floor an area's seats belong to: the one it names, else the first with seats like it (in a lecture hall, or not). */
+export const spotOf = <S extends Pick<Spot, 'id' | 'profile'>>(area: PlanArea, here: readonly S[]): S | undefined =>
+  here.find(s => (area.spot === undefined ? (s.profile === 'lecture-hall') === (area.seating === 'lecture') : s.id === area.spot));
 
 const seatCache = new WeakMap<PlanArea, XY[]>();
 

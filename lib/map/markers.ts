@@ -1,5 +1,5 @@
 import { BUILDINGS } from '@/data/buildings';
-import type { BuildingSummary } from '@/lib/map/buildings';
+import { type BuildingSummary, placeLabel } from '@/lib/map/buildings';
 import { statusColor } from '@/lib/map/theme';
 import { displayName } from '@/lib/names';
 
@@ -7,8 +7,10 @@ import { displayName } from '@/lib/names';
 export interface MarkerLabel {
   /** What people call the building. */
   name: string;
-  /** "82%"; null when it is closed or there is no estimate. */
+  /** "82%"; null when it is closed, there is no estimate, or it isn't for the person looking. */
   percent: string | null;
+  /** Nothing in it is for the person looking. */
+  locked: boolean;
   /** Its status colour. */
   color: string;
   /** Seat chance 0-100, or -1 without one. */
@@ -33,13 +35,15 @@ export function labelName(name: string): string {
 export function markerLabel(buildingId: string, summary: BuildingSummary | undefined): MarkerLabel {
   const building = summary ?? BUILDINGS.find(b => b.id === buildingId);
   const name = building ? labelName(displayName(building)) : buildingId;
-  const chance = summary?.best.percent ?? null;
+  const keptFor = summary?.keptFor;
+  const chance = keptFor ? null : (summary?.best.percent ?? null);
   const percent = chance === null ? null : `${chance}%`;
-  const status = summary?.best.label ?? 'Unknown';
-  const spoken = percent ? `${percent} seat chance` : status === 'Closed' ? 'closed' : 'no seat estimate';
+  const status = summary ? placeLabel(summary) : 'Unknown';
+  const spoken = keptFor ? `only for ${keptFor.who}` : percent ? `${percent} seat chance` : status === 'Closed' ? 'closed' : 'no seat estimate';
   return {
     name,
     percent,
+    locked: keptFor !== undefined,
     color: statusColor(status),
     chance: chance ?? -1,
     seats: summary?.views.reduce((sum, v) => sum + v.spot.seats, 0) ?? 0,

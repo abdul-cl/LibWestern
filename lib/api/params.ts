@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ME_WORDS, readMe } from '@/lib/access';
 import { ROOM_LIDS, ROOM_WINDOW_DAYS } from '@/lib/roomWindow';
 import { addDaysISO, fromTorontoLocal, isRealDate, torontoParts } from '@/lib/time';
 import type { LatLng } from '@/lib/types';
@@ -63,6 +64,14 @@ const fromParam = z.string().transform((s, ctx): { fromSpotId?: string; from?: L
   return { fromSpotId: s };
 });
 
+/** What the student studies: "computer-science,graduate". */
+const meParam = z.string().transform((s, ctx) => {
+  const unknown = s.split(',').filter(w => w !== '' && !ME_WORDS.includes(w));
+  if (unknown.length === 0) return readMe(s);
+  ctx.addIssue({ code: 'custom', message: `${unknown.join(', ')} is not one of ${ME_WORDS.join(', ')}` });
+  return z.NEVER;
+});
+
 /** Input: the raw query string params (all strings). Output: a RecommendQuery plus fromSpotId and at. */
 export const recommendQuerySchema = z
   .object({
@@ -74,10 +83,12 @@ export const recommendQuerySchema = z
     noLibraries: boolString.optional(),
     /** With a spot id as `from`: leave out that spot's own building. */
     elsewhere: boolString.optional(),
+    /** Also places kept for students like this. */
+    for: meParam.optional(),
     limit: intString.optional(),
     at: z.string().optional(),
   })
-  .transform(({ from, ...rest }) => ({ ...rest, ...from }));
+  .transform(({ from, for: me, ...rest }) => ({ ...rest, ...(me ? { me } : {}), ...from }));
 
 /** `lid` must be a known spaces location; `date` defaults to today and must be within [today, today + 7] (Toronto). */
 export function parseRoomsQuery(

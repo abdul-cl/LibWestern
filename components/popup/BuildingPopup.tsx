@@ -4,6 +4,7 @@ import { type CSSProperties, type ReactNode, type Ref, useId, useRef } from 'rea
 import type { FloorDoors } from '@/components/floor/useFloor';
 import { useMinute } from '@/components/panel/useMinute';
 import PlaceSections from '@/components/place/PlaceSections';
+import OnlyFor from '@/components/study/OnlyFor';
 import { BUILDINGS } from '@/data/buildings';
 import { confidenceText } from '@/lib/confidence';
 import type { AnchorStore } from '@/lib/map/anchors';
@@ -11,7 +12,6 @@ import type { BuildingSummary } from '@/lib/map/buildings';
 import { hoursLine, liveDataNote } from '@/lib/map/panel';
 import { statusColor } from '@/lib/map/theme';
 import { viewedAt } from '@/lib/map/time';
-import type { Estimate } from '@/lib/types';
 import { useUnfolding } from '@/lib/useUnfolding';
 import { useAnchoredPlacement } from './useAnchoredPlacement';
 import { useGliding } from './useGliding';
@@ -44,15 +44,17 @@ export function PopupFallback({ onClose }: { onClose(): void }) {
   );
 }
 
-/** The header's facts, all from one estimate so they never disagree: the hours, the seat chance, and how sure it is. */
-function Facts({ best, at }: { best: Estimate; at: string | null }) {
-  const hours = hoursLine(best, viewedAt(at, new Date(useMinute())));
-  // The hours already say that it is closed, and there is no chance to give.
-  if (best.status === 'closed') return <p className="popup__hours popup__hours--closed">{hours}</p>;
+/** The header's facts: the hours, the seat chance, and how sure it is. */
+function Facts({ summary: { best, hours: open, keptFor }, at }: { summary: BuildingSummary; at: string | null }) {
+  const hours = hoursLine(open, viewedAt(at, new Date(useMinute())));
+  const closed = best.status === 'closed';
   return (
     <>
-      <p className="popup__hours">{hours}</p>
-      {best.percent === null ? (
+      <p className={closed ? 'popup__hours popup__hours--closed' : 'popup__hours'}>{hours}</p>
+      {/* The hours already say when it is closed, and there is no chance to give. */}
+      {keptFor ? (
+        <OnlyFor keptFor={keptFor} />
+      ) : closed ? null : best.percent === null ? (
         <p className="popup__none">No seat estimate</p>
       ) : (
         <p className="popup__chance" style={{ '--status': statusColor(best.label) } as CSSProperties}>
@@ -150,7 +152,7 @@ export default function BuildingPopup({ buildingId, summary, viewsAt, at, loadin
                     </svg>
                   </button>
                 </div>
-                {summary ? <Facts best={summary.best} at={viewsAt} /> : null}
+                {summary ? <Facts summary={summary} at={viewsAt} /> : null}
               </header>
               <div ref={body} className="popup__body">
                 {summary ? (

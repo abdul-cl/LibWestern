@@ -28,9 +28,9 @@ export const floorTitle = (floor: string): string => (/^(\d+(st|nd|rd|th)|main|g
 
 /** What the plan was drawn from, for people to judge it by. */
 export const BASIS_WORDS: Record<FloorPlan['basis'], string> = {
-  furniture: 'Drawn from a plan that shows the furniture, so tables and chairs are about where they really are.',
+  furniture: 'Drawn from a plan or photos that show the furniture, so most tables and chairs are about where they really are. The rest is our guess.',
   plan: 'Walls and rooms are from a floor plan. The furniture stands where photos show it, and is our own guess where there are none.',
-  sketch: 'There is no public plan of this floor. This is a sketch from photos and descriptions, inside the real outline of the building.',
+  sketch: 'There is no full public plan of this floor. This is a sketch from photos and descriptions, inside the real outline of the building.',
 };
 
 export interface AreaRow {

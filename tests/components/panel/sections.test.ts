@@ -198,18 +198,18 @@ describe('Try instead', () => {
     expect(read(section())).toBe('Try instead Taylor Stacks 3 6 min walk Lots of space, quiet');
   });
 
-  test('up to three, none of them in this building', () => {
-    answer({ status: 'ready', data: [rec('a', 'taylor'), rec('w', 'weldon'), rec('b', 'ucc'), rec('c', 'law'), rec('d', 'music')] });
+  test('those that are recommended, best first', () => {
+    answer({ status: 'ready', data: [rec('a', 'taylor'), rec('b', 'ucc'), rec('c', 'law')] });
     const html = renderToStaticMarkup(section());
     expect([...html.matchAll(/rec__name">([^<]+)</g)].map(m => m[1])).toEqual(['a', 'b', 'c']);
   });
 
   test('a spot the map draws inside another building opens that one', () => {
     const seen: string[] = [];
-    answer({ status: 'ready', data: [rec('ivey-atrium', 'ivey', { name: 'Ivey Atrium', walkMinutes: null })] });
+    answer({ status: 'ready', data: [rec('business-main', 'business', { name: 'Business Library Main', walkMinutes: null })] });
     const html = renderToStaticMarkup(section({ onPick: () => {}, canPick: id => seen.push(id) > 0 }));
-    expect(seen).toEqual(['business']);
-    expect(html).toContain('<button type="button" class="rec rec__btn" aria-label="Ivey Atrium, Lots of space, quiet">');
+    expect(seen).toEqual(['ivey']);
+    expect(html).toContain('<button type="button" class="rec rec__btn" aria-label="Business Library Main, Lots of space, quiet">');
   });
 
   test('a place off the map stays plain text', () => {

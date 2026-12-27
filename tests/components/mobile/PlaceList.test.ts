@@ -56,6 +56,10 @@ describe('what a row says', () => {
     expect(words({ hours: 'Probably closed, opens 5 PM', label: 'Closed', percent: null })).toBe('|Weldon|Probably closed, opens 5 PM|');
   });
 
+  test('who it is for, when that is not everyone', () => {
+    expect(words({ label: 'Unknown', percent: null, keptFor: { who: 'Law students' } })).toBe('|Weldon|Only for Law students|');
+  });
+
   test('that there is no estimate, rather than just "Unknown"', () => {
     expect(words({ hours: 'Hours unknown', label: 'Unknown', percent: null })).toBe('|Weldon|Hours unknown|No estimate|');
   });

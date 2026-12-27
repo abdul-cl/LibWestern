@@ -72,6 +72,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* In the place of the figure, where only some of the floor is closed. */
+:is(.ftag__closed, .fline__closed) {
+  color: var(--muted);
+}
+
 /* The figure alone, on a place that shows its colour itself. */
 .ftag[data-form='short'] {
   padding: 2px 6px;
@@ -99,6 +104,11 @@
 .ftag[data-state='busy']:not([data-lit]) {
   color: #fff6ea;
   background: #b94548;
+}
+
+.ftag[data-state='closed']:not([data-lit]) {
+  color: #fff6ea;
+  background: #746a5f;
 }
 
 .ftag__facts {
@@ -330,7 +340,9 @@
   margin-top: 6px;
 }
 
-.fsketch {
+.pnote + .fsketch,
+.btn + .fsketch,
+.fkey .fsketch {
   margin-top: 10px;
 }
 
@@ -434,12 +446,19 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* In the place of the figure, where the seats are kept for others. */
+:is(.fline, .ftag) .lock {
+  align-self: center;
+  color: var(--muted);
+}
+
 .fline__facts {
   grid-column: 2 / -1;
   font-size: var(--t-small);
   color: var(--muted);
 }
 
+.pnote + .flines,
 .flines + .pnote,
 .pnote + .pnote,
 .flines + .pload {

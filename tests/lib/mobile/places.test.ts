@@ -8,6 +8,7 @@ function summary(name: string, label: string, percent: number | null, spotNames:
     buildingId: name,
     name,
     best: { label, percent },
+    hours: { status: 'open' },
     views: spotNames.map(n => ({ spot: { name: n } })),
   } as unknown as BuildingSummary;
 }
@@ -71,7 +72,7 @@ describe('hoursLine', () => {
 
 /** A summary with the fields a row reads; `extra` overrides them. */
 function place(buildingId: string, name: string, best: object, extra: object = {}): BuildingSummary {
-  return { buildingId, name, best, views: [], ...extra } as unknown as BuildingSummary;
+  return { buildingId, name, best, hours: best, views: [], ...extra } as unknown as BuildingSummary;
 }
 
 describe('matchesQuery: names students use', () => {
@@ -79,7 +80,8 @@ describe('matchesQuery: names students use', () => {
   test('the short name matches', () => expect(matchesQuery(at('x', 'Official Hall', 'Nickname'), 'nick')).toBe(true));
   test('the official name still matches beside a short one', () => expect(matchesQuery(at('x', 'Official Hall', 'Nickname'), 'offic')).toBe(true));
   test.each([
-    ['business', 'C.B. "Bud" Johnston Library (Business)', 'ivey'],
+    ['ivey', 'Richard Ivey Building', 'business library'],
+    ['ivey', 'Richard Ivey Building', 'bud'],
     ['law', 'John and Dotsa Bitove Family Law Library', 'law'],
     ['music', 'Music Library (Talbot College)', 'music'],
     ['rec-centre', 'Western Student Recreation Centre', 'gym'],
@@ -105,7 +107,7 @@ describe('placeRows', () => {
   const open = { status: 'open', label: 'Filling up', percent: 61.6, closesAt: '2026-12-18T02:00:00Z' };
   const shut = { status: 'closed', label: 'Closed', percent: null, opensAt: '2026-12-17T22:00:00Z' };
 
-  test('the short name, and hours, chance and word all from the best estimate', () => {
+  test('the short name, its hours, and chance and word from the best estimate', () => {
     const [row] = placeRows([place('weldon', 'D.B. Weldon Library', open, { shortName: 'Weldon' })], null, now);
     expect(row).toMatchObject({ id: 'weldon', name: 'Weldon', hours: 'Open until 9 PM', label: 'Filling up', percent: 62 });
     expect(row.spoken).toBe('Weldon, Open until 9 PM, 62% Filling up');
@@ -126,6 +128,27 @@ describe('placeRows', () => {
   });
   test('rows come ranked', () => {
     expect(placeRows([place('c', 'C', shut), place('o', 'O', open)], null, now).map(r => r.id)).toEqual(['o', 'c']);
+  });
+});
+
+describe('a place kept for some students', () => {
+  const lounge = { ...summary('Lounge', 'Lots of space', 90), keptFor: { who: 'Computer Science students' } } as BuildingSummary;
+  const views = [{ spot: { name: 'Room 325', onlyFor: 'Computer Science students', access: { programs: ['computer-science'] } } }] as unknown as BuildingSummary['views'];
+
+  test('comes after those with no estimate and before the closed ones, whatever its own chance is', () => {
+    expect(rankPlaces([summary('Shut', 'Closed', null), lounge, summary('None', 'Unknown', null), summary('Full', 'Tight', 3)]).map(s => s.name)).toEqual(['Full', 'None', 'Lounge', 'Shut']);
+  });
+
+  test('says who it is for in place of the chance', () => {
+    const [row] = placeRows([lounge], null);
+    expect(row).toMatchObject({ percent: null, label: 'Unknown', keptFor: { who: 'Computer Science students' } });
+    expect(row.spoken).toContain('only for Computer Science students');
+    expect(row.spoken).not.toContain('%');
+  });
+
+  test('is found by who it is for, and by what they call themselves', () => {
+    for (const query of ['computer science', 'cs', '325']) expect(matchesQuery({ ...lounge, views }, query), query).toBe(true);
+    expect(matchesQuery({ ...lounge, views }, 'law')).toBe(false);
   });
 });
 

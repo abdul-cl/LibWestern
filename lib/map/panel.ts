@@ -35,6 +35,9 @@ function dayPrefix(iso: string, viewedAt: Date): string {
   return `${asciiSpaces(dayFormat.format(d))}, `;
 }
 
+/** "tomorrow 7:30 AM": when something is, as seen at `viewedAt`. */
+export const whenWords = (iso: string, viewedAt: Date): string => `${dayPrefix(iso, viewedAt)}${formatTime(iso)}`;
+
 type Hours = Pick<Estimate, 'status' | 'opensAt' | 'closesAt'> & Partial<Pick<Estimate, 'confidence'>>;
 
 /**
@@ -44,13 +47,13 @@ type Hours = Pick<Estimate, 'status' | 'opensAt' | 'closesAt'> & Partial<Pick<Es
 export function hoursLine(e: Hours, viewedAt: Date): string {
   if (e.status === 'unknown-hours') return 'Hours unknown';
   if (e.status === 'open') {
-    if (!e.closesAt) return 'Open now';
+    if (!e.closesAt) return 'Open 24 hours';
     const prefix = dayPrefix(e.closesAt, viewedAt);
     const overnight = prefix === 'tomorrow ' && torontoParts(new Date(e.closesAt)).minutes < OVERNIGHT_UNTIL_MIN;
     return `Open until ${overnight ? '' : prefix}${formatTime(e.closesAt)}`;
   }
   const closed = e.confidence === 'low' ? 'Probably closed' : 'Closed';
-  return e.opensAt ? `${closed}, opens ${dayPrefix(e.opensAt, viewedAt)}${formatTime(e.opensAt)}` : closed;
+  return e.opensAt ? `${closed}, opens ${whenWords(e.opensAt, viewedAt)}` : closed;
 }
 
 /** The line shown in place of live data when a building has no summary yet. */

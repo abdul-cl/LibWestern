@@ -74,6 +74,18 @@ export interface LibcalRoom {
   grouping: string;
 }
 
+/** What students can say they study, where some places are kept for it (data/programs.ts). */
+export type ProgramId = 'anthropology' | 'business' | 'computer-science' | 'engineering' | 'fims' | 'health-studies' | 'law' | 'science' | 'social-science';
+
+/** Who may use a place that isn't for everyone, by what they study and how far along they are: both, where both are given. */
+export interface Access {
+  /** Students of any of these. The first is the one the place is named for. */
+  programs?: ProgramId[];
+  level?: 'undergraduate' | 'graduate';
+  /** Only some of them may, such as upper years. What they said of themselves doesn't tell, so nobody is sent there. */
+  some?: true;
+}
+
 export interface Spot {
   id: string;
   name: string;
@@ -91,6 +103,12 @@ export interface Spot {
   libcal?: { lid: number; eid: number };
   /** The only people who may use it, as the end of "only for ...". */
   onlyFor?: string;
+  /** Which people those are, when it goes by what they study. Without it, nobody is taken to be one of them. */
+  access?: Access;
+  /** Rooms that have to be booked, on this page. Whether one is free isn't known here, so they get no seat chance. */
+  bookAt?: string;
+  /** When it can be used, if that isn't whenever its building is open. */
+  hours?: HoursRef;
   closed?: { until?: string; reason: string };
   confidence: Confidence;
   tip?: string;

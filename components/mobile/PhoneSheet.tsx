@@ -232,9 +232,9 @@ export default function PhoneSheet({ view, header, children, onStateChange, ref 
     if (scroller.current) return watchUnfolding(part(scroller.current, 'body'), (button, content) => follow(button, content));
   }, [view]);
 
-  /** Lowered, all of the header is a handle, but for the controls in it. */
+  /** Lowered, all of the header is a handle, but for the controls in it and the panels they open. */
   const raiseFromPeek = (e: MouseEvent) => {
-    if (shown === 'peek' && !size?.beside && !(e.target as Element).closest('a, button, input')) snapTo('half');
+    if (shown === 'peek' && !size?.beside && !(e.target as Element).closest('a, button, input, .drop')) snapTo('half');
   };
 
   useImperativeHandle(

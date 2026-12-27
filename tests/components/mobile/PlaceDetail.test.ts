@@ -7,7 +7,7 @@ import type { Estimate } from '@/lib/types';
 
 /** The header's words for a place with this estimate. */
 function words(best: Estimate): string {
-  const summary = { buildingId: 'weldon', name: 'D.B. Weldon Library', shortName: 'Weldon', best, views: [] } as unknown as BuildingSummary;
+  const summary = { buildingId: 'weldon', name: 'D.B. Weldon Library', shortName: 'Weldon', best, hours: best, views: [] } as unknown as BuildingSummary;
   const html = renderToStaticMarkup(
     createElement(PlaceDetailHeader, { buildingId: 'weldon', summary, viewsAt: '2026-12-17T10:00', error: null, onBack: () => {} }),
   );

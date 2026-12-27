@@ -92,7 +92,8 @@ afterEach(() => {
 function open(view: string | null = null) {
   const ref = createRef<PhoneSheetHandle>();
   const page = (v: string | null, children: ReactNode = 'rows') => {
-    const heading = [createElement('button', { key: 'back' }, 'Back'), createElement('h2', { key: 'title' }, v ?? 'Study spots')];
+    const panel = createElement('div', { key: 'panel', className: 'drop' }, 'a panel');
+    const heading = [createElement('button', { key: 'back' }, 'Back'), createElement('h2', { key: 'title' }, v ?? 'Study spots'), panel];
     const props = { ref, view: v, header: heading, children };
     return createElement(PhoneSheet, props);
   };
@@ -202,13 +203,14 @@ describe('what the sheet shows can scroll at full only', () => {
 });
 
 describe('the header, lowered', () => {
-  test('raises the sheet to half when tapped, except on its buttons', () => {
+  test('raises the sheet to half when tapped, except on its buttons and the panels they open', () => {
     const { handle } = open();
     const back = () => screen.getByRole('button', { name: 'Back' });
     fireEvent.click(document.querySelector('.psheet__header')!);
     expect(gliding).toBeNull(); // at half a tap on it does nothing
     act(() => handle().snapTo('peek', { instant: true }));
     fireEvent.click(back());
+    fireEvent.click(screen.getByText('a panel'));
     expect(gliding).toBeNull();
     fireEvent.click(screen.getByText('Study spots'));
     arrive();

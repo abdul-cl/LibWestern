@@ -23,7 +23,7 @@ const box = (x0: number, y0: number, x1: number, y1: number): XY[] => [[x0, y0],
 const area = (id: string, over: Partial<PlanArea> = {}): PlanArea => ({ id, name: `${id} tables`, seating: 'tables', pieces: [['table', 5, 5, 0, 1.8, 1, 4], ['table', 5, 9, 0, 1.8, 1, 4]], ...over });
 const PLAN: FloorPlan = {
   floor: 'Main', basis: 'plan', outline: box(0, 0, 40, 30), walls: [], blocks: [], sources: [{ name: 'The space plan', url: 'https://x.test/plan.pdf' }, { name: 'A visit' }],
-  areas: [area('Front'), area('Back', { onlyFor: 'graduate students', note: 'Locked in the evening' })],
+  areas: [area('Front'), area('Back', { note: 'Locked in the evening' })],
   rooms: [],
 };
 const free = (eid: number, short: string, over: Partial<FloorRoom> = {}): FloorRoom => ({ eid, name: `Study Room ${short}`, short, seats: 4, state: 'free', time: '2027-01-20T20:30:00Z', bookUrl: `https://x.test/${eid}`, ...over });
@@ -39,7 +39,7 @@ const view = (over: Partial<FloorView> = {}, e = estimate(62), now: Partial<Floo
     building: summary,
     floor: summary.floors[0],
     plans: { status: 'loading' },
-    now: { ...floorNow(PLAN, new Map([['Front', 0.5], ['Back', 0.9]]), []), ...now },
+    now: { ...floorNow(PLAN, new Map([['Front', 0.5], ['Back', 0.9]]), new Map(), []), ...now },
     rooms: { any: false, when: new Date(), times: 'known', res: { status: 'idle' } },
     ...over,
   };
@@ -47,11 +47,48 @@ const view = (over: Partial<FloorView> = {}, e = estimate(62), now: Partial<Floo
 const body = (v: FloorView) => read(createElement(FloorBody, { view: v, focus: createFloorFocus(), onAt: () => {} }));
 
 describe('beside an open floor', () => {
-  test('where to look comes with its chance, what is there, and who it is for', () => {
+  test('where to look comes with its chance and what is there', () => {
     const text = body(view());
-    expect(text).toMatch(/Where to look Front tables \d+% About 8 seats at tables Back tables \d+% About 8 seats at tables\. Only for graduate students\. Locked in the evening/);
+    expect(text).toMatch(/Where to look Front tables \d+% About 8 seats at tables Back tables \d+% About 8 seats at tables\. Locked in the evening/);
     expect(text).not.toContain('Study rooms');
     expect(text).not.toContain('Free to book');
+  });
+
+  test('a part that is closed while the rest is open says so, and when it opens', () => {
+    const closed = new Map([['Back', estimate(null, { opensAt: '2027-01-21T12:00:00Z' })]]);
+    const text = body(view({}, estimate(62), { chances: new Map([['Front', 0.5]]), closed }));
+    expect(text).toContain('Back tables Closed Opens tomorrow 7 AM. About 8 seats at tables');
+    expect(text.match(/Closed/g)).toHaveLength(1);
+  });
+
+  test('seats kept for others say for whom, with a way to say you are one of them; for someone who is, their chance', () => {
+    const limit = { who: 'Law students', access: { programs: ['law' as const] } };
+    const locked = { chances: new Map([['Front', 0.5]]), limits: new Map([['Back', { ...limit, mine: false }]]) };
+    expect(body(view({}, estimate(62), locked))).toMatch(/Back tables Only for Law students\. About 8 seats at tables\. Locked in the evening That's me/);
+    const mine = { chances: new Map([['Front', 0.5], ['Back', 0.4]]), limits: new Map([['Back', { ...limit, mine: true }]]) };
+    const text = body(view({}, estimate(62), mine));
+    expect(text).toContain('Back tables 40% Only for Law students. About 8 seats at tables');
+    expect(text).not.toContain("That's me");
+  });
+
+  test('two groups of seats for the same people ask once, and rooms that have to be booked have a link once they are yours', () => {
+    const limit = { who: 'Law students', access: { programs: ['law' as const] }, bookAt: 'https://x.test/law' };
+    const both = (mine: boolean) => new Map(['Front', 'Back'].map(id => [id, { ...limit, mine }]));
+    const locked = body(view({}, estimate(62), { chances: new Map(), limits: both(false) }));
+    expect(locked.match(/That's me/g)).toHaveLength(1);
+    expect(locked.match(/Only for Law students/g)).toHaveLength(1);
+    expect(locked).not.toContain('Book now');
+    const mine = body(view({}, estimate(62), { chances: new Map(), limits: both(true) }));
+    expect(mine.match(/Book now/g)).toHaveLength(2);
+    expect(mine.match(/Only for Law students/g)).toHaveLength(1);
+    expect(mine).not.toContain("That's me");
+  });
+
+  test('a floor that is all kept for others has no key to colours it does not show', () => {
+    const kept = view({}, estimate(62), { chances: new Map(), limits: new Map(['Front', 'Back'].map(id => [id, { who: 'Law students', access: { programs: ['law' as const] }, mine: false }])) });
+    const text = body({ ...kept, floor: { ...kept.floor, keptFor: { who: 'Law students', access: { programs: ['law'] } } } });
+    expect(text).toContain("These seats aren't for everyone, so the plan shows where they are, but no colours. Seats on this floor");
+    expect(text).not.toMatch(/The chance of a free seat|%|That's me/);
   });
 
   test("the floor's own number is explained, since it is none of the plan's colours", () => {
@@ -68,8 +105,8 @@ describe('beside an open floor', () => {
   test('a sketch is called one right away, open or closed; a floor with a plan is not', () => {
     const sketch = { ...PLAN, basis: 'sketch' as const };
     expect(body(view())).not.toContain('A sketch');
-    expect(body(view({}, estimate(62), { plan: sketch }))).toContain('A sketch: there is no public plan of this floor');
-    expect(body(view({}, estimate(null), { plan: sketch }))).toContain('A sketch: there is no public plan of this floor');
+    expect(body(view({}, estimate(62), { plan: sketch }))).toContain('A sketch: there is no full public plan of this floor');
+    expect(body(view({}, estimate(null), { plan: sketch }))).toContain('A sketch: there is no full public plan of this floor');
   });
 
   test('study rooms: the free ones first, longest free at the top, then those free soonest; each with what its colour means', () => {
@@ -116,15 +153,19 @@ describe('the top of an open floor', () => {
     expect(head(view({}, { ...estimate(null), status: 'open', label: 'Unknown' }))).toContain('No seat estimate');
   });
 
-  test('a place that is all on one floor goes by its own name', () => {
+  test('a place that is all on one floor says which one that is', () => {
     const summary = groupByBuilding([spot('Main', 1, estimate(62))]).get('weldon')!;
-    expect(head(view({ building: summary, floor: summary.floors[0] }))).toMatch(/^Weldon Weldon Open/);
+    expect(head(view({ building: summary, floor: summary.floors[0] }))).toMatch(/^Weldon Main floor Open/);
   });
 });
 
 test('a place that is all on one floor has a single line that opens its plan', () => {
-  const summary = groupByBuilding([spot('Main', 1, estimate(62))]).get('weldon')!;
-  const html = renderToStaticMarkup(createElement(PlanLink, { summary, doors: { focus: createFloorFocus(), open: () => {} } }));
-  expect(html).toContain('data-floor="Main"');
-  expect(html).toContain('Floor plan');
+  const link = (e: Estimate) => {
+    const summary = groupByBuilding([spot('Main', 1, e)]).get('weldon')!;
+    return createElement(PlanLink, { summary, doors: { focus: createFloorFocus(), open: () => {} } });
+  };
+  expect(renderToStaticMarkup(link(estimate(62)))).toContain('data-floor="Main"');
+  // Nobody counts free seats, so it doesn't promise to show them.
+  expect(read(link(estimate(62)))).toBe('Main floor Where a seat is likely');
+  expect(read(link(estimate(null)))).toBe('Main floor Where the seats are');
 });

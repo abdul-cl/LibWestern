@@ -2,8 +2,10 @@
 
 import { type CSSProperties, type Ref, useLayoutEffect, useRef } from 'react';
 import { useMinute } from '@/components/panel/useMinute';
+import OnlyFor from '@/components/study/OnlyFor';
 import { confidenceText } from '@/lib/confidence';
 import { floorTitle } from '@/lib/floors/describe';
+import { floorLabel } from '@/lib/map/buildings';
 import { hoursLine } from '@/lib/map/panel';
 import { statusColor } from '@/lib/map/theme';
 import { viewedAt } from '@/lib/map/time';
@@ -23,8 +25,8 @@ interface Props {
 
 /** The top of an open floor: back to its building, its name, hours and seat chance, and the building's other floors. */
 export default function FloorHead({ view: { building, floor }, viewsAt, onFloor, onBack, title, titleId }: Props) {
-  const { estimate } = floor;
-  const hours = hoursLine(estimate, viewedAt(viewsAt, new Date(useMinute())));
+  const { estimate, keptFor, bookAt } = floor;
+  const hours = hoursLine(floor.hours, viewedAt(viewsAt, new Date(useMinute())));
   const name = displayName(building);
   // Where the strip of floors is too narrow for them all, the open one is brought into it.
   const strip = useRef<HTMLDivElement>(null);
@@ -42,10 +44,14 @@ export default function FloorHead({ view: { building, floor }, viewsAt, onFloor,
         {name}
       </button>
       <h2 ref={title} id={titleId} className="fhead__title" tabIndex={-1} data-place-title="">
-        {building.multiFloor ? floorTitle(floor.floor) : name}
+        {floorTitle(floor.floor)}
       </h2>
       <p className={estimate.status === 'closed' ? 'fhead__hours fhead__hours--closed' : 'fhead__hours'}>{hours}</p>
-      {estimate.status === 'closed' ? null : estimate.percent === null ? (
+      {keptFor ? (
+        <OnlyFor keptFor={keptFor} />
+      ) : estimate.status === 'closed' ? null : bookAt ? (
+        <p className="fhead__none">These rooms have to be booked.</p>
+      ) : estimate.percent === null ? (
         <p className="fhead__none">No seat estimate</p>
       ) : (
         <p className="fhead__chance" style={{ '--status': statusColor(estimate.label) } as CSSProperties}>
@@ -62,7 +68,7 @@ export default function FloorHead({ view: { building, floor }, viewsAt, onFloor,
               type="button"
               className="ftab"
               aria-current={f.floor === floor.floor || undefined}
-              style={{ '--status': statusColor(f.estimate.label) } as CSSProperties}
+              style={{ '--status': statusColor(floorLabel(f)) } as CSSProperties}
               onClick={() => onFloor(f.floor)}
             >
               {f.floor}

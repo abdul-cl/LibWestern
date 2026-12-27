@@ -159,6 +159,13 @@ describe('recommend', () => {
     expect(recommend([c], {})[0]).toMatchObject({ spotId: 'taylor-3', name: 'Taylor Stacks 3', buildingId: 'taylor' });
   });
 
+  test('a place kept for some students is only for them', () => {
+    const lounge = { spot: spot('lounge', 'x', { onlyFor: 'Law students', access: { programs: ['law'] } }), building: building('x', WELDON), estimate: est(90) };
+    expect(recommend([lounge], {})).toEqual([]);
+    expect(recommend([lounge], { me: { programs: new Set(['science']), graduate: false } })).toEqual([]);
+    expect(recommend([lounge], { me: { programs: new Set(['law']), graduate: false } }).map(r => r.spotId)).toEqual(['lounge']);
+  });
+
   test('a group size only rules out spots that state a smaller maximum', () => {
     const open = cand('open', 'b1', 80);
     const six = cand('six', 'b2', 80, { spot: { groupMax: 6 } });
@@ -210,6 +217,14 @@ describe('reasons', () => {
   test('never a room that most people may not book', () =>
     expect(recommend([cand('r', 'b', 100, { spot: { kind: 'bookable-room', onlyFor: 'people with children' }, room: room() })], {})).toEqual([]));
 
+  test('a place for the students of a program is for them, but not one that only some of them may use', () => {
+    const place = (some?: true) => cand('r', 'b', 100, { spot: { onlyFor: 'Law students', access: { programs: ['law'], ...(some ? { some } : {}) } } });
+    const me = { programs: new Set(['law' as const]), graduate: false };
+    expect(recommend([place()], {})).toEqual([]);
+    expect(recommend([place()], { me })).toHaveLength(1);
+    expect(recommend([place(true)], { me })).toEqual([]);
+  });
+
   test('a room free until closing at midnight', () => expect(reasonsOf(freeRoom({ freeUntil: '2026-12-17T05:00:00.000Z' }))[0]).toBe('free to book until midnight'));
 
   test('a free room with no known end', () => expect(reasonsOf(freeRoom({ freeUntil: null }))).toEqual(['free to book', 'talking is fine']));
@@ -238,6 +253,12 @@ describe('going somewhere else (awayFrom)', () => {
     const cands = [cand('t1', 'taylor', 90), cand('t2', 'taylor', 95), cand('t3', 'taylor', 92), cand('u', 'ucc', 80)];
     expect(recommend(cands, { awayFrom: 'weldon', limit: 2 }).map(r => r.spotId)).toEqual(['t2', 'u']);
     expect(recommend(cands, { limit: 2 }).map(r => r.spotId)).toEqual(['t2', 't3']);
+  });
+
+  test('buildings that are one place on the map count as one', () => {
+    const cands = [cand('ivey-hall', 'ivey', 95), cand('business-main', 'business', 90), cand('law-2', 'law', 80)];
+    expect(recommend(cands, { awayFrom: 'business' }).map(r => r.spotId)).toEqual(['law-2']);
+    expect(recommend(cands, { awayFrom: 'weldon' }).map(r => r.spotId)).toEqual(['ivey-hall', 'law-2']);
   });
 
   test('never sends anyone somewhere tight', () => {

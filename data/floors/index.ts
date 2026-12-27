@@ -4,7 +4,7 @@ import type { BuildingPlans } from '@/lib/floors/types';
 export const FLOOR_PLANS: Readonly<Record<string, () => Promise<BuildingPlans>>> = {
   weldon: () => import('./weldon').then(m => m.WELDON),
   taylor: () => import('./taylor').then(m => m.TAYLOR),
-  business: () => import('./business').then(m => m.BUSINESS),
+  ivey: () => import('./ivey').then(m => m.IVEY),
   law: () => import('./law').then(m => m.LAW),
   music: () => import('./music').then(m => m.MUSIC),
   education: () => import('./education').then(m => m.EDUCATION),

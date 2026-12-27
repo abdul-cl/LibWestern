@@ -25,7 +25,7 @@ function weldon(best: Estimate, main: Estimate = best): BuildingSummary {
     building: { id: 'weldon', name: 'D.B. Weldon Library', shortName: 'Weldon' },
     estimate: main,
   };
-  return { buildingId: 'weldon', name: 'D.B. Weldon Library', shortName: 'Weldon', multiFloor: false, floors: [], best, views: [view] } as unknown as BuildingSummary;
+  return { buildingId: 'weldon', name: 'D.B. Weldon Library', shortName: 'Weldon', multiFloor: false, floors: [], best, hours: best, views: [view] } as unknown as BuildingSummary;
 }
 
 function render(over: Partial<ComponentProps<typeof BuildingPopup>> = {}): string {
@@ -78,7 +78,7 @@ describe('the header', () => {
     expect(headText(render())).toBe('D.B. Weldon Library Open until 9 PM 62% seat chance, Filling up Fair estimate');
   });
 
-  test('takes the hours, the figure and the word from the same estimate, the best one', () => {
+  test('takes the figure and the word from the same estimate, the best one', () => {
     const text = headText(render({ summary: weldon(open, closed) }));
     expect(text).toContain('Open until 9 PM');
     expect(text).not.toContain('Closed');
