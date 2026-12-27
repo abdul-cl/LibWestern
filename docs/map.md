@@ -8,9 +8,9 @@ Study buildings are coloured by seat chance and the rest of campus is plain. A b
 
 Resting the pointer on a building or its label opens a popup. At first this is only a preview. Resting on another building switches it, but only after a longer pause, so crossing buildings on the way to the popup doesn't change it, and it closes shortly after the pointer leaves both the building and the popup. A click on the building, its label or the popup keeps it open until you close it with its button, Esc or a click on empty map. The rules are in [`lib/map/popup.ts`](../lib/map/popup.ts).
 
-The popup opens above its building, or below it where there is too little room above, and follows it as the map moves. If the building goes out of view, the popup waits at the edge of the map. Scrolling or dragging inside the popup never moves the map.
+The popup opens above its building, or below it where there is clearly more room, and follows it as the map moves. On a short window with little room on either side, a click also brings the building lower on the screen. A section that opens past the popup's edge scrolls into view. If the building goes out of view, the popup waits at the edge of the map. Scrolling or dragging inside the popup never moves the map.
 
-Below the hours and the seat chance, the popup has sections that open and close: Floors (if there are several), Study rooms (at the three libraries that have them), Best time today (or the day you're looking at), What this is based on, Try instead and Good to know. Floors starts open. Choosing a place under Try instead takes the map there and opens it. Choosing a floor opens its plan ([below](#a-floor-up-close)), and a building that is all on one floor has a Floor plan line for that.
+Below the hours and the seat chance, the popup has sections that open and close: Floors (if there are several), Study rooms (at the three libraries that have them), Best time today (or the day you're looking at), What this is based on, Try instead and Good to know. Floors starts open. Choosing a place under Try instead takes the map there and opens it. Choosing a floor opens its plan ([below](#a-floor-up-close)), and a building that is all on one floor has a line with that floor's name for it.
 
 Dragging moves the map, dragging with the right button turns it, and the wheel zooms toward the pointer. Reset view goes back to the opening view. Labels and edge pointers are buttons, so the keyboard reaches them. A popup opened from the keyboard takes the focus and gives it back when it closes.
 
@@ -32,15 +32,23 @@ Phones draw the map at a lower resolution to save battery.
 
 Every floor has a plan with a heat map on it: the chance of a free seat within a few steps of each spot. A floor opens from the list of floors, or with a click on it in the open building, so a double-click on a building opens the floor under the pointer.
 
-The floor slides out of its building and comes to rest over the campus, which goes dark, while the camera moves to look down on it. Its walls and furniture stand up, and then the colours come on. A panel on the left, or the sheet on a phone, has the floor's own chance, the building's other floors, what the colours mean, the parts of the floor with the best chance first, and the study rooms. A room that can be booked is a block on the plan: green if it is free, orange if it is free within the hour, red if it is booked for longer. Its line in the list says until when and has a Book now link to the libraries' booking page.
+The floor slides out of its building and comes to rest over the campus, which goes dark, while the camera moves to look down on it. Its walls and furniture stand up, and then the colours come on. They stop at walls and come through doors. A panel on the left, or the sheet on a phone, has the floor's own chance, the building's other floors, what the colours mean, the parts of the floor with the best chance first, and the study rooms. A room that can be booked is a block on the plan: green if it is free, orange if it is free within the hour, red if it is booked for longer, and grey while the library is closed. Its line in the list says until when and has a Book now link to the libraries' booking page.
 
-Pointing at a part of the floor or a room lights it up, both on the plan and in the list, and a click or tap keeps it lit. The plan can be dragged, turned and zoomed like the map, and Reset view shows all of the floor again. When another time is picked, the colours turn to that time. While the building is closed, the plan shows where the seats are but has no colours.
+Pointing at a part of the floor or a room lights it up, both on the plan and in the list, and a click or tap keeps it lit. The plan can be dragged, turned and zoomed like the map, and Reset view goes back to how it opened. In a large building with a few seats in one corner it opens on that corner. When another time is picked, the colours turn to that time. While the building is closed, the plan shows where the seats are but has no colours. If only part of a floor is closed, that part has no colour, and the list says when it opens.
 
 The arrow at the top leads back to the building, with the map as it was. So do Esc, a click beside the floor and, on a phone, the Back button.
 
 A label on the plan shows how good the chance is there, and its name where there is room for it. Labels don't cover each other, and the less important ones go first, as on the map ([`lib/floors/tags.ts`](../lib/floors/tags.ts)).
 
 The plans are in [`data/floors`](../data/floors), one file or folder for each building, and are fetched when somebody opens it. They are in metres, square to the building's main walls, and each lists what it was drawn from. A test checks them against the campus map and the catalogue: a floor has to lie inside its building, have about as many seats as [`data/spots.ts`](../data/spots.ts) says, and have every room that can be booked.
+
+## Places kept for some students
+
+Some rooms are only for one program, or for graduate or undergraduate students. The Your program chip in the top bar, which on phones is beside the search, says which of them are for you. It takes any number of programs, and is kept in a cookie so that All spots knows it too.
+
+Until then such a place has a lock and "Only for Law students" where its chance would be, and a That's me button that picks that program. It doesn't count toward its floor's or its building's chance, and Try instead doesn't suggest it. On a floor's plan its seats are drawn without colours. Once it is for you, it is like any other place. The exception is one that only some of those students may use, such as upper years: it shows its chance, but Try instead doesn't suggest it.
+
+Rooms that a department books itself never have a chance, since nobody can walk in and sit down. They have a link to the booking page instead. The rules are in [`lib/access.ts`](../lib/access.ts), and the programs are in [`data/programs.ts`](../data/programs.ts).
 
 ## Labels and edge pointers
 

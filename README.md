@@ -9,13 +9,27 @@ The site is at [www.libwestern.com](https://www.libwestern.com). It's a student 
   <img src="docs/images/map-phone.png" width="173" alt="The map on a phone, with a sheet over it that lists study buildings by seat chance">
 </p>
 
-Each study building is labelled with its seat chance and coloured by it. Choosing one shows the chance on each floor, its study rooms with links to book them, the best time to go that day, what the estimate is based on, and other places with space and the walk to each. You can look at any time from yesterday to 30 days ahead. On a phone, a sheet over the map lists the buildings, best chance first, with a search. The All spots page at `/spots` has the same estimates in plain tables and works without JavaScript. [docs/map.md](docs/map.md) describes how the map behaves in more detail.
+Each study building is labelled with its seat chance and coloured by it. Choosing one shows the chance on each floor, its study rooms with links to book them, the best time to go that day, what the estimate is based on, and other places with space and the walk to each. You can look at any time from yesterday to 30 days ahead.
+
+<img src="docs/images/floor-desktop.png" width="600" alt="Weldon's main floor, lifted off the map: its walls and furniture, with colours from red to green for the chance of a free seat, beside a list of where to look first">
+
+Each floor opens as a plan with a heat map: the chance of a free seat within a few steps of each spot, with the study rooms coloured by whether they are free to book.
+
+Some rooms are kept for one program, such as Computer Science's lab and lounge in Middlesex College. They show a lock and who they are for, and don't count toward a building's chance until you say what you study. That choice stays in a cookie in your browser. On a phone, a sheet over the map lists the buildings, best chance first, with a search. The All spots page at `/spots` has the same estimates in plain tables and works without JavaScript. [docs/map.md](docs/map.md) describes how the map behaves in more detail.
 
 ## How the estimate works
 
-The catalogue in [`data/spots.ts`](data/spots.ts) has 44 library floors, lounges, atriums and lecture halls, and the 36 study rooms and tables that can be booked. Each of the 44 counts as one of six kinds of place, such as a large library or a lecture hall, and each kind has curves for how full it usually is at every half hour of a weekday, a Friday, a Saturday and a Sunday. Holidays use the Sunday curve. That occupancy is multiplied by a factor for the time of term, for example 1.5 in final exams and 0.5 in reading week, then adjusted a little for the floor, since entrance floors fill up before silent ones. In Weldon, Taylor and the Business Library, room bookings can push it up or down from there.
+The catalogue in [`data/spots.ts`](data/spots.ts) has 80 library floors, lounges, atriums, cafés and lecture halls in 29 buildings, and the 36 study rooms and tables that can be booked. Each of the 80 counts as one of six kinds of place, such as a large library or a lecture hall, and each kind has curves for how full it usually is at every half hour of a weekday, a Friday, a Saturday and a Sunday. Holidays use the Sunday curve. That occupancy is multiplied by a factor for the time of term, for example 1.5 in final exams and 0.5 in reading week, then adjusted a little for the floor, since entrance floors fill up before silent ones. In Weldon, Taylor and the Business Library, room bookings can push it up or down from there.
 
 What matters to a student is the chance of finding a seat, so the last step asks: if you look at a few places, are all of them taken? A bigger floor gives you more places to look at, but nobody walks past every seat, so the number of places is the square root of the number of seats. The chance is `1 - taken^√seats`: a 300-seat floor that is 85% full comes out at 94%, and a 12-seat corner just as full at 43%. A lecture hall either has a class in it or doesn't, so its chance is the share of time it doesn't. Bookable rooms skip all of this, because LibCal, the libraries' booking system, says whether each one is free.
+
+### Where on a floor
+
+The heat map uses the same rule on the seats around you instead of the whole floor, with closer ones counting for more. First the floor's estimate has to be spread over its parts, because people don't fill a floor evenly. A desk with dividers goes before a bench in a hallway, a seat at a window before one in the middle, and one with an outlet before one without. How much sooner was set by hand to match the differences that libraries found when they counted people, and Weldon's Main floor and Mezzanine mostly follow Western Libraries' own count from 2022. The sources are listed in [`lib/floors/crowd.ts`](lib/floors/crowd.ts).
+
+This is a hint about where to look first. The best published model, which knew 24 facts about each desk in one library, was right about whether a desk was taken 72% of the time, and this one knows far less.
+
+### How far to trust it
 
 A closed building shows as closed, with its next opening time if that is known. The details give the reasons for an estimate, such as "Exam season" or "Usually quiet at this hour", and how far to trust it. Few floors have a published seat count of their own. The others were counted on a floor plan, split from a library's published total, or guessed, so most estimates are marked "Rough estimate". The curves and factors are in [`lib/estimate/config.ts`](lib/estimate/config.ts). They are reasoned guesses and haven't been fitted to data.
 
@@ -35,26 +49,36 @@ Roads, water, green space and about 3,600 buildings come from OpenStreetMap. `np
 
 The downside is that a new building shows up only when someone runs the script again. The script won't replace the file with a suspiciously small result, and a test fails if a study building loses its footprint.
 
+### Floor plans are data
+
+Every floor in [`data/floors`](data/floors) is a list of walls, rooms and pieces of furniture in metres, placed on the building's outline from the map. The 3D floor, the heat map, the seat counts and the text beside the plan all come from that one list. A test checks each plan against the campus and the catalogue: the floor has to lie inside its building, have about as many seats as the catalogue says, and include every room that can be booked. A building's plans load when somebody opens it.
+
+They were drawn by hand from public sources: the libraries' maps, architects' and contractors' pages, photos and Western's virtual tour. Each plan lists its sources and says how good they are.
+
 ### The phone sheet has no drag code
 
 On phones, the list of buildings and the details of the chosen one sit in a sheet that swipes between three heights. It is an ordinary scrolling element with CSS snap points, so momentum and screen readers work as they do on any page. The cost is a workaround for iOS, which won't scroll a container that lets touches through to what's behind it, even from a touch on the sheet itself ([WebKit bug 183870](https://bugs.webkit.org/show_bug.cgi?id=183870)). The sheet's handle is also a button, for anyone who can't swipe, and when the phone is turned sideways the sheet becomes a column beside the map.
 
 ## What it doesn't know
 
-Every percentage is an estimate, and some of what goes into it is approximate. Hours for Western Libraries' branches come from their own feed, read far enough ahead to cover every day you can pick. A day the feed has no hours for shows as unknown. Every other building has a weekly schedule written by hand. All of these except the University Community Centre's are approximate, and their estimates say so. They close those buildings from December 23, 2026 to January 3, 2027, the university's winter break, because dates for individual buildings hadn't been published. They know about no other holidays, so on Good Friday they show their usual hours.
+Every percentage is an estimate, and some of what goes into it is approximate. Hours for Western Libraries' branches come from their own feed, read far enough ahead to cover every day you can pick. A day the feed has no hours for shows as unknown. Every other building has a weekly schedule written by hand. Those of the University Community Centre, Ivey, the Social Science Centre and SEI are published. The rest are approximate, and their estimates say so. The schedules close those buildings from December 23, 2026 to January 3, 2027, the university's winter break, because dates for individual buildings hadn't been published. They know about no other holidays, so on Good Friday they show their usual hours.
+
+The floor plans are drawn for this site from what is public. Of the 65 floors, 5 follow a plan or photos that show the furniture and 26 a plan of the walls and rooms. The other 34 are sketches from photos and descriptions, so where things stand on them is a guess. Western's own floor plans need a login and weren't used. Each floor says which kind it is and what it was drawn from.
+
+Rooms that a department books itself, such as Social Science's, have a link to their booking page but no live times. Nobody publishes a full list of the rooms kept for one program, so some may be missing.
 
 The term dates and holidays in [`data/calendar.ts`](data/calendar.ts) run from September 2026 to August 2027 and have to be updated each year. Midterm weeks are approximate. Walking times are straight-line distances with 30% added, so they can be off where there is no direct path.
 
 ## API
 
-The map page uses the `GET` endpoints itself. All of them except `/api/rooms` take `at`, a time from the start of yesterday to 30 days ahead. It defaults to now, and without a time zone it is read as Toronto time. Invalid input gets a 400 with the reason.
+The map page uses the `GET` endpoints itself. All of them except `/api/rooms` take `at`, a time from the start of yesterday to 30 days ahead. It defaults to now, and without a time zone it is read as Toronto time. In `/api/spots`, a place that is kept for some students says for whom under `access`. `/api/recommend` leaves those places out, unless `for` says what someone studies, such as `computer-science` or `law,graduate`. Invalid input gets a 400 with the reason.
 
 | Request | Returns |
 | --- | --- |
 | `GET /api/spots` | Every spot's estimate, with free room counts at the three libraries and alternatives where seats are scarce |
 | `GET /api/spots/weldon-4` | One spot, with a half-hourly forecast until closing time and the study rooms in its library. 404 if there is no such spot |
 | `GET /api/rooms?lid=1349` | When each study room is free at Weldon (1349), Taylor (1348) or Business (1347). `date` can be today to 7 days ahead |
-| `GET /api/recommend?from=weldon-main` | Places to go, ranked mainly by seat chance and walk. `from` is a spot id or `lat,lng`. Also takes `noise`, `group`, `outlets`, `food`, `noLibraries` and `limit`. With a spot id, `elsewhere=true` skips that spot's building and returns one place with space per building |
+| `GET /api/recommend?from=weldon-main` | Places to go, ranked mainly by seat chance and walk. `from` is a spot id or `lat,lng`. Also takes `noise`, `group`, `outlets`, `food`, `noLibraries`, `for` and `limit`. With a spot id, `elsewhere=true` skips that spot's building and returns one place with space per building |
 | `POST /api/collect` | Saves a snapshot of the bookings. Needs the `x-collect-secret` header |
 
 ## Running it
