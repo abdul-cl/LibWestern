@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { FloorPlan, PlanBlock, XY } from '@/lib/floors/types';
 import { heatRgb } from '@/lib/floors/colors';
-import { chanceByPoint, type HeatGrid } from '@/lib/floors/heat';
+import { chanceByPoint, type HeatGrid, strengthByPoint } from '@/lib/floors/heat';
 import type { Taken } from '@/lib/floors/crowd';
 import { PAINT } from './look';
 import { boundsOf } from './shapes';
@@ -48,11 +48,13 @@ function steps(ctx: CanvasRenderingContext2D, ring: readonly XY[]): void {
 /** A lift's cross. */
 function cross(ctx: CanvasRenderingContext2D, ring: readonly XY[]): void {
   const { x, y, width, depth } = boundsOf(ring);
+  // From corner to corner, also where it stands at an angle.
+  const [a, b, c, d]: readonly XY[] = ring.length === 4 ? ring : [[x, y], [x + width, y], [x + width, y + depth], [x, y + depth]];
   ctx.beginPath();
-  ctx.moveTo(x, y);
-  ctx.lineTo(x + width, y + depth);
-  ctx.moveTo(x + width, y);
-  ctx.lineTo(x, y + depth);
+  ctx.moveTo(...a);
+  ctx.lineTo(...c);
+  ctx.moveTo(...b);
+  ctx.lineTo(...d);
   trace(ctx, ring);
   ctx.stroke();
 }
@@ -143,7 +145,7 @@ export interface HeatPicture {
  * they can be blended across an edge where the estimate ends.
  */
 export function createHeat(grid: HeatGrid): HeatPicture {
-  const { cols, rows, strength } = grid;
+  const { cols, rows } = grid;
   const data = new Uint8Array(cols * rows * 4);
   const points = new THREE.DataTexture(data, cols, rows);
   points.magFilter = THREE.LinearFilter;
@@ -175,10 +177,15 @@ export function createHeat(grid: HeatGrid): HeatPicture {
       }`,
   });
   let share = 0;
+  let coloured = '';
+  let strength: Float32Array = new Float32Array();
   return {
     material,
     aim(taken) {
       const chances = chanceByPoint(grid, taken);
+      // Where there is colour changes only with the areas that have an estimate, not with the time.
+      const areas = [...taken.keys()].join();
+      if (areas !== coloured) [coloured, strength] = [areas, strengthByPoint(grid, taken)];
       for (let i = 0; i < chances.length; i++) {
         const p = i * 4;
         data[p + 1] += (data[p] - data[p + 1]) * share;

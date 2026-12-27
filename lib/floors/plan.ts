@@ -50,6 +50,27 @@ export function areaExtent(area: PlanArea): XY {
   return [half(0), half(1)];
 }
 
+/** Floor left round the seats in the view a floor opens with (m), and the least of its width and of its depth to show. */
+const ROUND_SEATS = 8;
+const LEAST_SHOWN = 0.6;
+/** Where that is most of its width or its depth, going closer gains little: then all of it is shown. */
+const MOST = 0.75;
+
+/** The part of a floor to open on: all of it, or, where its seats and study rooms are only in a corner, that part. */
+export function partToShow({ outline, areas, rooms }: FloorPlan): readonly XY[] {
+  const places = [...areas.flatMap(areaSeatPoints), ...rooms.flatMap(r => r.ring)];
+  if (!places.length) return outline;
+  const [across, along] = ([0, 1] as const).map(axis => {
+    const ends = (points: readonly XY[]) => [Math.min(...points.map(p => p[axis])), Math.max(...points.map(p => p[axis]))];
+    const [[from, to], [first, last]] = [ends(outline), ends(places)];
+    const size = Math.min(to - from, Math.max(last - first + 2 * ROUND_SEATS, (to - from) * LEAST_SHOWN));
+    const start = Math.min(to - size, Math.max(from, (first + last - size) / 2));
+    return { start, end: start + size, share: size / (to - from) };
+  });
+  if (Math.max(across.share, along.share) > MOST) return outline;
+  return [[across.start, along.start], [across.end, along.start], [across.end, along.end], [across.start, along.end]];
+}
+
 /** A point this far from the nearest seat (m) is not in any area. */
 const BY_A_SEAT = 3;
 
@@ -70,11 +91,21 @@ export function areaAt(plan: FloorPlan, p: XY): PlanArea | null {
 
 export const roomAt = (plan: FloorPlan, p: XY): PlanRoom | null => plan.rooms.find(r => pointInPolygon(p, r.ring)) ?? null;
 
-/** Where an area's label goes: the middle of its seats, or the seat nearest to that when the middle is empty. */
+/** The farthest a label can be from the nearest seat it is about (m). */
+const LABEL_BESIDE = 1.6;
+
+/** Where an area's label goes: beside its seats where the plan says so, the middle of its seats, or the seat nearest to that when the middle is empty. */
 export function labelAt(area: PlanArea): XY {
-  if (area.at) return area.at;
-  if (area.room) return centroid(area.room);
   const seats = areaSeatPoints(area);
+  if (area.at) {
+    // Beside its seats, and no farther: from across a wall it would seem to be about something else.
+    const [x, y] = area.at;
+    const away = (p: XY) => Math.hypot(p[0] - x, p[1] - y);
+    const seat = seats.reduce((a, b) => (away(b) < away(a) ? b : a));
+    const over = 1 - Math.min(1, LABEL_BESIDE / away(seat));
+    return [x + (seat[0] - x) * over, y + (seat[1] - y) * over];
+  }
+  if (area.room) return centroid(area.room);
   const middle: XY = [seats.reduce((s, p) => s + p[0], 0) / seats.length, seats.reduce((s, p) => s + p[1], 0) / seats.length];
   const from = (p: XY) => Math.hypot(p[0] - middle[0], p[1] - middle[1]);
   const nearest = seats.reduce((a, b) => (from(b) < from(a) ? b : a));

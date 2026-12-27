@@ -5,7 +5,7 @@
 // which count for less the farther away they are.
 import { placesPerSeat, type Taken } from './crowd';
 import { areaSeatPoints, placeOf } from './plan';
-import type { FloorPlan, PlanArea, PlanBlock, XY } from './types';
+import type { FloorPlan, PlanArea, PlanBlock, Wall, XY } from './types';
 
 /** A free seat this far away (m) is worth about a third (1/e) of one right here. */
 const REACH = 6;
@@ -51,7 +51,8 @@ function placesNear(plan: FloorPlan): Float32Array[] {
 /** The chance (0-1) of a free seat within a few steps, for each area with an estimate, by area id: the mean of its own seats. */
 export function chanceByArea(plan: FloorPlan, taken: Taken): Map<string, number> {
   const near = placesNear(plan);
-  const logs = plan.areas.map(a => logOf(taken.get(a.id) ?? 1));
+  // Seats that are kept for others are no help, and no sign of a crowd either.
+  const logs = plan.areas.map(a => (taken.has(a.id) ? logOf(taken.get(a.id)!) : null));
   const out = new Map<string, number>();
   plan.areas.forEach((a, i) => {
     const own = taken.get(a.id);
@@ -65,8 +66,10 @@ export function chanceByArea(plan: FloorPlan, taken: Taken): Map<string, number>
     for (let s = 0; s < near[i].length; s += n) {
       let [places, log] = [0, 0];
       for (let j = 0; j < n; j++) {
+        const each = logs[j];
+        if (each === null) continue;
         places += near[i][s + j];
-        log += near[i][s + j] * logs[j];
+        log += near[i][s + j] * each;
       }
       sum += chance(places, log);
     }
@@ -80,6 +83,8 @@ export function chanceByArea(plan: FloorPlan, taken: Taken): Map<string, number>
 /** One area's places in reach of each point of the part of the grid it reaches. */
 interface Patch {
   area: PlanArea;
+  /** Whose floor its seats are on (see HeatGrid). */
+  owner: number;
   x0: number;
   y0: number;
   cols: number;
@@ -95,8 +100,10 @@ export interface HeatGrid {
   cols: number;
   rows: number;
   perMetre: number;
-  /** How strongly each point is coloured, 0-1: full by a seat, 0 away from them and where nobody can sit. */
-  strength: Float32Array;
+  /** Whose floor each point is: 0 nobody's, 1 the open floor's, 2 and up a room's. */
+  owner: Uint8Array;
+  /** What stops a seat's colour: the floor's walls and its outline. */
+  walls: Wall[];
   patches: Patch[];
 }
 
@@ -130,7 +137,6 @@ export function heatGrid(plan: FloorPlan): HeatGrid {
   const rows = Math.ceil((Math.max(...ys) - y) * PER_METRE);
   const grid = { x, y, cols, rows };
 
-  /** Whose floor each point is: 0 nobody's, 1 the open floor's, 2 and up a room's. */
   const owner = new Uint8Array(cols * rows);
   inside(grid, plan.outline, i => (owner[i] = 1));
   for (const b of plan.blocks) if (NO_HEAT.has(b.kind)) inside(grid, b.ring, i => (owner[i] = 0));
@@ -139,8 +145,6 @@ export function heatGrid(plan: FloorPlan): HeatGrid {
   rooms.forEach((ring, i) => inside(grid, ring, p => (owner[p] = i + 2)));
   const ownerOf = ({ room }: PlanArea) => (room ? rooms.findIndex(r => String(r) === String(room)) + 2 : 1);
 
-  /** Squared distance (m) to the nearest seat that is in reach. */
-  const nearest = new Float32Array(cols * rows).fill(Infinity);
   const patches = plan.areas.map((area): Patch => {
     const seats = areaSeatPoints(area);
     const each = placesPerSeat(area);
@@ -170,16 +174,51 @@ export function heatGrid(plan: FloorPlan): HeatGrid {
           const d2 = dx2[c] + dy2;
           if (owner[here + c] !== mine || d2 > CUT * CUT) continue;
           places[there + c] += byRow * byColumn[c];
-          if (d2 < nearest[here + c]) nearest[here + c] = d2;
         }
       }
     }
-    return { area, x0, y0, cols: w, rows: h, places };
+    return { area, owner: mine, x0, y0, cols: w, rows: h, places };
   });
 
+  const walls = [...plan.walls, ...plan.outline.map(([x1, y1], i): Wall => [x1, y1, ...plan.outline[(i + 1) % plan.outline.length]])];
+  return { ...grid, perMetre: PER_METRE, owner, walls, patches };
+}
+
+/** Which side of the line from a to b a point is on: the sign says it, 0 on the line. */
+const side = (ax: number, ay: number, bx: number, by: number, x: number, y: number): number => (bx - ax) * (y - ay) - (by - ay) * (x - ax);
+
+/** Whether a wall stands between two points. */
+const between = ([x1, y1, x2, y2]: Wall, ax: number, ay: number, bx: number, by: number): boolean =>
+  side(x1, y1, x2, y2, ax, ay) * side(x1, y1, x2, y2, bx, by) < 0 && side(ax, ay, bx, by, x1, y1) * side(ax, ay, bx, by, x2, y2) < 0;
+
+/**
+ * How strongly each point is coloured, 0-1: full by a seat there is an estimate for, 0 away from them and where nobody can sit.
+ * A seat that is kept for others gets no colour of its own from the open ones farther off, and no colour goes through a wall.
+ */
+export function strengthByPoint({ x, y, cols, rows, owner, walls, patches }: HeatGrid, taken: Taken): Float32Array {
   const [full, gone] = FADE;
-  const strength = nearest.map(d2 => smooth(Math.min(1, Math.max(0, (gone - Math.sqrt(d2)) / (gone - full)))));
-  return { ...grid, perMetre: PER_METRE, strength, patches };
+  const farthest = gone * gone;
+  /** Squared distance (m) to the nearest seat. */
+  const nearest = new Float32Array(cols * rows).fill(Infinity);
+  for (const { area, owner: mine } of patches) {
+    if (!taken.has(area.id)) continue;
+    for (const [sx, sy] of areaSeatPoints(area)) {
+      const [c0, r0] = [Math.max(0, Math.floor((sx - gone - x) * PER_METRE)), Math.max(0, Math.floor((sy - gone - y) * PER_METRE))];
+      const [c1, r1] = [Math.min(cols - 1, Math.floor((sx + gone - x) * PER_METRE)), Math.min(rows - 1, Math.floor((sy + gone - y) * PER_METRE))];
+      const near = walls.filter(([ax, ay, bx, by]) => Math.max(ax, bx) > sx - gone && Math.min(ax, bx) < sx + gone && Math.max(ay, by) > sy - gone && Math.min(ay, by) < sy + gone);
+      for (let r = r0; r <= r1; r++) {
+        const py = y + (r + 0.5) / PER_METRE;
+        const dy2 = (py - sy) ** 2;
+        for (let c = c0; c <= c1; c++) {
+          const p = r * cols + c;
+          const px = x + (c + 0.5) / PER_METRE;
+          const d2 = (px - sx) ** 2 + dy2;
+          if (owner[p] === mine && d2 < farthest && d2 < nearest[p] && !near.some(w => between(w, sx, sy, px, py))) nearest[p] = d2;
+        }
+      }
+    }
+  }
+  return nearest.map(d2 => smooth(Math.min(1, Math.max(0, (gone - Math.sqrt(d2)) / (gone - full)))));
 }
 
 /** The chance (0-1) of a free seat within a few steps of each point of the grid, or -1 where there is no estimate to go by. */

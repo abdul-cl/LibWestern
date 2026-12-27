@@ -29,8 +29,10 @@ export interface CampusHandle {
   refitFloor(): void;
 }
 
-/** A floor to look at. */
+/** A floor to look at. Its `outline` is the part it opens on. */
 export interface FloorShot extends FloorBox {
+  /** All of it: how far out and to the side it can be looked at. */
+  whole: readonly XZ[];
   /** Which way its walls run (degrees, see lib/floors/types). */
   turn: number;
   /** The part of the map nothing lies over, measured when asked. */
@@ -209,16 +211,18 @@ export default function CameraRig({ handle, start, bounds, places, floor = null 
     },
     [invalidate],
   );
-  /** Flies to all of the open floor. */
+  /** Flies to the open floor. */
   const fitFloor = useCallback(() => {
     const g = glide.current;
     const o = over.current;
     if (!o || !controls || !(camera instanceof THREE.PerspectiveCamera)) return;
     way.subVectors(controls.target, camera.position);
-    const view: FloorView = floorView(o.shot, o.shot.turn, Math.atan2(way.x, -way.z), camera, o.shot.free());
-    g.position.set(...view.position);
-    g.target.set(...view.target);
-    o.distance = g.position.distanceTo(g.target);
+    const view = (outline: readonly XZ[]): FloorView => floorView({ ...o.shot, outline }, o.shot.turn, Math.atan2(way.x, -way.z), camera, o.shot.free());
+    const all = view(o.shot.whole);
+    o.distance = g.position.set(...all.position).distanceTo(g.target.set(...all.target));
+    const part = view(o.shot.outline);
+    g.position.set(...part.position);
+    g.target.set(...part.target);
     o.moved = false;
     setOff('flight', FLIGHT_RATE);
   }, [camera, controls, setOff]);
@@ -241,7 +245,7 @@ export default function CameraRig({ handle, start, bounds, places, floor = null 
           home.target.set(...start.target);
         }
       }
-      over.current = { shot: floor, area: boxOf(floor.outline), distance: 0, moved: false, home };
+      over.current = { shot: floor, area: boxOf(floor.whole), distance: 0, moved: false, home };
       fitFloor();
     } else if (over.current) {
       g.position.copy(over.current.home.position);
@@ -273,8 +277,8 @@ export default function CameraRig({ handle, start, bounds, places, floor = null 
       focusBuilding(id, opts) {
         const place = places.get(id);
         if (!place || !controls) return;
-        // From over a floor, which is about to close, it goes there from where the map was.
-        const home = over.current?.home;
+        // From over a floor, which is about to close or has just closed, it goes there from where the map was.
+        const home = over.current?.home ?? (glide.current.motion === 'flight' ? glide.current : null);
         const at = home ?? { position: camera.position, target: controls.target };
         const eye = home ? camera.clone() : camera;
         if (home) {

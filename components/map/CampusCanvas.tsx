@@ -4,7 +4,8 @@ import { useCursor } from '@react-three/drei';
 import { Canvas } from '@react-three/fiber';
 import { type CSSProperties, type Ref, type RefObject, useCallback, useMemo, useRef, useState } from 'react';
 import type { FloorFocus } from '@/components/floor/focus';
-import { toWorld } from '@/lib/floors/plan';
+import { partToShow, toWorld } from '@/lib/floors/plan';
+import type { XY } from '@/lib/floors/types';
 import type { AnchorStore } from '@/lib/map/anchors';
 import type { BuildingSummary } from '@/lib/map/buildings';
 import { THEME } from '@/lib/map/theme';
@@ -162,6 +163,10 @@ export default function CampusCanvas(props: CampusCanvasProps) {
 /** What the camera is to look at. The same for as long as the same floor is open, whatever its numbers do. */
 function useShot(floor: FloorScene | null): FloorShot | null {
   const { frame, free } = floor ?? {};
-  const outline = floor?.now.plan.outline;
-  return useMemo(() => (frame && free && outline ? { outline: outline.map(p => toWorld(frame, p)), y: FLOOR_Y, tall: HEIGHT.wall, turn: frame.turn, free } : null), [frame, free, outline]);
+  const plan = floor?.now.plan;
+  return useMemo(() => {
+    if (!frame || !free || !plan) return null;
+    const onMap = (ring: readonly XY[]) => ring.map(p => toWorld(frame, p));
+    return { outline: onMap(partToShow(plan)), whole: onMap(plan.outline), y: FLOOR_Y, tall: HEIGHT.wall, turn: frame.turn, free };
+  }, [frame, free, plan]);
 }

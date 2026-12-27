@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { Taken } from '@/lib/floors/crowd';
-import { chanceByArea, chanceByPoint, heatGrid } from '@/lib/floors/heat';
+import { chanceByArea, chanceByPoint, heatGrid, strengthByPoint } from '@/lib/floors/heat';
 import type { FloorPlan, PlanArea, XY } from '@/lib/floors/types';
 
 const box = (x0: number, y0: number, x1: number, y1: number): XY[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
@@ -62,9 +62,16 @@ describe('chanceByArea', () => {
     expect([...chanceByArea(PLAN, new Map([['small', 0.5]])).keys()]).toEqual(['small']);
     expect(chanceByArea(PLAN, new Map()).size).toBe(0);
   });
+
+  test('seats that are kept for others change nothing for those beside them', () => {
+    const open = PLAN.areas.filter(a => a.id !== 'big');
+    const taken = new Map([['beside', 0.8]]);
+    expect(chanceByArea(PLAN, taken).get('beside')).toBeCloseTo(chanceByArea({ ...PLAN, areas: open }, taken).get('beside')!);
+  });
 });
 
 describe('the grid', () => {
+  const strength = strengthByPoint(grid, all(0.9));
   const values = chanceByPoint(grid, all(0.9, { room: 0.1 }));
 
   test('covers the floor', () => {
@@ -72,17 +79,34 @@ describe('the grid', () => {
   });
 
   test('is strong by the seats and gone away from them', () => {
-    expect(at(grid.strength, [4.4, 2.4])).toBe(1);
-    expect(at(grid.strength, [43, 0])).toBeGreaterThan(0);
-    expect(at(grid.strength, [43, 0])).toBeLessThan(1);
-    expect(at(grid.strength, [30, 20])).toBe(0);
+    expect(at(strength, [4.4, 2.4])).toBe(1);
+    expect(at(strength, [43, 0])).toBeGreaterThan(0);
+    expect(at(strength, [43, 0])).toBeLessThan(1);
+    expect(at(strength, [30, 20])).toBe(0);
+  });
+
+  test('has no colour round seats that are kept for others, however near the open ones are', () => {
+    const some = strengthByPoint(grid, new Map([['big', 0.5]]));
+    expect(at(some, [4.4, 2.4])).toBe(1);
+    expect(at(some, [12, 2])).toBe(0); // among the seats beside them
+    expect(strengthByPoint(grid, new Map()).every(s => s === 0)).toBe(true);
+  });
+
+  test('stops at a wall, and comes through a door in it', () => {
+    const walled = strengthByPoint(heatGrid({ ...PLAN, walls: [[-1, 5.6, 1, 5.6], [3, 5.6, 8, 5.6]] }), all(0.9));
+    expect(at(strength, [0, 6.3])).toBeGreaterThan(0.9);
+    expect(at(walled, [0, 5.3])).toBe(1);
+    expect(at(walled, [-0.5, 6.3])).toBeLessThan(0.5);
+    expect(at(walled, [5.5, 6.3])).toBe(0);
+    expect(at(walled, [1.9, 6.3])).toBeGreaterThan(0.9); // in the doorway
   });
 
   test('leaves out stairs and bookable rooms, not shelves', () => {
-    expect(at(grid.strength, [4, 7])).toBe(0);
-    expect(at(grid.strength, [4, 6.3])).toBeGreaterThan(0.9); // just before the stairs
-    expect(at(grid.strength, [-6.5, 1])).toBe(0);
-    expect(at(heatGrid({ ...PLAN, blocks: [{ kind: 'shelves', ring: box(2, 6.5, 6, 9) }] }).strength, [4, 7])).toBeGreaterThan(0.5);
+    expect(at(strength, [4, 7])).toBe(0);
+    expect(at(strength, [4, 6.3])).toBeGreaterThan(0.9); // just before the stairs
+    expect(at(strength, [-6.5, 1])).toBe(0);
+    const shelves = heatGrid({ ...PLAN, blocks: [{ kind: 'shelves', ring: box(2, 6.5, 6, 9) }] });
+    expect(at(strengthByPoint(shelves, all(0.9)), [4, 7])).toBeGreaterThan(0.5);
   });
 
   test('gives the same chances as the list of areas', () => {

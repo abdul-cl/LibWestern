@@ -307,8 +307,10 @@ describe('an open floor, seen from the camera', () => {
     free = { left: 0.3, top: 0.05, right: 0.95, bottom: 0.9 };
   });
 
+  const block = (w: number, d: number, x = 200, z = -100): XZ[] => [[x - w / 2, z - d / 2], [x + w / 2, z - d / 2], [x + w / 2, z + d / 2], [x - w / 2, z + d / 2]];
   const floor = (w: number, d: number, x = 200, z = -100): FloorShot => ({
-    outline: [[x - w / 2, z - d / 2], [x + w / 2, z - d / 2], [x + w / 2, z + d / 2], [x - w / 2, z + d / 2]],
+    outline: block(w, d, x, z),
+    whole: block(w, d, x, z),
     y: 75,
     tall: 1.7,
     turn: 0,
@@ -372,6 +374,26 @@ describe('an open floor, seen from the camera', () => {
     isAt(before);
   });
 
+  test('a building chosen on the way back from a floor is seen from where the map was, as at any other time', async () => {
+    const { handle, open, pose, isAt } = await settled();
+    act(() => handle.current?.focusBuilding('weldon'));
+    run(THERE);
+    const there = pose();
+    act(() => handle.current?.resetView());
+    run(THERE);
+    for (const after of [0, 100, 300, 500]) {
+      open(floor(60, 40));
+      run(THERE);
+      open(null);
+      run(after);
+      act(() => handle.current?.focusBuilding('weldon'));
+      run(THERE);
+      isAt(there);
+      act(() => handle.current?.resetView());
+      run(THERE);
+    }
+  });
+
   test('opened during the opening, it still goes back to the opening view', async () => {
     for (const before of [0, 2 * FRAME_MS + 200]) {
       vi.resetModules();
@@ -415,6 +437,22 @@ describe('an open floor, seen from the camera', () => {
     act(() => controls().update());
     run(5 * FRAME_MS);
     expect(controls().target.x).toBeLessThan(200 + 30 + 10);
+  });
+
+  test('opens on the part of it that has seats, and all of it is a zoom and a drag away', async () => {
+    const { camera, controls, open } = await settled();
+    const shot = { ...floor(30, 20, 180), whole: block(120, 80) };
+    open(shot);
+    run(THERE);
+    fits(camera, shot.outline);
+    const near = camera.position.distanceTo(controls().target);
+    expect(controls().maxDistance).toBeGreaterThan(near * 3);
+    controls().target.x += 500;
+    camera.position.x += 500;
+    act(() => controls().update());
+    run(5 * FRAME_MS);
+    expect(controls().target.x).toBeGreaterThan(200 + 50);
+    expect(controls().target.x).toBeLessThan(200 + 60 + 10);
   });
 
   test('is fitted again when the free part of the map changes, unless the reader has moved it; Reset view always does', async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { areaAt, areaExtent, labelAt, roomAt, seatsOn, toPlan, toWorld } from '@/lib/floors/plan';
+import { areaAt, areaExtent, labelAt, partToShow, roomAt, seatsOn, toPlan, toWorld } from '@/lib/floors/plan';
 import type { FloorPlan, PlanArea, XY } from '@/lib/floors/types';
 
 const area = (id: string, over: Partial<PlanArea> = {}): PlanArea => ({ id, name: id, seating: 'tables', pieces: [], ...over });
@@ -14,6 +14,36 @@ const PLAN: FloorPlan = {
   ],
   rooms: [{ eid: 7, ring: box(30, 20, 36, 26) }],
 };
+
+describe('the part of a floor to open on', () => {
+  const seats = (x0: number, y0: number, x1: number, y1: number, size: [number, number]): FloorPlan => ({
+    ...PLAN, outline: box(0, 0, ...size), rooms: [], areas: [area('a', { pieces: [['chair', x0, y0, 0, 0.5, 0.5, 1], ['chair', x1, y1, 0, 0.5, 0.5, 1]] })],
+  });
+
+  test('is all of it where there are seats or study rooms all over', () => {
+    expect(partToShow(PLAN)).toBe(PLAN.outline);
+    expect(partToShow({ ...PLAN, areas: [], rooms: [] })).toBe(PLAN.outline);
+  });
+
+  test('is where the seats are, with some floor round them, when that is only a corner', () => {
+    expect(partToShow(seats(60, 40, 90, 70, [120, 100]))).toEqual(box(39, 25, 111, 85));
+    expect(partToShow(seats(60, 40, 140, 84, [200, 100]))).toEqual(box(40, 32, 160, 92));
+  });
+
+  test('is all of it where they are over most of its length, though not of its width', () => {
+    const long = seats(5, 40, 90, 44, [120, 100]);
+    expect(partToShow(long)).toBe(long.outline);
+  });
+
+  test('stays on the floor, and never shows much less than all of it', () => {
+    expect(partToShow(seats(2, 98, 6, 99, [120, 100]))).toEqual(box(0, 40, 72, 100));
+  });
+
+  test('takes in the study rooms', () => {
+    const [[, top]] = partToShow({ ...seats(60, 50, 90, 60, [120, 100]), rooms: [{ eid: 7, ring: box(60, 10, 64, 14) }] });
+    expect(top).toBe(2);
+  });
+});
 
 describe('the frame', () => {
   const frame = { x: 100, z: -40, turn: 90 };
@@ -69,8 +99,13 @@ describe('labelAt', () => {
     expect(Math.hypot(x - 20, y - 11)).toBeCloseTo(6);
   });
 
-  test('is where the plan says when it says', () => {
-    expect(labelAt({ ...PLAN.areas[0], at: [1, 2] })).toEqual([1, 2]);
+  test('is where the plan says when it says, but never far from its seats', () => {
+    const seat: XY = [20, 5];
+    const lone = area('lone', { pieces: [['chair', ...seat, 0, 0.5, 0.5, 1]] });
+    expect(labelAt({ ...lone, at: [21, 5] })).toEqual([21, 5]);
+    const [x, y] = labelAt({ ...lone, at: [20, 9] });
+    expect(x).toBeCloseTo(20);
+    expect(y).toBeCloseTo(6.6);
   });
 });
 
