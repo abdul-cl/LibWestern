@@ -67,13 +67,13 @@ describe('edge pointers', () => {
   function show(phone: boolean) {
     sizes();
     const anchors = createAnchorStore();
-    anchors.setAnchor('weldon', { x: 200, y: 2000, behind: false, onScreen: false });
+    anchors.setAnchor('weldon', { x: 200, y: 2000, behind: false});
     const onGo = vi.fn();
     const onOver = vi.fn();
     render(createElement(EdgePointers, { phone, anchors, labels: new Map([['weldon', weldon]]), onGo, onOver }));
     const move = (y: number) =>
       act(() => {
-        anchors.setAnchor('weldon', { x: 200, y, behind: false, onScreen: false });
+        anchors.setAnchor('weldon', { x: 200, y, behind: false});
         anchors.flush();
       });
     const chip = () => screen.queryByRole('button', { name: 'Weldon, 82% seat chance, off screen' });

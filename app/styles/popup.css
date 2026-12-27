@@ -1,4 +1,4 @@
-/* Building popup: a card beside its building. Its layer is the area it may use (script places it in there): the map
+/* Building popup: a card next to its building, clear of its floors. Its layer is the area it may use (script places it in there): the map
    minus the safe areas, with a strip at the bottom for the key, the reset button and the attribution. The layer is
    outside the map stage, so scrolls and presses in the popup never reach the map. */
 .popup-layer {
@@ -12,7 +12,7 @@
 }
 
 .popup {
-  --popup-w: 352px;
+  --popup-w: 352px; /* POPUP_WIDTH (lib/map/popup) */
   /* The lines between its parts run as wide as the text. */
   --rule: linear-gradient(to right, transparent 16px, var(--border) 16px calc(100% - 16px), transparent calc(100% - 16px)) 1;
   position: absolute;
@@ -21,33 +21,44 @@
   display: flex;
   flex-direction: column;
   width: var(--popup-w);
-  /* Script lowers this to the room beside the building whenever the contents need more than that. */
+  /* Script lowers this to the room there is whenever the contents need more than that. */
   max-height: 100%;
   pointer-events: none;
   will-change: transform;
 }
 
 .popup__inner {
-  --enter-dy: 6px;
+  --enter: -6px 0;
   position: relative;
   display: flex;
   flex-direction: column;
   min-height: 0;
   pointer-events: auto;
-  transform-origin: var(--tail-x, 50%) calc(100% + 9px);
+  transform-origin: -9px var(--tail, 50%);
   animation: popup-in 180ms var(--ease-out) backwards;
 }
 
+.popup[data-side='left'] .popup__inner {
+  --enter: 6px 0;
+  transform-origin: calc(100% + 9px) var(--tail, 50%);
+}
+
+.popup[data-side='above'] .popup__inner {
+  --enter: 0 6px;
+  transform-origin: var(--tail, 50%) calc(100% + 9px);
+}
+
 .popup[data-side='below'] .popup__inner {
-  --enter-dy: -6px;
-  transform-origin: var(--tail-x, 50%) -9px;
+  --enter: 0 -6px;
+  transform-origin: var(--tail, 50%) -9px;
 }
 
 /* Grows out of its tail. */
 @keyframes popup-in {
   from {
     opacity: 0;
-    transform: translateY(var(--enter-dy)) scale(0.97);
+    translate: var(--enter);
+    scale: 0.97;
   }
 }
 
@@ -301,8 +312,6 @@
    so card and tail read as one outline. */
 .popup__tail {
   position: absolute;
-  top: calc(100% - 1px);
-  left: calc(var(--tail-x, 50%) - 9px);
   overflow: visible;
 }
 
@@ -311,10 +320,28 @@
   stroke: var(--border);
 }
 
+.popup[data-side='above'] .popup__tail {
+  top: calc(100% - 1px);
+  left: calc(var(--tail, 50%) - 9px);
+}
+
 .popup[data-side='below'] .popup__tail {
-  top: auto;
   bottom: calc(100% - 1px);
-  transform: rotate(180deg);
+  left: calc(var(--tail, 50%) - 9px);
+  rotate: 180deg;
+}
+
+/* Turned on its side it still takes up its 18 x 9 px, about the same middle. */
+.popup[data-side='right'] .popup__tail {
+  top: calc(var(--tail, 50%) - 4.5px);
+  right: calc(100% - 5.5px);
+  rotate: 90deg;
+}
+
+.popup[data-side='left'] .popup__tail {
+  top: calc(var(--tail, 50%) - 4.5px);
+  left: calc(100% - 5.5px);
+  rotate: -90deg;
 }
 
 .popup[data-tail='off'] .popup__tail {

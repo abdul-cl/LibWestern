@@ -16,12 +16,14 @@ interface Parts {
 
 /** The card's top and bottom border (px), which its parts leave out. */
 const BORDERS = 2;
+/** The height of an open section comes and goes in fractions of a pixel: what it leaves of the rest moves this little (px) for no reason. */
+const ROUNDING = 2;
 
 /**
- * Keeps the popup beside its building while it is `shown`: places it with placePopup whenever the building's anchor
- * moves (the anchor store fires once per frame that changed something), and whenever the popup's contents or the area
- * it may use change size. Its height follows the room beside the building all the way, so there is nothing to fit again
- * after a pan, a zoom or a glide. Writes the position, the height limit, the side and the tail to the DOM, each only
+ * Keeps the popup next to its building while it is `shown`: places it with placePopup whenever the building moves on the
+ * stage (the anchor store fires once per frame that changed something), and whenever the popup's contents or the area it
+ * may use change size. Its height follows the room there is all the way, so there is nothing to fit again after a pan, a
+ * zoom or a glide. Writes the position, the height limit, the side and the tail to the DOM, each only
  * when it changes; React leaves them alone. The map is told what the popup lies over, for the labels there to make way.
  */
 export function useAnchoredPlacement({ layerRef, popupRef, headRef, bodyRef }: Parts, anchors: AnchorStore, id: string, shown: boolean): void {
@@ -36,10 +38,10 @@ export function useAnchoredPlacement({ layerRef, popupRef, headRef, bodyRef }: P
 
     const view = { top: 0, right: 0, bottom: 0, left: 0 };
     const centre = { x: 0, y: 0 };
-    const size = { w: 0, h: 0, head: 0 };
-    /** Stands in for an anchor that cannot be used as it is. */
-    const stand = { x: 0, y: 0, onScreen: false };
-    const placed: Placement = { left: 0, top: 0, side: 'above', tailX: null, maxHeight: 0, tight: false };
+    const size = { w: 0, h: 0, rest: 0, head: 0 };
+    /** Stands in for the building's box while the scene has none. */
+    const point: Box = { left: 0, top: 0, right: 0, bottom: 0 };
+    const placed: Placement = { left: 0, top: 0, side: 'right', tail: null, maxHeight: 0, tight: false };
     let side: PopupSide | null = null;
     const written = { x: NaN, y: NaN, limit: NaN, cover: NaN, tail: NaN, side: '' };
     const covers = coversOf(anchors);
@@ -55,17 +57,23 @@ export function useAnchoredPlacement({ layerRef, popupRef, headRef, bodyRef }: P
       size.w = el.offsetWidth;
       size.head = head.offsetHeight;
       size.h = size.head + body.offsetHeight + BORDERS;
+      let rest = size.h;
+      for (const section of body.querySelectorAll<HTMLElement>('.psec__body')) rest -= section.offsetHeight;
+      if (Math.abs(rest - size.rest) > ROUNDING) size.rest = rest;
     };
-    const locate = (anchor: Readonly<Anchor> | undefined) => {
-      if (anchor && !anchor.behind) return anchor;
+    const locate = (anchor: Readonly<Anchor> | undefined): Box => {
       // Behind the camera the projection is mirrored through the centre: flip it, so the popup waits on the building's side.
-      stand.x = anchor ? 2 * centre.x - anchor.x : centre.x;
-      stand.y = anchor ? 2 * centre.y - anchor.y : centre.y;
-      return stand;
+      const flip = anchor?.behind ?? false;
+      const x = anchor ? (flip ? 2 * centre.x - anchor.x : anchor.x) : centre.x;
+      const y = anchor ? (flip ? 2 * centre.y - anchor.y : anchor.y) : centre.y;
+      point.left = point.right = x;
+      point.top = point.bottom = y;
+      return point;
     };
     const place = () => {
-      placePopup(locate(anchors.getAnchor(id)), size, view, side, placed);
-      side = placed.side;
+      const frame = anchors.frameOf(id);
+      placePopup(frame ?? locate(anchors.getAnchor(id)), size, view, side, placed);
+      side = frame ? placed.side : null; // it settles on a side once it knows how much room the building leaves
       const x = onPixel(placed.left - view.left);
       const y = onPixel(placed.top - view.top);
       if (x !== written.x || y !== written.y) {
@@ -83,10 +91,10 @@ export function useAnchoredPlacement({ layerRef, popupRef, headRef, bodyRef }: P
         el.dataset.side = placed.side;
         written.side = placed.side;
       }
-      const tail = placed.tailX ?? -1;
+      const tail = placed.tail ?? -1;
       if (tail !== written.tail) {
         el.dataset.tail = tail < 0 ? 'off' : 'on';
-        if (tail >= 0) el.style.setProperty('--tail-x', `${tail}px`);
+        if (tail >= 0) el.style.setProperty('--tail', `${tail}px`);
         written.tail = tail;
       }
       // How much of the scroller a header that stays in place covers: whatever is tabbed to then stops short of it.

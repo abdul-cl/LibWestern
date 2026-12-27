@@ -255,9 +255,9 @@ describe('createDeclutterer', () => {
       pins.set(id, p.el);
       writes[id] = p.writes;
       boxes.set(p.el, label(over[id]));
-      anchors.setAnchor(id, { x, y, onScreen: true, behind: false });
+      anchors.setAnchor(id, { x, y, behind: false });
     }
-    const move = (id: string, x: number, y: number, behind = false) => anchors.setAnchor(id, { x, y, onScreen: true, behind });
+    const move = (id: string, x: number, y: number, behind = false) => anchors.setAnchor(id, { x, y, behind });
     const labels = createDeclutterer(el => boxes.get(el));
     const update = (keepDots = false) => labels.update(pins, anchors, 800, 600, keepDots);
     return { anchors, pins, boxes, writes, move, update, box: (id: string) => boxes.get(pins.get(id) as HTMLElement) as LabelBox };

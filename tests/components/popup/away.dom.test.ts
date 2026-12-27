@@ -11,7 +11,7 @@ const FRAME = 16;
 function map() {
   const anchors = createAnchorStore();
   const put = (y: number) => {
-    anchors.setAnchor('weldon', { x: 500, y, onScreen: true, behind: false });
+    anchors.setAnchor('weldon', { x: 500, y, behind: false });
     anchors.flush();
   };
   put(400);

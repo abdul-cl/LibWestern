@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import type { BuildingSummary } from '@/lib/map/buildings';
 import { centroid } from '@/lib/map/geo';
 import { markerLabel } from '@/lib/map/markers';
-import type { CampusData } from '@/lib/map/types';
+import type { CampusData, XZ } from '@/lib/map/types';
 
 /** Where a study building's anchor sits: its footprint's centroid, on top of its stack of `floors`. */
 export interface Place {
@@ -13,6 +13,8 @@ export interface Place {
   z: number;
   height: number;
   floors: number;
+  /** The footprint itself. */
+  ring: readonly XZ[];
 }
 
 /** The campus's study buildings, with what the scene needs of each: its footprint, its label and where its anchor sits. */
@@ -35,7 +37,7 @@ export function useStudyBuildings(campus: CampusData, summaries: Map<string, Bui
       spots.map(({ id, building }): Place => {
         const [x, z] = centroid(building.ring);
         const summary = summaries.get(id);
-        return { id, x, z, height: building.height, floors: summary?.multiFloor ? summary.floors.length : 1 };
+        return { id, x, z, height: building.height, floors: summary?.multiFloor ? summary.floors.length : 1, ring: building.ring };
       }),
     [spots, summaries],
   );

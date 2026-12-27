@@ -73,7 +73,7 @@ function setup(ids: string[], view: Partial<Record<'offsetLeft' | 'offsetTop' | 
   const hidden: string[] = [];
   const layer = createChipLayer(layerEl as unknown as HTMLElement, chips, anchors, id => hidden.push(id));
   const place = (id: string, x: number, y: number) => {
-    anchors.setAnchor(id, { x, y, behind: false, onScreen: false });
+    anchors.setAnchor(id, { x, y, behind: false});
   };
   const start = (phone = false) => {
     layer.set(new Map(ids.map(id => [id, LABELS[id]])), phone, phone);

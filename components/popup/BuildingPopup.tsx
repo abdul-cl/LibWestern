@@ -103,7 +103,7 @@ interface Props {
   canPick?: (buildingId: string) => boolean;
 }
 
-/** A card beside a study building: its name, hours and seat chance, then the dropdown sections. */
+/** A card next to a study building: its name, hours and seat chance, then the dropdown sections. */
 export default function BuildingPopup({ buildingId, summary, viewsAt, at, loading, error, pinned, coarse, glideTo, away, doors, anchors, onClose, onPointerEnter, onPointerLeave, onPress, onPick, canPick }: Props) {
   const layer = useRef<HTMLDivElement>(null);
   const popup = useRef<HTMLDivElement>(null);

@@ -14,7 +14,7 @@ function pin() {
   return { el: { style } as unknown as HTMLElement, writes, take: () => writes.splice(0) };
 }
 
-const at = (x: number, y: number, behind = false) => ({ x, y, behind, onScreen: true });
+const at = (x: number, y: number, behind = false) => ({ x, y, behind });
 
 describe('placePin', () => {
   afterEach(() => vi.unstubAllGlobals());

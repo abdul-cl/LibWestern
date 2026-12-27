@@ -22,7 +22,7 @@ const upright = cameraStart(bounds, UPRIGHT_Y);
 /** Metres from the camera to its target: in the opening view, and while it waits for the opening. */
 const HOME = 900;
 const BACK = 954;
-const places = new Map<string, Place>([['weldon', { id: 'weldon', x: 200, z: -100, height: 20, floors: 1 }]]);
+const places = new Map<string, Place>([['weldon', { id: 'weldon', x: 200, z: -100, height: 20, floors: 1, ring: [] }]]);
 
 let html: { dataset: DOMStringMap };
 let page: EventTarget;

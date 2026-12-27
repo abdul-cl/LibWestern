@@ -5,18 +5,18 @@ import type { CampusHandle } from '@/components/map/CampusCanvas';
 import type { PhoneSheetHandle, SheetMark } from '@/components/mobile/PhoneSheet';
 import type { PlaceBrowserHandle } from '@/components/mobile/PlaceBrowser';
 import type { AnchorStore } from '@/lib/map/anchors';
-import type { PopupEvent, PopupState } from '@/lib/map/popup';
+import { type PopupEvent, type PopupState, WIDE_MAP } from '@/lib/map/popup';
 import { visibleFocusY } from '@/lib/mobile/layout';
 import { useSheetBeside } from '@/lib/mobile/usePhoneLayout';
 import { createCameraRef } from './cameraRef';
 import { usePlaceFocus } from './usePlaceFocus';
 import { usePlaceHistory } from './usePlaceHistory';
 
-/** A tapped building glides to this far down the map (a fraction of its height), leaving room for the popup above it. */
-const TAP_FOCUS_Y = 0.68;
-/** An edge pointer clicked with a mouse glides its building to the middle of the map. */
-const CLICK_FOCUS_Y = 0.5;
-/** A building clicked with a mouse stays where it is, unless its popup would have less room than this (px) above and below. */
+/** On a wide map a building brought into view goes to the middle: its popup opens beside it. */
+const MIDDLE_Y = 0.5;
+/** On a narrow one it goes this far down the map (a fraction of its height), leaving room for the popup above it. */
+const LOW_Y = 0.68;
+/** There, a building clicked with a mouse stays where it is unless its popup has less room than this (px) above and below. */
 const POPUP_ROOM = 340;
 /** Input that can move the map (a drag, a zoom, Reset view). */
 const MOVES_MAP = ['pointerdown', 'wheel', 'keydown'] as const;
@@ -156,13 +156,14 @@ export function usePlaceActions({ phone, popup, openId, pinnedId, anchors, brows
         choosePlace(id);
         return;
       }
-      // A tap brings the building low on the screen first, so its popup has room above it. So does a click where there is
-      // little: on a short window, in the middle of it.
-      const height = mapArea.current?.clientHeight ?? 0;
+      // The popup opens beside the building, which stays where it is. On a map too narrow for that, a tap first brings the
+      // building low on the screen, so its popup has room above it. So does a click where there is little: on a short
+      // window, in the middle of it.
+      const { clientWidth: width = 0, clientHeight: height = 0 } = mapArea.current ?? {};
       const y = anchors.getAnchor(id)?.y ?? 0;
-      const glides = touch || Math.max(y, height - y) < Math.min(POPUP_ROOM, height * TAP_FOCUS_Y - 1);
-      if (glides) map.bring(id, () => TAP_FOCUS_Y);
-      setGlide(glides ? { id, screenY: TAP_FOCUS_Y } : null);
+      const glides = width < WIDE_MAP && (touch || Math.max(y, height - y) < Math.min(POPUP_ROOM, height * LOW_Y - 1));
+      if (glides) map.bring(id, () => LOW_Y);
+      setGlide(glides ? { id, screenY: LOW_Y } : null);
       send({ type: 'pin', id });
     },
     [send, phone, map, anchors, choosePlace, closePlace],
@@ -175,8 +176,8 @@ export function usePlaceActions({ phone, popup, openId, pinnedId, anchors, brows
         choosePlace(id);
         return;
       }
-      const cramped = (mapArea.current?.clientHeight ?? Infinity) * CLICK_FOCUS_Y < POPUP_ROOM;
-      const screenY = touch || cramped ? TAP_FOCUS_Y : CLICK_FOCUS_Y;
+      const { clientWidth: width = Infinity, clientHeight: height = Infinity } = mapArea.current ?? {};
+      const screenY = width < WIDE_MAP && (touch || height * MIDDLE_Y < POPUP_ROOM) ? LOW_Y : MIDDLE_Y;
       map.bring(id, () => screenY);
       setGlide({ id, screenY });
       send({ type: 'pin', id });

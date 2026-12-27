@@ -79,19 +79,28 @@ describe('the wordmark on a phone', () => {
 });
 
 describe('a building clicked with a mouse', () => {
-  /** Where the map takes Weldon, clicked `y` px down a map this tall. */
-  function click(height: number, y: number, how: 'onSelect' | 'onGoTo' = 'onSelect'): number | null {
-    anchors.setAnchor('weldon', { x: 500, y, onScreen: true, behind: false });
+  /** Where the map takes Weldon, clicked `y` px down a map this tall, too narrow for the popup beside it unless said otherwise. */
+  function click(height: number, y: number, how: 'onSelect' | 'onGoTo' = 'onSelect', { width = 800, touch = false } = {}): number | null {
+    anchors.setAnchor('weldon', { x: 500, y, behind: false });
     const { result } = renderHook(() => useActions(false));
     const area = document.createElement('div');
     vi.spyOn(area, 'clientHeight', 'get').mockReturnValue(height);
+    vi.spyOn(area, 'clientWidth', 'get').mockReturnValue(width);
     result.current.mapArea.current = area;
-    act(() => result.current[how]('weldon', false));
+    act(() => result.current[how]('weldon', touch));
     expect(result.current.pinnedId).toBe('weldon');
     return result.current.glideTo;
   }
 
-  test('stays where it is while its popup has room above or below it', () => {
+  test('stays where it is on a map with room for the popup beside it, however it was opened', () => {
+    for (const y of [40, 290, 560]) {
+      expect(click(590, y, 'onSelect', { width: 1280 })).toBeNull();
+      expect(click(590, y, 'onSelect', { width: 1280, touch: true })).toBeNull();
+    }
+    expect(click(590, 0, 'onGoTo', { width: 1280, touch: true })).toBe(0.5);
+  });
+
+  test('on a narrow one it stays while its popup has room above or below it', () => {
     expect([click(800, 400), click(590, 200), click(590, 420)]).toEqual([null, null, null]);
   });
 
@@ -99,6 +108,11 @@ describe('a building clicked with a mouse', () => {
     expect(click(590, 290)).toBe(0.68);
     expect(click(400, 200)).toBe(0.68);
     expect(click(400, 272)).toBeNull();
+  });
+
+  test('a tap brings it low on a narrow map', () => {
+    expect(click(1000, 500, 'onSelect', { touch: true })).toBe(0.68);
+    expect(click(1000, 0, 'onGoTo', { touch: true })).toBe(0.68);
   });
 
   test('comes in lower from the edge of the map when that is short', () => {
