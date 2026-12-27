@@ -12,6 +12,7 @@ import { hoursLine, liveDataNote } from '@/lib/map/panel';
 import { statusColor } from '@/lib/map/theme';
 import { viewedAt } from '@/lib/map/time';
 import type { Estimate } from '@/lib/types';
+import { useUnfolding } from '@/lib/useUnfolding';
 import { useAnchoredPlacement } from './useAnchoredPlacement';
 import { useGliding } from './useGliding';
 import { useFocusBack, usePopupFocus } from './usePopupFocus';
@@ -105,6 +106,7 @@ export default function BuildingPopup({ buildingId, summary, viewsAt, at, loadin
   const layer = useRef<HTMLDivElement>(null);
   const popup = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
@@ -112,6 +114,7 @@ export default function BuildingPopup({ buildingId, summary, viewsAt, at, loadin
   const gliding = useGliding(anchors, buildingId, glideTo, away);
   useAnchoredPlacement({ layerRef: layer, popupRef: popup, headRef: head, bodyRef: body }, anchors, buildingId, !gliding);
   useShield(card, onPress);
+  useUnfolding(scroller);
   usePopupFocus(popup, title, pinned, !gliding);
   useFocusBack(popup, away, !gliding);
 
@@ -133,7 +136,7 @@ export default function BuildingPopup({ buildingId, summary, viewsAt, at, loadin
             if (e.pointerType !== 'touch') onPointerLeave();
           }}
         >
-          <div className="popup__card">
+          <div ref={scroller} className="popup__card">
             <div className="popup__contents">
               <header ref={head} className="popup__head">
                 <div className="popup__titlerow">

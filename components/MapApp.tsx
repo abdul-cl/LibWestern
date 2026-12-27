@@ -41,7 +41,7 @@ export default function MapApp() {
   const [sceneFailed, setSceneFailed] = useState(false);
   const openId = popup.mode === 'closed' ? null : popup.id;
   const pinnedId = popup.mode === 'pinned' ? openId : null;
-  const { map, mapArea, sheet, glideTo, onHover, onSelect, onGoTo, choosePlace, holdPlace, closePlace } = usePlaceActions({ phone, popup, openId, pinnedId, browser, send });
+  const { map, mapArea, sheet, glideTo, onHover, onSelect, onGoTo, choosePlace, holdPlace, closePlace } = usePlaceActions({ phone, popup, openId, pinnedId, anchors, browser, send });
   const floorPanel = useRef<HTMLElement>(null);
   const free = useFreeArea({ mapArea, panel: floorPanel, sheet, phone });
   const floor = useFloor({ pinnedId, summaries: spots.summaries, viewsAt: spots.viewsAt, at, free });

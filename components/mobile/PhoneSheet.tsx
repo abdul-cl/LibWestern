@@ -16,7 +16,7 @@ import {
   sheetStops,
   stopToShow,
 } from '@/lib/mobile/layout';
-import { watchUnfolding } from '@/lib/mobile/unfold';
+import { watchUnfolding } from '@/lib/unfold';
 
 /** Where a reader is: the sheet's stop, and how far (px) they have scrolled what it shows. */
 export interface SheetMark {

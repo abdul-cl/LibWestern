@@ -132,7 +132,10 @@ export interface Placement {
  * Heights (px). `above`: with at least this much room above its building the popup opens there. `min`: with less room
  * than this on either side it covers the building instead (it is only ever shorter in an area shorter than this).
  */
-export const POPUP_HEIGHT = { min: 220, above: 280, max: 640 } as const;
+export const POPUP_HEIGHT = { min: 220, above: 380, max: 640 } as const;
+
+/** With less room than that above, it goes below where there is this much (px) more. */
+const ROOMIER = 80;
 
 /** Between the popup and its building's anchor (px): room for the tail. */
 const GAP = 14;
@@ -147,13 +150,13 @@ const UNDER_HEAD_MIN = 120;
 const clamp = (n: number, lo: number, hi: number): number => Math.max(lo, Math.min(n, hi));
 
 /**
- * Above when there is a comfortable amount of room there, else the roomier side; an open popup leans to the side it is
+ * Above when there is a comfortable amount of room there, or not much less than below; an open popup leans to the side it is
  * on (`last`), so it does not flicker as the map moves. What is in the popup plays no part: opening a section must not
  * send it to the other side.
  */
 function pickSide(above: number, below: number, last: PopupSide | null): PopupSide {
   const lean = last === null ? 0 : last === 'above' ? SIDE_LEAN : -SIDE_LEAN;
-  return above + lean >= Math.min(POPUP_HEIGHT.above, below) ? 'above' : 'below';
+  return above + lean >= Math.min(POPUP_HEIGHT.above, below - ROOMIER) ? 'above' : 'below';
 }
 
 /**
