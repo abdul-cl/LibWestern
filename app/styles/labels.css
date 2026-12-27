@@ -5,7 +5,8 @@
    Layers: edge pointers < labels (own stacking context) < popup < key, Reset view, attribution. The popup's layer keeps
    out of the strip the key and Reset view sit in. */
 .spot-markers,
-.edge-pointers {
+.edge-pointers,
+.hover-name {
   --plate: color-mix(in srgb, var(--panel) 92%, transparent);
   --plate-lit: color-mix(in srgb, var(--text) 10%, var(--panel));
   --plate-shadow: 0 1px 2px color-mix(in srgb, var(--bg) 80%, transparent), 0 3px 8px color-mix(in srgb, var(--bg) 40%, transparent);
@@ -101,7 +102,7 @@
   pointer-events: none;
 }
 
-/* The one pointed at or chosen lies on top, then those in full. (Overlapping tap areas are sorted out in useTap.) */
+/* The open one lies on top, then those in full. (Overlapping tap areas are sorted out in useTap.) */
 .spot-pin {
   z-index: 1;
 }
@@ -110,7 +111,7 @@
   z-index: 0;
 }
 
-.spot-pin.is-active {
+.spot-pin:is(.is-open, .is-named, :has(:focus-visible)) {
   z-index: 2;
 }
 
@@ -180,7 +181,7 @@
 
 /* No room for the plate: its dot alone, on the same stem. The plate goes at once and fades back in, so two labels never
    show in one place. It keeps its size meanwhile (the scene measures it), and the button stays inside the room the plate
-   takes, so pointing at a dot opens the label under the pointer rather than beside it. */
+   takes, so the full name that shows for a dot is under the pointer rather than beside it. */
 .spot-pin[data-form='dot']::before {
   opacity: 1;
   transition: none;
@@ -209,34 +210,71 @@
   pointer-events: none;
 }
 
-.spot-pin.is-active .spot-marker__plate {
-  background: var(--plate-lit);
-}
-
-.spot-pin.is-active[data-form='dot']::before {
-  box-shadow: 0 0 0 var(--ring) var(--text);
-}
-
-/* The chosen building. */
+/* The open building. */
 .spot-pin.is-open .spot-marker__plate {
+  background: var(--plate-lit);
   outline: 1px solid var(--accent);
+}
+
+.spot-pin.is-open[data-form='dot']::before {
+  box-shadow: 0 0 0 var(--ring) var(--text);
 }
 
 .spot-pin.is-open::after {
   background: var(--accent);
 }
 
-/* The open building's popup carries the same facts: its label fades out. A hover preview's label stays where it was (the
-   scene leaves it there) and still takes the pointer, so a pointer resting on it keeps the preview open. A pinned
-   popup's label follows its building out of sight and lets the pointer through, so a tap where it was reaches the map.
-   A label with keyboard focus stays visible, and clickable. */
+/* The open building's popup carries the same facts: its label fades out, and lets the pointer through to the map. A label
+   with keyboard focus stays visible, and clickable. */
 .spot-pin.is-covered > .spot-marker:not(:focus-visible),
 .spot-pin.is-covered:not(:has(:focus-visible))::after {
   opacity: 0;
 }
 
-.spot-pin.is-pinned > .spot-marker:not(:focus-visible) {
+.spot-pin.is-covered > .spot-marker:not(:focus-visible) {
   pointer-events: none;
+}
+
+/* Under the pointer: the building's full name stands where its label was, on the same stem. The label is still what the
+   pointer is on. */
+.spot-pin.is-named .spot-marker__plate,
+.spot-pin.is-named::before {
+  opacity: 0;
+  transition: none;
+}
+
+.spot-pin.is-named::after {
+  background: var(--plate-lit);
+  opacity: 1;
+}
+
+.hover-name {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(300px, calc(100% - 16px));
+  margin: 0;
+  padding: 6px 10px;
+  font: 600 var(--t-small) / 1.25 var(--font-ui);
+  font-stretch: 88%;
+  color: var(--text);
+  text-align: center;
+  text-wrap: balance;
+  background: var(--plate-lit);
+  border-radius: var(--r-plate);
+  box-shadow: var(--plate-shadow);
+  pointer-events: none;
+  will-change: transform;
+  animation: hover-name-in 110ms ease-out;
+}
+
+@keyframes hover-name-in {
+  from {
+    opacity: 0;
+  }
 }
 
 /* Edge pointers. Their layer is the view they stay in: the stage minus the safe areas and the strip at the bottom where
@@ -313,5 +351,9 @@
   .spot-marker__plate,
   .edge-chip {
     transition: none;
+  }
+
+  .hover-name {
+    animation: none;
   }
 }

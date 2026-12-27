@@ -71,6 +71,12 @@
   transition: opacity 90ms, visibility 0s 90ms;
 }
 
+/* The pointer has left it and its building. */
+.popup[data-leaving] .popup__inner {
+  opacity: 0;
+  transition: opacity 140ms ease-in; /* LEAVE_MS.fade (useLeaveToClose) */
+}
+
 /* The scroller. */
 .popup__card {
   --thumb: color-mix(in srgb, var(--muted) 40%, var(--panel));
@@ -220,10 +226,6 @@
 .popup__close:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
-}
-
-.popup__close.is-hidden {
-  visibility: hidden;
 }
 
 .popup__hours {
@@ -394,7 +396,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .popup__inner,
-  .popup.is-waiting .popup__inner {
+  .popup.is-waiting .popup__inner,
+  .popup[data-leaving] .popup__inner {
     animation: none;
     transition: none;
   }

@@ -26,7 +26,7 @@ describe('markerLabel', () => {
       color: statusColor('Tight'),
       chance: 42,
       seats: 200,
-      spoken: 'Weldon, 42% seat chance',
+      spoken: 'Weldon, D.B. Weldon Library, 42% seat chance',
     });
   });
 
@@ -38,7 +38,7 @@ describe('markerLabel', () => {
       color: statusColor('Unknown'),
       chance: -1,
       seats: 0,
-      spoken: 'Weldon, no seat estimate',
+      spoken: 'Weldon, D.B. Weldon Library, no seat estimate',
     });
   });
 
@@ -50,13 +50,13 @@ describe('markerLabel', () => {
 
   test('closed says so; an unknown estimate says there is none', () => {
     const closed = markerLabel('weldon', summary(null, 'Closed'));
-    expect([closed.percent, closed.chance, closed.spoken]).toEqual([null, -1, 'Weldon, closed']);
-    expect(markerLabel('weldon', summary(null, 'Unknown')).spoken).toBe('Weldon, no seat estimate');
+    expect([closed.percent, closed.chance, closed.spoken]).toEqual([null, -1, 'Weldon, D.B. Weldon Library, closed']);
+    expect(markerLabel('weldon', summary(null, 'Unknown')).spoken).toBe('Weldon, D.B. Weldon Library, no seat estimate');
   });
 
   test('one that is kept for others shows no figure and says who it is for; closed is still closed', () => {
     const keptFor = { who: 'Law students' };
-    expect(markerLabel('weldon', summary(42, 'Tight', { keptFor }))).toMatchObject({ percent: null, locked: true, chance: -1, color: statusColor('Unknown'), spoken: 'Weldon, only for Law students' });
+    expect(markerLabel('weldon', summary(42, 'Tight', { keptFor }))).toMatchObject({ percent: null, locked: true, chance: -1, color: statusColor('Unknown'), spoken: 'Weldon, D.B. Weldon Library, only for Law students' });
     expect(markerLabel('weldon', summary(null, 'Closed', { keptFor })).color).toBe(statusColor('Closed'));
   });
 

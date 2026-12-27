@@ -39,7 +39,10 @@ async function openMap(screenY = 0.5) {
   const { default: CameraRig, CameraControls, useOpeningView } = await import('@/components/map/CameraRig');
   opening.begin();
 
+  /** The mouse lies on the map; `felt` counts the times the scene looked again at what is under it. */
+  const mouse = { over: true, felt: 0 };
   const stage = Object.assign(new EventTarget(), {
+    matches: () => mouse.over,
     style: {},
     ownerDocument: new EventTarget(),
     clientWidth: 1280,
@@ -88,7 +91,7 @@ async function openMap(screenY = 0.5) {
       dpr: 1,
       frameloop: 'demand',
       size: { width: 1280, height: 800, top: 0, left: 0 },
-      events: () => ({ enabled: true, priority: 1, connected: stage }),
+      events: () => ({ enabled: true, priority: 1, connected: stage, update: () => void mouse.felt++ }),
     });
     store = show();
   });
@@ -110,6 +113,7 @@ async function openMap(screenY = 0.5) {
     distance,
     frames,
     handle,
+    mouse,
     press,
     controls: () => store.getState().controls as unknown as MapControlsImpl,
     turn: (screenY: number) => act(() => void show({ screenY })),
@@ -234,6 +238,21 @@ describe('the opening, seen from the camera', () => {
     }
     expect(nearest).toBeGreaterThan(Math.hypot(x, z) * 0.9);
     camera.position.toArray().forEach((v, i) => expect(v).toBeCloseTo(start.position[i], 1));
+  });
+
+  test('where it lands, the map looks again at what is under a mouse that has kept still, if that is on it', async () => {
+    const { handle, mouse } = await openMap();
+    run(5000);
+    mouse.felt = 0;
+    act(() => handle.current?.focusBuilding('weldon'));
+    run(100);
+    expect(mouse.felt).toBe(0);
+    run(3000);
+    expect(mouse.felt).toBe(1);
+    mouse.over = false;
+    act(() => handle.current?.resetView());
+    run(3000);
+    expect(mouse.felt).toBe(1);
   });
 
   test('a glide sets off gently, however long the map rested before it', async () => {

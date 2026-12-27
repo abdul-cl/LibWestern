@@ -2,12 +2,12 @@
 
 import { type CSSProperties, useMemo } from 'react';
 import type { FloorDoors } from '@/components/floor/useFloor';
-import { BUILDINGS } from '@/data/buildings';
 import { useMinute } from '@/components/panel/useMinute';
 import PlaceSections from '@/components/place/PlaceSections';
 import OnlyFor from '@/components/study/OnlyFor';
 import type { BuildingSummary } from '@/lib/map/buildings';
 import { confidenceText } from '@/lib/confidence';
+import { fullName } from '@/lib/map/markers';
 import { liveDataNote } from '@/lib/map/panel';
 import { statusColor } from '@/lib/map/theme';
 import { placeFacts } from '@/lib/mobile/places';
@@ -38,7 +38,7 @@ interface Props extends Pick<HeaderProps, 'summary' | 'error'> {
  * a warning when that chance is from data a failed refresh left behind (with no data at all, the body says why instead).
  */
 export function PlaceDetailHeader({ buildingId, summary, viewsAt, error, onBack }: HeaderProps) {
-  const name = summary?.name ?? BUILDINGS.find(b => b.id === buildingId)?.name ?? buildingId;
+  const name = fullName(buildingId, summary);
   const minute = useMinute();
   const facts = useMemo(() => (summary ? placeFacts(summary, viewsAt, new Date(minute)) : null), [summary, viewsAt, minute]);
   return (

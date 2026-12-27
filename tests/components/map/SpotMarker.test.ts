@@ -88,7 +88,7 @@ describe('SpotMarker', () => {
   const weldon: MarkerLabel = { name: 'Weldon', percent: '82%', color: '#9cbf8e', chance: 82, seats: 900, locked: false, spoken: 'Weldon, 82% seat chance' };
   const handlers = { over: () => {}, out: () => {}, markerOver: () => {}, markerOut: () => {}, markerTap: () => {}, click: () => {} };
   const render = (over: Partial<ComponentProps<typeof SpotMarker>> = {}) =>
-    renderToStaticMarkup(createElement(SpotMarker, { id: 'weldon', label: weldon, active: false, open: false, covered: null, handlers, pins: { current: new Map() }, ...over }));
+    renderToStaticMarkup(createElement(SpotMarker, { id: 'weldon', label: weldon, named: false, open: false, covered: false, handlers, pins: { current: new Map() }, ...over }));
 
   test('shows the name and percent, and says them in one phrase', () => {
     const html = render();
@@ -107,15 +107,15 @@ describe('SpotMarker', () => {
     expect(html).toContain('aria-label="Weldon, closed"');
   });
 
-  test('has no native tooltip: the popup carries the full name', () => expect(render()).not.toContain('title='));
+  test('has no native tooltip: pointing at it shows the full name on the map', () => expect(render()).not.toContain('title='));
 
-  test('marks the chosen building, and what its popup does to the label', () => {
-    expect(render({ active: true, open: true, covered: 'pinned' })).toContain('class="spot-pin is-active is-open is-covered is-pinned"');
-    expect(render({ active: true, open: true, covered: 'preview' })).toContain('class="spot-pin is-active is-open is-covered"');
-    expect(render({ active: true, open: true })).toContain('class="spot-pin is-active is-open"');
+  test('makes way for its full name under the pointer, and for its popup', () => {
+    expect(render({ named: true })).toContain('class="spot-pin is-named"');
+    expect(render({ open: true, covered: true })).toContain('class="spot-pin is-open is-covered"');
+    expect(render({ open: true })).toContain('class="spot-pin is-open"');
   });
 
-  test('says which building is the chosen one, not by its outline alone', () => {
+  test('says which building is the open one, not by its outline alone', () => {
     expect(render({ open: true })).toContain('aria-current="true"');
     expect(render()).not.toContain('aria-current');
   });

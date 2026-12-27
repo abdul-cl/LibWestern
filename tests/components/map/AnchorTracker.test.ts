@@ -19,24 +19,18 @@ describe('placePins', () => {
 
   test('shows the labels of buildings in sight', () => {
     const { anchors, pins } = setup();
-    placePins(places, pins, anchors, null, 390, 740);
+    placePins(places, pins, anchors, 390, 740);
     expect(shown(pins)).toEqual(['ucc', 'weldon']);
   });
 
   test('on a phone, only those above the sheet, and more as it goes down', () => {
     const { anchors, pins } = setup();
     anchors.setRim([], 333);
-    placePins(places, pins, anchors, null, 390, 740);
+    placePins(places, pins, anchors, 390, 740);
     expect(shown(pins)).toEqual(['ucc']);
     anchors.setRim([], 600);
-    placePins(places, pins, anchors, null, 390, 740);
+    placePins(places, pins, anchors, 390, 740);
     expect(shown(pins)).toEqual(['ucc', 'weldon']);
-  });
-
-  test('leaves the label under a hover preview where it is', () => {
-    const { anchors, pins } = setup();
-    placePins(places, pins, anchors, 'ucc', 390, 740);
-    expect(pins.get('ucc')?.style).toEqual({});
   });
 });
 

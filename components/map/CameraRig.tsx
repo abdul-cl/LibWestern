@@ -312,7 +312,7 @@ export default function CameraRig({ handle, start, bounds, places, floor = null 
     [places, bounds, controls, camera, fitFloor, goHome, setOff],
   );
 
-  useFrame(({ camera }, delta) => {
+  useFrame(({ camera, events }, delta) => {
     const g = glide.current;
     if (!controls) return;
     const flying = g.motion === 'flight';
@@ -332,6 +332,11 @@ export default function CameraRig({ handle, start, bounds, places, floor = null 
       g.motion = 'none';
     }
     controls.update();
+    if (g.motion === 'none') {
+      // The map has moved under a pointer that may have kept still: what is under it now is what it points at.
+      camera.updateMatrixWorld();
+      if ((events.connected as Element | undefined)?.matches(':hover')) events.update?.();
+    }
     invalidate(); // keep going until it lands (controls.update also asks for a frame via onChange; this covers the last one)
   }, -1); // with the controls' own update: the camera has moved before the anchors are read (priority 0)
 

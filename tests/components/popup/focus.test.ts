@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { type FocusTrail, leavePopup, notePin, takeFocus } from '@/components/popup/usePopupFocus';
+import { type FocusTrail, leavePopup, noteOpener, takeFocus } from '@/components/popup/usePopupFocus';
 
 /** The few parts of the DOM the focus rules use. `keyboard`: the last input came from it, so focus is drawn. */
 class Page {
@@ -61,7 +61,7 @@ function scene() {
       title,
       /** Something to press inside the popup. */
       row,
-      pin: () => notePin(trail, html(popup)),
+      open: () => noteOpener(trail, html(popup)),
       show: () => takeFocus(trail, html(popup), html(title)),
       /** React takes it away: first its effects are undone, then its elements go, and focus inside goes with them. */
       remove: () => {
@@ -88,7 +88,7 @@ describe('opening', () => {
   test('from the keyboard: focus moves to the title, and closing gives it back to the pill', async () => {
     const s = scene();
     s.pill.focus();
-    s.pin();
+    s.open();
     s.show();
     expect(s.page.activeElement).toBe(s.title);
     await s.shut();
@@ -99,14 +99,14 @@ describe('opening', () => {
     const s = scene();
     s.page.keyboard = false;
     s.pill.focus();
-    s.pin();
+    s.open();
     s.show();
     expect(s.page.activeElement).toBe(s.pill);
   });
 
   test('by clicking the building itself, with nothing focused: nothing is', () => {
     const s = scene();
-    s.pin();
+    s.open();
     s.show();
     expect(s.page.activeElement).toBe(s.page.body);
   });
@@ -114,7 +114,7 @@ describe('opening', () => {
   test('focus moves in once: later updates leave the reader where they are', () => {
     const s = scene();
     s.pill.focus();
-    s.pin();
+    s.open();
     s.show();
     s.row.focus();
     s.show();
@@ -126,7 +126,7 @@ describe('after a glide from an edge pointer, which hides once its building is i
   test('focus was lost with it: it still moves in, and comes back to the pill', async () => {
     const s = scene();
     s.pointer.focus();
-    s.pin();
+    s.open();
     s.pointer.hide();
     s.show();
     expect(s.page.activeElement).toBe(s.title);
@@ -137,7 +137,7 @@ describe('after a glide from an edge pointer, which hides once its building is i
   test('focus was handed to the pill: the same', async () => {
     const s = scene();
     s.pointer.focus();
-    s.pin();
+    s.open();
     s.pointer.hide();
     s.pill.focus();
     s.show();
@@ -149,7 +149,7 @@ describe('after a glide from an edge pointer, which hides once its building is i
   test('the pointer is still there: it gets focus back', async () => {
     const s = scene();
     s.pointer.focus();
-    s.pin();
+    s.open();
     s.show();
     await s.shut();
     expect(s.page.activeElement).toBe(s.pointer);
@@ -159,7 +159,7 @@ describe('after a glide from an edge pointer, which hides once its building is i
     const s = scene();
     s.page.keyboard = false;
     s.pointer.focus();
-    s.pin();
+    s.open();
     s.pointer.hide();
     s.show();
     expect(s.page.activeElement).toBe(s.page.body);
@@ -168,7 +168,7 @@ describe('after a glide from an edge pointer, which hides once its building is i
   test('the reader has gone up to the top bar meanwhile: they stay there', () => {
     const s = scene();
     s.pointer.focus();
-    s.pin();
+    s.open();
     s.time.focus();
     s.show();
     expect(s.page.activeElement).toBe(s.time);
@@ -177,7 +177,7 @@ describe('after a glide from an edge pointer, which hides once its building is i
   test('a tap has taken over from the keyboard meanwhile: focus stays put', () => {
     const s = scene();
     s.pointer.focus();
-    s.pin();
+    s.open();
     s.page.keyboard = false;
     s.pill.focus();
     s.show();
@@ -188,19 +188,9 @@ describe('after a glide from an edge pointer, which hides once its building is i
 describe('closing', () => {
   test('a popup opened with the mouse and then used gives focus to the pill, not to nothing', async () => {
     const s = scene();
-    s.pin();
+    s.open();
     s.show();
     s.row.focus();
-    await s.shut();
-    expect(s.page.activeElement).toBe(s.pill);
-  });
-
-  test('a press inside a preview pins it: what was pressed is not taken for the opener', async () => {
-    const s = scene();
-    s.row.focus();
-    s.pin();
-    s.show();
-    expect(s.page.activeElement).toBe(s.row);
     await s.shut();
     expect(s.page.activeElement).toBe(s.pill);
   });
@@ -208,7 +198,7 @@ describe('closing', () => {
   test('focus elsewhere is left alone', async () => {
     const s = scene();
     s.pill.focus();
-    s.pin();
+    s.open();
     s.show();
     s.time.focus();
     await s.shut();
@@ -218,7 +208,7 @@ describe('closing', () => {
   test('so is focus that something else takes as the popup goes', async () => {
     const s = scene();
     s.pill.focus();
-    s.pin();
+    s.open();
     s.show();
     s.remove();
     s.time.focus();
@@ -229,7 +219,7 @@ describe('closing', () => {
   test('with everything it could go back to gone, it does not fail', async () => {
     const s = scene();
     s.pill.focus();
-    s.pin();
+    s.open();
     s.show();
     s.pill.hidden = true;
     await s.shut();
@@ -242,13 +232,13 @@ describe('a place picked inside the popup, whose own popup replaces this one', (
   function pick(keyboard: boolean) {
     const s = scene();
     s.pill.focus();
-    s.pin();
+    s.open();
     s.show();
     s.page.keyboard = keyboard;
     s.row.focus();
     const taylor = s.place();
     s.remove();
-    taylor.pin();
+    taylor.open();
     return { s, taylor };
   }
 
@@ -279,7 +269,7 @@ describe('a place picked inside the popup, whose own popup replaces this one', (
     s.page.activeElement = s.page.body;
     s.page.keyboard = false;
     const law = s.place();
-    law.pin();
+    law.open();
     law.show();
     expect(s.page.activeElement).toBe(s.page.body);
   });

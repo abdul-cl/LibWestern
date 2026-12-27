@@ -8,13 +8,14 @@ import { partToShow, toWorld } from '@/lib/floors/plan';
 import type { XY } from '@/lib/floors/types';
 import type { AnchorStore } from '@/lib/map/anchors';
 import type { BuildingSummary } from '@/lib/map/buildings';
+import { fullName } from '@/lib/map/markers';
 import { THEME } from '@/lib/map/theme';
 import type { CampusData } from '@/lib/map/types';
 import { useCoarsePointer } from '@/lib/map/useCoarsePointer';
 import { HALF_MAP_Y } from '@/lib/mobile/layout';
 import { renderBudget } from '@/lib/mobile/render';
 import { useSheetBeside } from '@/lib/mobile/usePhoneLayout';
-import AnchorTracker, { pillCover } from './AnchorTracker';
+import AnchorTracker from './AnchorTracker';
 import CameraRig, { CameraControls, type CampusHandle, type FloorShot, useOpeningView } from './CameraRig';
 import EdgePointers from './EdgePointers';
 import FloorLayer from './floor/FloorLayer';
@@ -24,6 +25,7 @@ import type { FloorScene } from './floor/scene';
 import type { TagBoard } from './floor/tagBoard';
 import Fog from './Fog';
 import Ground from './Ground';
+import HoverName from './HoverName';
 import type { SpotMotion } from './motion';
 import SceneryBuildings from './SceneryBuildings';
 import { stageEvents, useSceneRouter } from './sceneEvents';
@@ -40,17 +42,11 @@ export interface CampusCanvasProps {
   summaries: Map<string, BuildingSummary>;
   /** Filled every frame with each study building's screen anchor; the pills, the popup and edge pointers follow it. */
   anchors: AnchorStore;
-  /** The building under the pointer: it lightens. */
+  /** The building under the pointer: it lightens, and its label gives its full name. */
   hoveredId: string | null;
-  /** The building whose popup is open: its floors come apart and its pill steps aside for the popup. */
+  /** The building whose popup is open: its floors come apart, and its label steps aside for the popup. */
   selectedId: string | null;
-  /**
-   * That popup is pinned (a click or tap), not a hover preview: the building gets the chosen one's outline. A preview's
-   * pill stays where it was, still taking the pointer, so a pointer resting on it keeps the preview open; a pinned
-   * popup's pill follows its building out of sight and lets the pointer through to the map.
-   */
-  pinned: boolean;
-  /** The phone layout: a lighter render budget, and no popup, so no pill is covered and none is held. */
+  /** The phone layout: a lighter render budget, and no popup for a label to step aside for. */
   phone: boolean;
   onHover(id: string | null): void;
   /** A click or tap on a building or its pill (`touch`: by a finger), or on empty map (null). */
@@ -62,7 +58,7 @@ export interface CampusCanvasProps {
   focus: FloorFocus;
   /** Which floor of the open building is pointed at. Null: its floors cannot be opened. */
   floors: FloorFocus | null;
-  /** A floor of the chosen building was clicked or tapped: open it. */
+  /** A floor of the open building was clicked or tapped: open it. */
   onFloor(id: string, floor: string): void;
   /** A tap beside the open floor: close it. */
   onLeaveFloor(): void;
@@ -74,7 +70,7 @@ const CANVAS_STYLE: CSSProperties = { position: 'absolute', inset: 0 };
 
 /** The 3D campus: ground, scenery, spot buildings with floor stacks and markers, lights and the map camera. */
 export default function CampusCanvas(props: CampusCanvasProps) {
-  const { campus, summaries, anchors, hoveredId, selectedId, pinned, phone, onHover, onSelect, onGoTo, floor, focus, floors, onFloor, onLeaveFloor, ref } = props;
+  const { campus, summaries, anchors, hoveredId, selectedId, phone, onHover, onSelect, onGoTo, floor, focus, floors, onFloor, onLeaveFloor, ref } = props;
   // On a phone held upright the half-open sheet hides the middle of the map, so the campus opens in the part above it.
   const beside = useSheetBeside();
   const { start, camera, target } = useOpeningView(campus.bounds, phone && !beside ? HALF_MAP_Y : 0.5);
@@ -98,7 +94,8 @@ export default function CampusCanvas(props: CampusCanvasProps) {
   const coarse = useCoarsePointer();
   const stage = useRef<HTMLDivElement>(null);
   const budget = renderBudget(phone);
-  const cover = pillCover(pinned, phone);
+  // An open floor or popup says whose it is.
+  const namedId = floor || hoveredId === selectedId ? null : hoveredId;
   useCursor(hoveredId !== null);
 
   return (
@@ -129,13 +126,12 @@ export default function CampusCanvas(props: CampusCanvasProps) {
           summaries={summaries}
           hoveredId={hoveredId}
           openId={selectedId}
-          chosenId={pinned ? selectedId : null}
           handlers={router.handlers}
           motions={motions}
           floors={floors}
         />
         <FloorLayer scene={floor} ready={floors !== null} focus={focus} board={board} heightOf={heightOf} tap={router.tap} onLeave={onLeaveFloor} />
-        <AnchorTracker places={places} motions={motions} pins={pins} anchors={anchors} openId={selectedId} cover={cover} />
+        <AnchorTracker places={places} motions={motions} pins={pins} anchors={anchors} openId={selectedId} phone={phone} />
       </Canvas>
       {/* Above the canvas and the edge pointers. Pills take pointer events but let gestures through (see useTap). */}
       <div className="spot-markers">
@@ -144,9 +140,9 @@ export default function CampusCanvas(props: CampusCanvasProps) {
             key={key}
             id={id}
             label={label}
-            active={hoveredId === id || selectedId === id}
+            named={namedId === id}
             open={selectedId === id}
-            covered={selectedId === id ? cover : null}
+            covered={selectedId === id && !phone}
             handlers={router.handlers}
             pins={pins}
           />
@@ -154,6 +150,7 @@ export default function CampusCanvas(props: CampusCanvasProps) {
       </div>
       {/* Chips pointing to study buildings that are out of view, under the pills; also part of the gesture surface. */}
       <EdgePointers phone={phone} anchors={anchors} labels={labels} onGo={onGoTo} onOver={router.chipOver} />
+      {namedId ? <HoverName id={namedId} name={fullName(namedId, summaries.get(namedId))} anchors={anchors} /> : null}
     </div>
     {floor ? <FloorTags key={floor.key} scene={floor} focus={focus} board={board} /> : null}
     </>

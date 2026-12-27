@@ -5,7 +5,7 @@ import { moveFocus } from '@/lib/moveFocus';
 
 /** What an open popup remembers, to put keyboard focus back where it came from. */
 export interface FocusTrail {
-  /** What had focus when the popup was pinned. */
+  /** What had focus when the popup opened. */
   opener: HTMLElement | null;
   /** The building's own pill, for when the opener is gone: an edge pointer hides once its building is in view. */
   pill: HTMLElement | null;
@@ -22,8 +22,8 @@ const isLoose = (doc: Document): boolean => doc.activeElement === null || doc.ac
  */
 let leaving: { drawn: boolean } | null = null;
 
-/** The popup is being pinned: notes what has focus. If the browser draws that focus, the keyboard did the pinning. */
-export function notePin(trail: FocusTrail, popup: HTMLElement): void {
+/** The popup is opening: notes what has focus. If the browser draws that focus, it was opened from the keyboard. */
+export function noteOpener(trail: FocusTrail, popup: HTMLElement): void {
   const doc = popup.ownerDocument;
   const active = doc.activeElement as HTMLElement | null;
   if (popup.contains(active)) return;
@@ -86,23 +86,20 @@ export function useFocusBack(popupRef: RefObject<HTMLElement | null>, away: bool
  * soon as it shows; opened with a mouse or a finger, it leaves focus alone. Focus that is inside when it closes goes
  * back to the pill or edge pointer that opened it, or on to the popup that takes its place.
  */
-export function usePopupFocus(popupRef: RefObject<HTMLElement | null>, titleRef: RefObject<HTMLElement | null>, pinned: boolean, shown: boolean): void {
+export function usePopupFocus(popupRef: RefObject<HTMLElement | null>, titleRef: RefObject<HTMLElement | null>, shown: boolean): void {
   const trail = useRef<FocusTrail>({ opener: null, pill: null, pending: false });
 
   useLayoutEffect(() => {
     const el = popupRef.current;
     const kept = trail.current;
     kept.pill = document.querySelector<HTMLElement>('.spot-pin.is-open button');
+    if (el) noteOpener(kept, el);
     return () => {
       if (el) leavePopup(kept, el);
     };
   }, [popupRef]);
 
   useLayoutEffect(() => {
-    if (pinned && popupRef.current) notePin(trail.current, popupRef.current);
-  }, [popupRef, pinned]);
-
-  useLayoutEffect(() => {
-    if (pinned && shown && popupRef.current && titleRef.current) takeFocus(trail.current, popupRef.current, titleRef.current);
-  }, [popupRef, titleRef, pinned, shown]);
+    if (shown && popupRef.current && titleRef.current) takeFocus(trail.current, popupRef.current, titleRef.current);
+  }, [popupRef, titleRef, shown]);
 }

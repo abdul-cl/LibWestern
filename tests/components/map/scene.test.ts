@@ -53,7 +53,6 @@ interface View {
   summaries: Map<string, BuildingSummary>;
   hoveredId: string | null;
   openId: string | null;
-  chosenId: string | null;
   shadowMapSize: number;
 }
 
@@ -63,7 +62,7 @@ const onFloor = vi.fn();
 const floors = createFloorFocus();
 const motions = { current: new Map<string, SpotMotion>() };
 
-function Scene({ summaries, hoveredId, openId, chosenId, shadowMapSize }: View) {
+function Scene({ summaries, hoveredId, openId, shadowMapSize }: View) {
   const { spots } = useStudyBuildings(CAMPUS, summaries);
   const router = useSceneRouter({ onHover, onSelect, onFloor });
   return createElement(
@@ -72,11 +71,11 @@ function Scene({ summaries, hoveredId, openId, chosenId, shadowMapSize }: View) 
     createElement(Sun, { shadowMapSize }),
     createElement(Ground, { campus: CAMPUS, onClick: router.groundClick }),
     createElement(SceneryBuildings, { buildings: CAMPUS.buildings, bounds: CAMPUS.bounds, onClick: router.groundClick }),
-    createElement(StudyBuildings, { spots, summaries, hoveredId, openId, chosenId, handlers: router.handlers, motions, floors }),
+    createElement(StudyBuildings, { spots, summaries, hoveredId, openId, handlers: router.handlers, motions, floors }),
   );
 }
 
-const mount = (first: Partial<View> = {}) => openStage<View>(Scene, { summaries: SUMMARIES, hoveredId: null, openId: null, chosenId: null, shadowMapSize: 4096, ...first });
+const mount = (first: Partial<View> = {}) => openStage<View>(Scene, { summaries: SUMMARIES, hoveredId: null, openId: null, shadowMapSize: 4096, ...first });
 
 type Board = THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial | THREE.MeshLambertMaterial[]>;
 
@@ -107,14 +106,14 @@ describe('shadows', () => {
 
     await show({ hoveredId: 'weldon' });
     expect(frames(60)).toBe(0);
-    await show({ openId: 'weldon', chosenId: 'weldon' });
+    await show({ openId: 'weldon' });
     expect(frames(60)).toBeGreaterThan(5); // floors coming apart
     expect(frames(60)).toBe(0);
-    await show({ hoveredId: null, openId: null, chosenId: null });
+    await show({ hoveredId: null, openId: null });
     expect(frames(60)).toBeGreaterThan(5);
     expect(frames(60)).toBe(0);
 
-    await show({ openId: 'law', chosenId: 'law' }); // one floor: only its colour and outline change
+    await show({ openId: 'law' }); // one floor: only its colour and outline change
     expect(frames(60)).toBe(0);
     await show({ shadowMapSize: 2048 });
     expect(frames(60)).toBe(1);
@@ -177,7 +176,7 @@ describe('study buildings', () => {
     expect(explode()).toBe(0);
   });
 
-  test('only the chosen one has its outline on the ground', async () => {
+  test('only the open one has its outline on the ground', async () => {
     const { state, show, frames } = await mount();
     const outlines = () => {
       let shown = 0;
@@ -187,13 +186,13 @@ describe('study buildings', () => {
       return shown;
     };
     expect(outlines()).toBe(0);
-    await show({ hoveredId: 'weldon', openId: 'weldon' }); // a hover preview
+    await show({ hoveredId: 'weldon' });
     frames(60);
     expect(outlines()).toBe(0);
-    await show({ chosenId: 'weldon' });
+    await show({ openId: 'weldon' });
     frames(60);
     expect(outlines()).toBe(1);
-    await show({ hoveredId: null, openId: null, chosenId: null });
+    await show({ hoveredId: null, openId: null });
     frames(60);
     expect(outlines()).toBe(0);
   });
@@ -260,8 +259,8 @@ describe('pointing at the floors of a building', () => {
   // On the south face, towards the camera, half way up each floor with the floors apart (12 m in three, SLAB_GAP between).
   const face = (i: number): [number, number, number] => [-20, 2 + i * (4 + SLAB_GAP), 30];
 
-  test('once it is chosen, the one under the pointer lights up, and a click opens it', async () => {
-    const { point, click, frames } = await mount({ openId: 'weldon', chosenId: 'weldon' });
+  test('once it is open, the one under the pointer lights up, and a click opens it', async () => {
+    const { point, click, frames } = await mount({ openId: 'weldon' });
     frames(60);
     for (const i of [0, 1, 2]) {
       point('pointermove', ...face(i));
@@ -274,18 +273,27 @@ describe('pointing at the floors of a building', () => {
     expect(floors.pointed()).toBeNull();
   });
 
-  test('before that, a click anywhere on it chooses it', async () => {
-    const { point, click, frames } = await mount({ hoveredId: 'weldon', openId: 'weldon' }); // a hover preview
+  test('before that they stay together under the pointer, and a click anywhere on it opens the building', async () => {
+    const { point, click, frames } = await mount({ hoveredId: 'weldon' });
     frames(60);
-    point('pointermove', ...face(1));
+    expect(motions.current.get('weldon')!.explode).toBe(0);
+    point('pointermove', -20, 6, 30);
     expect(floors.pointed()).toBeNull();
-    click(...face(1));
+    click(-20, 6, 30);
     expect(onSelect).toHaveBeenLastCalledWith('weldon', false);
     expect(onFloor).not.toHaveBeenCalled();
   });
 
+  test('the second half of the double click that opened the building opens no floor', async () => {
+    const { click, frames } = await mount({ openId: 'weldon' });
+    frames(60);
+    click(...face(1), 'mouse', 2);
+    expect(onFloor).not.toHaveBeenCalled();
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
   test('a finger opens a floor too, but lights nothing up', async () => {
-    const { point, click, frames } = await mount({ openId: 'weldon', chosenId: 'weldon' });
+    const { point, click, frames } = await mount({ openId: 'weldon' });
     frames(60);
     point('pointermove', ...face(1), 'touch');
     expect(floors.pointed()).toBeNull();
@@ -294,7 +302,7 @@ describe('pointing at the floors of a building', () => {
   });
 
   test('one that is pointed at in the list lights up on the building, and the others hold back', async () => {
-    const { state, frames } = await mount({ openId: 'weldon', chosenId: 'weldon' });
+    const { state, frames } = await mount({ openId: 'weldon' });
     frames(60);
     const light = () => boards(state(), 0).map(b => materials([b]).at(-1)!.color).map(c => c.r + c.g + c.b);
     const before = light();

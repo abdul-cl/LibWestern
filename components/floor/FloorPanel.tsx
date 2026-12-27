@@ -20,14 +20,12 @@ interface Props {
   ref: RefObject<HTMLElement | null>;
 }
 
-const ignore = () => {};
-
 /** On the desktop layout, what goes with an open floor's plan, down the left of the map. */
 export default function FloorPanel({ view, focus, viewsAt, onFloor, onBack, onAt, ref }: Props) {
   const title = useRef<HTMLHeadingElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const titleId = useId();
-  useShield(ref, ignore);
+  useShield(ref);
   useUnfolding(scroller);
   // The list it was opened from is gone: focus goes on to the floor's name.
   useEffect(() => moveFocus(title.current), []);

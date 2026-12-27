@@ -78,16 +78,17 @@ export async function openStage<P extends object>(Scene: FunctionComponent<P>, f
     return shadowDraws - before;
   };
   /** Sends the canvas a pointer event at the place where a point of the campus is on screen. */
-  const point = (type: string, x: number, y: number, z: number, pointerType = 'mouse') => {
+  const point = (type: string, x: number, y: number, z: number, pointerType = 'mouse', detail = 0) => {
     const at = new THREE.Vector3(x, y, z).project(state.camera);
     const clientX = ((at.x + 1) / 2) * SIZE.width;
     const clientY = ((1 - at.y) / 2) * SIZE.height;
-    canvas.dispatchEvent(Object.assign(new Event(type), { clientX, clientY, offsetX: clientX, offsetY: clientY, pointerId: 1, pointerType, buttons: 0 }));
+    canvas.dispatchEvent(Object.assign(new Event(type), { clientX, clientY, offsetX: clientX, offsetY: clientY, pointerId: 1, pointerType, buttons: 0, detail }));
   };
-  const click = (x: number, y: number, z: number, pointerType = 'mouse') => {
+  /** `nth`: 2 for the second click of a double click. */
+  const click = (x: number, y: number, z: number, pointerType = 'mouse', nth = 1) => {
     point('pointerdown', x, y, z, pointerType);
     point('pointerup', x, y, z, pointerType);
-    point('click', x, y, z, pointerType);
+    point('click', x, y, z, pointerType, nth);
   };
   frames(1);
   return { canvas, compile, state: () => state, show, frames, point, click, close: () => unmount() };

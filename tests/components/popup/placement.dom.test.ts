@@ -33,7 +33,7 @@ function layout() {
   vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(748);
 }
 
-/** Weldon's popup, open and pinned, with its building's box at (x, y). It is 160 x 120. */
+/** Weldon's popup, open, with its building's box at (x, y). It is 160 x 120. */
 function open(x: number, y: number, framed = true) {
   layout();
   const anchors = createAnchorStore();
@@ -53,16 +53,13 @@ function open(x: number, y: number, framed = true) {
       at: '2027-01-12T14:00',
       loading: false,
       error: null,
-      pinned: true,
       coarse: false,
       glideTo: null,
+      pointed: false,
       away: false,
       doors: null,
       anchors,
       onClose: noop,
-      onPointerEnter: noop,
-      onPointerLeave: noop,
-      onPress: noop,
     }),
   );
   const popup = container.querySelector<HTMLElement>('.popup')!;

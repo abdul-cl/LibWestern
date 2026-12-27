@@ -4,20 +4,15 @@ import { act, renderHook } from '@testing-library/react';
 import { useRef } from 'react';
 import { describe, expect, test, vi } from 'vitest';
 import type { PhoneSheetHandle, SheetMark } from '@/components/mobile/PhoneSheet';
-import { usePopupState } from '@/components/popup/usePopupState';
 import { usePlaceActions } from '@/components/shell/usePlaceActions';
 import { createAnchorStore } from '@/lib/map/anchors';
 import { type SheetState, sheetStops } from '@/lib/mobile/layout';
 
 const anchors = createAnchorStore();
 
-/** The actions as MapApp wires them to the popup. */
 function useActions(phone: boolean) {
-  const [popup, send] = usePopupState();
   const browser = useRef(null);
-  const openId = popup.mode === 'closed' ? null : popup.id;
-  const pinnedId = popup.mode === 'pinned' ? openId : null;
-  return { ...usePlaceActions({ phone, popup, openId, pinnedId, anchors, browser, send }), pinnedId, send };
+  return usePlaceActions({ phone, anchors, browser });
 }
 
 /** The phone's actions, with a sheet that has the list at `list`. */
@@ -29,7 +24,7 @@ function onPhone(list: SheetMark) {
     state: () => at,
     stops: () => sheetStops(760),
     scrollToTop: () => {},
-    mark: vi.fn(() => (result.current.pinnedId === null ? { ...list, stop: at } : { stop: at, top: 1 })),
+    mark: vi.fn(() => (result.current.openId === null ? { ...list, stop: at } : { stop: at, top: 1 })),
     returnTo: vi.fn((mark: SheetMark) => void (at = mark.stop)),
   } satisfies PhoneSheetHandle;
   result.current.sheet.current = sheet;
@@ -72,7 +67,7 @@ describe('the wordmark on a phone', () => {
     phone.act(a => a.choosePlace('weldon'));
     phone.snapTo('full');
     phone.act(a => a.goHome());
-    phone.act(a => expect(a.pinnedId).toBeNull());
+    phone.act(a => expect(a.openId).toBeNull());
     expect(phone.returnTo).not.toHaveBeenCalled();
     expect(phone.state()).toBe('half');
   });
@@ -88,7 +83,7 @@ describe('a building clicked with a mouse', () => {
     vi.spyOn(area, 'clientWidth', 'get').mockReturnValue(width);
     result.current.mapArea.current = area;
     act(() => result.current[how]('weldon', touch));
-    expect(result.current.pinnedId).toBe('weldon');
+    expect(result.current.openId).toBe('weldon');
     return result.current.glideTo;
   }
 
@@ -127,8 +122,31 @@ describe('the camera glide a popup waits for', () => {
     act(() => result.current.onGoTo('weldon', false));
     expect(result.current.glideTo).toBe(0.5);
     act(() => result.current.closePlace());
-    act(() => result.current.send({ type: 'pin', id: 'weldon' }));
-    expect(result.current.pinnedId).toBe('weldon');
+    act(() => result.current.holdPlace('weldon'));
+    expect(result.current.openId).toBe('weldon');
     expect(result.current.glideTo).toBeNull();
+  });
+});
+
+describe('the pointer on a building', () => {
+  test('is known, and opens nothing', () => {
+    const { result } = renderHook(() => useActions(false));
+    act(() => result.current.onHover('weldon'));
+    expect([result.current.hoveredId, result.current.openId]).toEqual(['weldon', null]);
+    act(() => result.current.onHover(null));
+    expect(result.current.hoveredId).toBeNull();
+  });
+
+  test('leaves the open one open', () => {
+    const { result } = renderHook(() => useActions(false));
+    act(() => result.current.onSelect('weldon', false));
+    act(() => result.current.onHover('taylor'));
+    expect([result.current.hoveredId, result.current.openId]).toEqual(['taylor', 'weldon']);
+  });
+
+  test('means nothing on a phone, where none could leave', () => {
+    const { result } = renderHook(() => useActions(true));
+    act(() => result.current.onHover('weldon'));
+    expect(result.current.hoveredId).toBeNull();
   });
 });

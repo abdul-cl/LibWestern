@@ -11,10 +11,9 @@ import SpotBuilding, { type SpotHandlers, type SpotMotions } from './SpotBuildin
 interface Props {
   spots: readonly { id: string; building: CampusBuilding }[];
   summaries: ReadonlyMap<string, BuildingSummary>;
-  /** The building under the pointer, the one whose popup is open, and that one again if the popup is pinned. */
+  /** The building under the pointer, and the one whose popup is open. */
   hoveredId: string | null;
   openId: string | null;
-  chosenId: string | null;
   handlers: SpotHandlers;
   motions: SpotMotions;
   /** Which floor of the open building is pointed at. Null: its floors cannot be opened. */
@@ -22,7 +21,7 @@ interface Props {
 }
 
 /** The study buildings, and the one frame callback that moves them. */
-export default function StudyBuildings({ spots, summaries, hoveredId, openId, chosenId, handlers, motions, floors }: Props) {
+export default function StudyBuildings({ spots, summaries, hoveredId, openId, handlers, motions, floors }: Props) {
   const [movers] = useState(createMovers);
   // Before the anchors are read (priority 0), so the pills ride along.
   useFrame((state, delta) => {
@@ -36,7 +35,6 @@ export default function StudyBuildings({ spots, summaries, hoveredId, openId, ch
       summary={summaries.get(id)}
       hovered={hoveredId === id}
       open={openId === id}
-      chosen={chosenId === id}
       handlers={handlers}
       motions={motions}
       movers={movers}

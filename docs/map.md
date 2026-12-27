@@ -6,9 +6,9 @@ Notes on the map page for anyone working on it. The [README](../README.md) has t
 
 Study buildings are coloured by seat chance and the rest of campus is plain. A building with several floors is drawn as a stack with a colour for each floor, and the floors move apart while it is open. Its label and headline figure are those of its best open floor.
 
-Resting the pointer on a building or its label opens a popup. At first this is only a preview. Resting on another building switches it, but only after a longer pause, so crossing buildings on the way to the popup doesn't change it, and it closes shortly after the pointer leaves both the building and the popup. A click on the building, its label or the popup keeps it open until you close it with its button, Esc or a click on empty map. The rules are in [`lib/map/popup.ts`](../lib/map/popup.ts).
+Pointing at a building or its label shows its full name and nothing more. A click opens it: its floors move apart and a popup has the rest. The popup closes shortly after the pointer leaves both it and the building, or at once with its button, Esc or a click on empty map. It only closes because the pointer moved away, not because the map or the popup moved from under it, and it stays while the keyboard is in use in it ([`useLeaveToClose.ts`](../components/popup/useLeaveToClose.ts)).
 
-The popup opens above its building, or below it where there is clearly more room, and follows it as the map moves. On a short window with little room on either side, a click also brings the building lower on the screen. A section that opens past the popup's edge scrolls into view. If the building goes out of view, the popup waits at the edge of the map. Scrolling or dragging inside the popup never moves the map.
+The popup opens to the left or right of its building, whichever side has more room, clear of all its floors, and follows it as the map moves ([`lib/map/popup.ts`](../lib/map/popup.ts)). A window too narrow for that has it above or below instead, and if there is little room there either, a click also brings the building lower on the screen. A section that opens past the popup's edge scrolls into view. If the building goes out of view, the popup waits at the edge of the map. Scrolling or dragging inside the popup never moves the map.
 
 Below the hours and the seat chance, the popup has sections that open and close: Floors (if there are several), Study rooms (at the three libraries that have them), Best time today (or the day you're looking at), What this is based on, Try instead and Good to know. Floors starts open. Choosing a place under Try instead takes the map there and opens it. Choosing a floor opens its plan ([below](#a-floor-up-close)), and a building that is all on one floor has a line with that floor's name for it.
 
@@ -16,7 +16,7 @@ Dragging moves the map, dragging with the right button turns it, and the wheel z
 
 ## On a tablet
 
-A touch screen too large for the phone layout gets the desktop one with a few changes. A tap brings the building low on the screen and opens its popup above it, with every section closed. One finger moves the map and two fingers zoom it. The map can't be turned, so a pinch never tilts it by accident.
+A touch screen too large for the phone layout gets the desktop one with a few changes. A tap opens a building's popup with every section closed. Where the screen is too narrow for the popup beside the building, the tap brings the building low first, and the popup opens above it. It stays open until it is closed. One finger moves the map and two fingers zoom it. The map can't be turned, so a pinch never tilts it by accident.
 
 ## On a phone
 
@@ -30,7 +30,7 @@ Phones draw the map at a lower resolution to save battery.
 
 ## A floor up close
 
-Every floor has a plan with a heat map on it: the chance of a free seat within a few steps of each spot. A floor opens from the list of floors, or with a click on it in the open building, so a double-click on a building opens the floor under the pointer.
+Every floor has a plan with a heat map on it: the chance of a free seat within a few steps of each spot. A floor opens from the list of floors, or with a click on it in the open building.
 
 The floor slides out of its building and comes to rest over the campus, which goes dark, while the camera moves to look down on it. Its walls and furniture stand up, and then the colours come on. They stop at walls and come through doors. A panel on the left, or the sheet on a phone, has the floor's own chance, the building's other floors, what the colours mean, the parts of the floor with the best chance first, and the study rooms. A room that can be booked is a block on the plan: green if it is free, orange if it is free within the hour, red if it is booked for longer, and grey while the library is closed. Its line in the list says until when and has a Book now link to the libraries' booking page.
 
@@ -52,7 +52,7 @@ Rooms that a department books itself never have a chance, since nobody can walk 
 
 ## Labels and edge pointers
 
-A label shows the building's name and seat chance, or only the name if it is closed or has no estimate. On phones the name is left out except on the chosen building, so a closed one is only a dot. Labels never cover each other, and on a desktop they also keep clear of the popup, the key, the map credit, Reset view and the note under the top bar. Where there isn't room, the less important ones shrink to a coloured dot. The open building comes first, then the one under the pointer, then the better seat chance, then the larger building ([`lib/map/declutter.ts`](../lib/map/declutter.ts)).
+A label shows the building's name and seat chance, or only the name if it is closed or has no estimate. On phones the name is left out except on the chosen building, so a closed one is only a dot. Labels never cover each other, and on a desktop they also keep clear of the popup, the key, the map credit, Reset view and the note under the top bar. Where there isn't room, the less important ones shrink to a coloured dot. The open building comes first, then one the keyboard is on, then the better seat chance, then the larger building ([`lib/map/declutter.ts`](../lib/map/declutter.ts)).
 
 Every study building out of view has a pointer at the edge of the map, which takes you there and opens it. Pointers that would overlap merge into one that shows how many buildings it stands for and leads to the nearest. Narrow maps have fewer pointers and leave out the names ([`lib/map/edges.ts`](../lib/map/edges.ts)).
 

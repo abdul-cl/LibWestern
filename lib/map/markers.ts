@@ -17,7 +17,7 @@ export interface MarkerLabel {
   chance: number;
   /** Seats in the whole building. */
   seats: number;
-  /** The label read aloud. */
+  /** The label read aloud, with the official name too, which the eye gets on hover. */
   spoken: string;
 }
 
@@ -31,6 +31,9 @@ export function labelName(name: string): string {
   return `${name.slice(0, end > 0 ? end : NAME_MAX)}…`;
 }
 
+/** What the building is officially called. */
+export const fullName = (buildingId: string, summary?: BuildingSummary): string => (summary ?? BUILDINGS.find(b => b.id === buildingId))?.name ?? buildingId;
+
 /** A building's label: live data when there is a summary, else just its catalogue name. */
 export function markerLabel(buildingId: string, summary: BuildingSummary | undefined): MarkerLabel {
   const building = summary ?? BUILDINGS.find(b => b.id === buildingId);
@@ -39,7 +42,7 @@ export function markerLabel(buildingId: string, summary: BuildingSummary | undef
   const chance = keptFor ? null : (summary?.best.percent ?? null);
   const percent = chance === null ? null : `${chance}%`;
   const status = summary ? placeLabel(summary) : 'Unknown';
-  const spoken = keptFor ? `only for ${keptFor.who}` : percent ? `${percent} seat chance` : status === 'Closed' ? 'closed' : 'no seat estimate';
+  const facts = keptFor ? `only for ${keptFor.who}` : percent ? `${percent} seat chance` : status === 'Closed' ? 'closed' : 'no seat estimate';
   return {
     name,
     percent,
@@ -47,6 +50,6 @@ export function markerLabel(buildingId: string, summary: BuildingSummary | undef
     color: statusColor(status),
     chance: chance ?? -1,
     seats: summary?.views.reduce((sum, v) => sum + v.spot.seats, 0) ?? 0,
-    spoken: `${name}, ${spoken}`,
+    spoken: [...new Set([name, building?.name ?? name]), facts].join(', '),
   };
 }
