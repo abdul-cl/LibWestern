@@ -84,7 +84,7 @@ export default function PlaceDetail({ summary, at, loading, error, doors, onPick
   return (
     <div className="pdetail">
       {summary ? (
-        <PlaceSections summary={summary} at={at} floorsOpen doors={doors} onPick={onPick} canPick={canPick} />
+        <PlaceSections summary={summary} at={at} doors={doors} onPick={onPick} canPick={canPick} />
       ) : (
         <p className={`pnote${error ? ' pnote--error' : ''}`} role="status">
           {liveDataNote(loading, error)}

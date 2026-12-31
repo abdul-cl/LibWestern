@@ -2,6 +2,7 @@ import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import BestTimeSection from '@/components/panel/BestTimeSection';
+import { createFloorFocus } from '@/components/floor/focus';
 import FloorsSection from '@/components/panel/FloorsSection';
 import RoomsSection from '@/components/panel/RoomsSection';
 import SpotInfoSection from '@/components/panel/SpotInfoSection';
@@ -69,8 +70,18 @@ const summaryOf = (...views: SpotView[]): BuildingSummary => groupByBuilding(vie
 const summary = summaryOf(ground, fourth, bookable);
 
 describe('Floors', () => {
-  test('top floor first: name, figure, word', () => {
-    expect(read(createElement(FloorsSection, { summary }))).toBe('Floors 4th 98% Lots of space Ground 24% Tight');
+  test('top floor first: name and figure, or a word where there is none', () => {
+    expect(read(createElement(FloorsSection, { summary }))).toBe('Floors 4th 98% Ground 24%');
+    expect(read(createElement(FloorsSection, { summary: summaryOf({ ...ground, estimate: estimate(null) }, fourth) }))).toBe('Floors 4th 98% Ground Closed');
+  });
+  test('as doors to their plans they say in full what they are, and what is behind them', () => {
+    const doors = { focus: createFloorFocus(), open: () => {} };
+    const html = (s: BuildingSummary) => renderToStaticMarkup(createElement(FloorsSection, { summary: s, doors }));
+    expect(html(summary)).toContain('aria-label="4th floor, 98% Lots of space"');
+    expect(html(summary)).toContain('Pick a floor to see where a seat is likely.');
+    const shut = [{ ...ground, estimate: estimate(null) }, { ...fourth, estimate: estimate(null) }];
+    const kept = { ...bookable, spot: { ...bookable.spot, kind: 'informal' as const, floor: '5th', level: 5, onlyFor: 'Law students', access: { programs: ['law' as const] } } };
+    for (const views of [shut, [...shut, kept]]) expect(html(summaryOf(...views))).toContain('Pick a floor to see where the seats are.');
   });
   test('a closed library says it once, not once per floor', () => {
     const shut = summaryOf({ ...ground, estimate: estimate(null) }, { ...fourth, estimate: estimate(null) });
@@ -267,12 +278,13 @@ describe('Good to know', () => {
 });
 
 describe('PlaceSections', () => {
-  test('the titles, in order, with no tags, dots or shouting', () => {
-    const html = renderToStaticMarkup(createElement(PlaceSections, { summary, at: null, floorsOpen: true }));
+  test('the floors, then the titles in order, all closed, with no tags, dots or shouting', () => {
+    const html = renderToStaticMarkup(createElement(PlaceSections, { summary, at: null }));
+    expect(html.indexOf('Floors')).toBeLessThan(html.indexOf('Study rooms'));
     expect([...html.matchAll(/psec__btn"[^>]*><span>([^<]+)</g)].map(m => m[1])).toEqual([
-      'Floors', 'Study rooms', 'Best time today', 'What this is based on', 'Try instead', 'Good to know',
+      'Study rooms', 'Best time today', 'Try instead', 'Good to know', 'What this is based on',
     ]);
     expect(html).not.toContain('·');
-    expect([...html.matchAll(/aria-expanded="true"/g)]).toHaveLength(1);
+    expect(html).not.toContain('aria-expanded="true"');
   });
 });

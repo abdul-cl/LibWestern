@@ -13,8 +13,6 @@ import type { BuildingSummary } from '@/lib/map/buildings';
 interface Props {
   summary: BuildingSummary;
   at: string | null;
-  /** The Floors section starts open. */
-  floorsOpen: boolean;
   /** Opens the plans of its floors. Null or absent: there are none to show. */
   doors?: FloorDoors | null;
   /** Makes Try instead rows open that building. */
@@ -23,21 +21,17 @@ interface Props {
   canPick?: (buildingId: string) => boolean;
 }
 
-/** Everything about an open place below its header, as dropdown sections shared by the desktop popup and the phone sheet. */
-export default function PlaceSections({ summary, at, floorsOpen, doors, onPick, canPick }: Props) {
+/** Everything about an open place below its header: its floors, then dropdown sections. Shared by the desktop popup and the phone sheet. */
+export default function PlaceSections({ summary, at, doors, onPick, canPick }: Props) {
   return (
     <>
-      {summary.multiFloor ? <FloorsSection summary={summary} defaultOpen={floorsOpen} doors={doors} /> : doors ? <PlanLink summary={summary} doors={doors} /> : null}
+      {summary.multiFloor ? <FloorsSection summary={summary} doors={doors} /> : doors ? <PlanLink summary={summary} doors={doors} /> : null}
       <RoomsSection summary={summary} at={at} />
       {/* Of no use to someone for whom there is nothing here. */}
-      {summary.keptFor ? null : (
-        <>
-          <BestTimeSection summary={summary} at={at} />
-          <WhySection summary={summary} />
-        </>
-      )}
+      {summary.keptFor ? null : <BestTimeSection summary={summary} at={at} />}
       <TryInsteadSection summary={summary} at={at} onPick={onPick} canPick={canPick} />
       <SpotInfoSection summary={summary} />
+      {summary.keptFor ? null : <WhySection summary={summary} />}
     </>
   );
 }

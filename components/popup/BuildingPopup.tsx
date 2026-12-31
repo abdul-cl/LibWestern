@@ -79,8 +79,6 @@ interface Props {
   loading: boolean;
   /** Why /api/spots has no data, if it failed. */
   error: string | null;
-  /** Touch screen: no section open at first. */
-  coarse: boolean;
   /**
    * Where a camera glide is taking the building (a fraction of the stage height down), if one is. The popup hides until
    * the building is in place, then opens there.
@@ -101,7 +99,7 @@ interface Props {
 }
 
 /** A card next to a study building: its name, hours and seat chance, then the dropdown sections. */
-export default function BuildingPopup({ buildingId, summary, viewsAt, at, loading, error, coarse, glideTo, pointed, away, doors, anchors, onClose, onPick, canPick }: Props) {
+export default function BuildingPopup({ buildingId, summary, viewsAt, at, loading, error, glideTo, pointed, away, doors, anchors, onClose, onPick, canPick }: Props) {
   const layer = useRef<HTMLDivElement>(null);
   const popup = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
@@ -146,7 +144,7 @@ export default function BuildingPopup({ buildingId, summary, viewsAt, at, loadin
               </header>
               <div ref={body} className="popup__body">
                 {summary ? (
-                  <PlaceSections summary={summary} at={at} floorsOpen={!coarse} doors={doors} onPick={onPick} canPick={canPick} />
+                  <PlaceSections summary={summary} at={at} doors={doors} onPick={onPick} canPick={canPick} />
                 ) : (
                   <p className={`pnote popup__note${error ? ' pnote--error' : ''}`} role="status">
                     {liveDataNote(loading, error)}

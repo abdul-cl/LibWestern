@@ -91,6 +91,10 @@
   min-height: 40px;
 }
 
+.pdetail .psec--floors {
+  padding-inline: 0;
+}
+
 /* A finger's height. */
 .pdetail .floor--door {
   min-height: 44px;

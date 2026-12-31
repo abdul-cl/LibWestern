@@ -53,7 +53,6 @@ function open(x: number, y: number, framed = true) {
       at: '2027-01-12T14:00',
       loading: false,
       error: null,
-      coarse: false,
       glideTo: null,
       pointed: false,
       away: false,
