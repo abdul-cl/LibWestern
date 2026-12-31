@@ -7,7 +7,7 @@ const FRAME = 16;
 /** A map with Weldon at `y` px down it, and a watch on a glide that is about to bring it into place. */
 function map(y: number) {
   const anchors = createAnchorStore();
-  const put = (at: number) => anchors.setAnchor('weldon', { x: 500, y: at, onScreen: true, behind: false });
+  const put = (at: number) => anchors.setAnchor('weldon', { x: 500, y: at, behind: false });
   put(y);
   anchors.flush();
   const settled = vi.fn();

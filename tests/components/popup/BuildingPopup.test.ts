@@ -38,16 +38,13 @@ function render(over: Partial<ComponentProps<typeof BuildingPopup>> = {}): strin
       at: '2026-12-17T10:00',
       loading: false,
       error: null,
-      pinned: true,
       coarse: false,
       glideTo: null,
+      pointed: false,
       away: false,
       doors: null,
       anchors: createAnchorStore(),
       onClose: noop,
-      onPointerEnter: noop,
-      onPointerLeave: noop,
-      onPress: noop,
       ...over,
     }),
   );
@@ -70,6 +67,7 @@ describe('the dialog', () => {
     expect(html).toMatch(new RegExp(`<h2[^>]*id="${id}"[^>]*>D\\.B\\. Weldon Library</h2>`));
     expect(html).toMatch(/<h2[^>]*tabindex="-1"/i);
     expect(html).not.toContain('aria-modal');
+    expect(html).toContain('aria-label="Close"');
   });
 });
 
@@ -130,16 +128,6 @@ describe('the sections', () => {
     const canPick = vi.fn();
     render({ onPick, canPick });
     expect(sections.props).toMatchObject({ onPick, canPick });
-  });
-});
-
-describe('the close button', () => {
-  const hidden = (html: string) => /<button[^>]*class="([^"]*)"[^>]*aria-label="Close"/.exec(html)![1].includes('is-hidden');
-
-  test('shows once pinned, and always on a touch screen, where a preview has no pointer to leave with', () => {
-    expect(hidden(render({ pinned: false }))).toBe(true);
-    expect(hidden(render({ pinned: true }))).toBe(false);
-    expect(hidden(render({ pinned: false, coarse: true }))).toBe(false);
   });
 });
 

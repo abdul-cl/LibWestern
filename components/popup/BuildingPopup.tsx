@@ -5,16 +5,17 @@ import type { FloorDoors } from '@/components/floor/useFloor';
 import { useMinute } from '@/components/panel/useMinute';
 import PlaceSections from '@/components/place/PlaceSections';
 import OnlyFor from '@/components/study/OnlyFor';
-import { BUILDINGS } from '@/data/buildings';
 import { confidenceText } from '@/lib/confidence';
 import type { AnchorStore } from '@/lib/map/anchors';
 import type { BuildingSummary } from '@/lib/map/buildings';
+import { fullName } from '@/lib/map/markers';
 import { hoursLine, liveDataNote } from '@/lib/map/panel';
 import { statusColor } from '@/lib/map/theme';
 import { viewedAt } from '@/lib/map/time';
 import { useUnfolding } from '@/lib/useUnfolding';
 import { useAnchoredPlacement } from './useAnchoredPlacement';
 import { useGliding } from './useGliding';
+import { useLeaveToClose } from './useLeaveToClose';
 import { useFocusBack, usePopupFocus } from './usePopupFocus';
 import { useShield } from './useShield';
 
@@ -78,33 +79,29 @@ interface Props {
   loading: boolean;
   /** Why /api/spots has no data, if it failed. */
   error: string | null;
-  /** Pinned by a click or tap, rather than a hover preview. */
-  pinned: boolean;
-  /** Touch screen: no section open at first, and always a close button. */
+  /** Touch screen: no section open at first. */
   coarse: boolean;
   /**
    * Where a camera glide is taking the building (a fraction of the stage height down), if one is. The popup hides until
    * the building is in place, then opens there.
    */
   glideTo: number | null;
+  /** The pointer is on the building. */
+  pointed: boolean;
   /** One of the building's floors is open: the popup is out of the way until the camera is back from there. */
   away: boolean;
   /** Opens the building's floors. */
   doors: FloorDoors | null;
   anchors: AnchorStore;
   onClose(): void;
-  onPointerEnter(): void;
-  onPointerLeave(): void;
-  /** A press anywhere in the popup: it should stay open (a pin). */
-  onPress(): void;
   /** Makes Try instead rows open that building, whose popup then takes this one's place. */
   onPick?: (buildingId: string) => void;
   /** Which buildings Try instead may open (the ones on the map). */
   canPick?: (buildingId: string) => boolean;
 }
 
-/** A card beside a study building: its name, hours and seat chance, then the dropdown sections. */
-export default function BuildingPopup({ buildingId, summary, viewsAt, at, loading, error, pinned, coarse, glideTo, away, doors, anchors, onClose, onPointerEnter, onPointerLeave, onPress, onPick, canPick }: Props) {
+/** A card next to a study building: its name, hours and seat chance, then the dropdown sections. */
+export default function BuildingPopup({ buildingId, summary, viewsAt, at, loading, error, coarse, glideTo, pointed, away, doors, anchors, onClose, onPick, canPick }: Props) {
   const layer = useRef<HTMLDivElement>(null);
   const popup = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
@@ -115,12 +112,12 @@ export default function BuildingPopup({ buildingId, summary, viewsAt, at, loadin
   const titleId = useId();
   const gliding = useGliding(anchors, buildingId, glideTo, away);
   useAnchoredPlacement({ layerRef: layer, popupRef: popup, headRef: head, bodyRef: body }, anchors, buildingId, !gliding);
-  useShield(card, onPress);
+  useShield(card);
   useUnfolding(scroller);
-  usePopupFocus(popup, title, pinned, !gliding);
+  usePopupFocus(popup, title, !gliding);
   useFocusBack(popup, away, !gliding);
+  useLeaveToClose({ layerRef: layer, popupRef: popup }, anchors, buildingId, { shown: !gliding, pointed }, onClose);
 
-  const name = summary?.name ?? BUILDINGS.find(b => b.id === buildingId)?.name ?? buildingId;
   return (
     <PopupLayer ref={layer}>
       {/* Positioned by useAnchoredPlacement (transform, max-height, data-side, data-tail, data-tight and two variables). */}
@@ -131,22 +128,15 @@ export default function BuildingPopup({ buildingId, summary, viewsAt, at, loadin
           role="dialog"
           aria-labelledby={titleId}
           data-testid="popup"
-          onPointerEnter={e => {
-            if (e.pointerType !== 'touch') onPointerEnter();
-          }}
-          onPointerLeave={e => {
-            if (e.pointerType !== 'touch') onPointerLeave();
-          }}
         >
           <div ref={scroller} className="popup__card">
             <div className="popup__contents">
               <header ref={head} className="popup__head">
                 <div className="popup__titlerow">
                   <h2 ref={title} id={titleId} className="popup__title" tabIndex={-1}>
-                    {name}
+                    {fullName(buildingId, summary)}
                   </h2>
-                  {/* Always laid out, so pinning a preview (which shows it) never shifts the content under the pointer. */}
-                  <button type="button" className={coarse || pinned ? 'popup__close' : 'popup__close is-hidden'} onClick={onClose} aria-label="Close">
+                  <button type="button" className="popup__close" onClick={onClose} aria-label="Close">
                     <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
                       <path d="m2 2 8 8M10 2l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
                     </svg>

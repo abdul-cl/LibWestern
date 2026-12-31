@@ -17,6 +17,9 @@ interface SceneProps {
   ref?: Ref<unknown>;
 }
 
+/** Hears of the map being sent back to the opening view. */
+export const sceneHome = vi.fn();
+
 const button = (name: string, onClick: () => void) => createElement('button', { key: name, type: 'button', onClick }, name);
 
 /**
@@ -24,7 +27,7 @@ const button = (name: string, onClick: () => void) => createElement('button', { 
  * click on that floor of the open building, and with a floor open, one for the map around it.
  */
 export function Scene({ summaries, onSelect, floor, onFloor, onLeaveFloor, ref }: SceneProps) {
-  useImperativeHandle(ref, () => ({ focusBuilding() {}, resetView() {}, refitFloor() {} }), []);
+  useImperativeHandle(ref, () => ({ focusBuilding() {}, resetView() {}, goHome: sceneHome, refitFloor() {} }), []);
   return createElement(
     'div',
     { 'data-testid': 'scene', 'data-shows': floor?.key },

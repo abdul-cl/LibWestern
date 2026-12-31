@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFloor } from '@/components/floor/useFloor';
 import { useFreeArea } from '@/components/floor/useFreeArea';
 import type { PlaceBrowserHandle } from '@/components/mobile/PlaceBrowser';
-import { usePopupState } from '@/components/popup/usePopupState';
 import DesktopShell from '@/components/shell/DesktopShell';
 import MapArea from '@/components/shell/MapArea';
 import PhoneShell from '@/components/shell/PhoneShell';
@@ -32,7 +31,6 @@ export default function MapApp() {
   const me = useMe();
   const spots = useSpots(at, me);
   const [anchors] = useState(createAnchorStore);
-  const [popup, send] = usePopupState();
   const phone = usePhoneLayout();
   // The phone's own state, kept here for the page's classes.
   const [sheetState, setSheetState] = useState<SheetState>('half');
@@ -41,12 +39,10 @@ export default function MapApp() {
   const { campus, error: campusError } = useCampus();
   // The 3D scene could not start (e.g. no WebGL): the map area shows a card instead, and there is no view to reset.
   const [sceneFailed, setSceneFailed] = useState(false);
-  const openId = popup.mode === 'closed' ? null : popup.id;
-  const pinnedId = popup.mode === 'pinned' ? openId : null;
-  const { map, mapArea, sheet, glideTo, onHover, onSelect, onGoTo, choosePlace, holdPlace, closePlace } = usePlaceActions({ phone, popup, openId, pinnedId, anchors, browser, send });
+  const { openId, hoveredId, map, mapArea, sheet, glideTo, onHover, onSelect, onGoTo, choosePlace, holdPlace, closePlace, goHome } = usePlaceActions({ phone, anchors, browser });
   const floorPanel = useRef<HTMLElement>(null);
   const free = useFreeArea({ mapArea, panel: floorPanel, sheet, phone });
-  const floor = useFloor({ openId, pinnedId, summaries: spots.summaries, viewsAt: spots.viewsAt, at, me, free });
+  const floor = useFloor({ openId, summaries: spots.summaries, viewsAt: spots.viewsAt, at, me, free });
   const { show, close: closeFloor } = floor;
   const openFloor = useCallback(
     (id: string, name: string) => {
@@ -55,6 +51,10 @@ export default function MapApp() {
     },
     [holdPlace, show],
   );
+  const home = useCallback(() => {
+    closeFloor();
+    goHome();
+  }, [closeFloor, goHome]);
   const doors = openId !== null && FLOOR_PLANS[openId] && campus && !sceneFailed ? { focus: floor.floors, open: (name: string) => openFloor(openId, name) } : null;
   const sceneError = useCallback(() => setSceneFailed(true), []);
   const note = spots.error ?? (!spots.stale && allClosed(spots.summaries) ? ALL_CLOSED_NOTE : null);
@@ -65,7 +65,7 @@ export default function MapApp() {
 
   return (
     <div className={`app${phone ? ` is-phone${sheetState === 'full' ? ' sheet-full' : ''}` : ''}`} data-stale={spots.stale || undefined}>
-      {phone ? <PhoneTopBar at={at} onAt={setAt} /> : <TopBar at={at} onAt={setAt} note={note} />}
+      {phone ? <PhoneTopBar at={at} onAt={setAt} onHome={home} /> : <TopBar at={at} onAt={setAt} note={note} onHome={home} />}
       <main className="map-wrap">
         <h1 className="sr-only">Study seats on a map of Western</h1>
         <MapArea
@@ -75,7 +75,7 @@ export default function MapApp() {
           campusError={campusError}
           summaries={spots.summaries}
           anchors={anchors}
-          popup={popup}
+          hoveredId={hoveredId}
           openId={openId}
           phone={phone}
           onHover={onHover}
@@ -92,7 +92,7 @@ export default function MapApp() {
           <PhoneShell
             at={at}
             spots={spots}
-            placeId={pinnedId}
+            placeId={openId}
             floor={floor}
             doors={doors}
             onAt={setAt}
@@ -109,14 +109,13 @@ export default function MapApp() {
             spots={spots}
             anchors={anchors}
             openId={openId}
-            pinned={popup.mode === 'pinned'}
             glideTo={glideTo}
+            pointed={openId !== null && hoveredId === openId}
             floor={floor}
             doors={doors}
             floorPanel={floorPanel}
             onAt={setAt}
             onGoTo={onGoTo}
-            send={send}
             onClose={closePlace}
             onResetView={resetView}
           />

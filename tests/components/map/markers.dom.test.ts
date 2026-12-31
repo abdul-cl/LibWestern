@@ -18,7 +18,7 @@ const weldon: MarkerLabel = { name: 'Weldon', percent: '82%', color: '#9cbf8e', 
 function marker() {
   const handlers = { over: vi.fn(), out: vi.fn(), markerOver: vi.fn(), markerOut: vi.fn(), markerTap: vi.fn(), click: vi.fn() };
   const pins = { current: new Map<string, HTMLElement>() };
-  const view = render(createElement(SpotMarker, { id: 'weldon', label: weldon, active: false, open: false, covered: null, handlers, pins }));
+  const view = render(createElement(SpotMarker, { id: 'weldon', label: weldon, named: false, open: false, covered: false, handlers, pins }));
   return { handlers, pins, view, button: screen.getByRole('button', { name: 'Weldon, 82% seat chance' }) };
 }
 
@@ -32,7 +32,7 @@ describe('a map label', () => {
     expect(handlers.markerTap.mock.calls).toEqual([['weldon', 'keyboard'], ['weldon', 'keyboard']]);
   });
 
-  test('a mouse resting on it previews, and unmounting it under the pointer ends the preview', async () => {
+  test('a mouse on it is on its building, until it leaves or the label goes away under it', async () => {
     const { handlers, pins, view, button } = marker();
     expect(pins.current.has('weldon')).toBe(true);
     await userEvent.setup().hover(button);
@@ -67,13 +67,13 @@ describe('edge pointers', () => {
   function show(phone: boolean) {
     sizes();
     const anchors = createAnchorStore();
-    anchors.setAnchor('weldon', { x: 200, y: 2000, behind: false, onScreen: false });
+    anchors.setAnchor('weldon', { x: 200, y: 2000, behind: false});
     const onGo = vi.fn();
     const onOver = vi.fn();
     render(createElement(EdgePointers, { phone, anchors, labels: new Map([['weldon', weldon]]), onGo, onOver }));
     const move = (y: number) =>
       act(() => {
-        anchors.setAnchor('weldon', { x: 200, y, behind: false, onScreen: false });
+        anchors.setAnchor('weldon', { x: 200, y, behind: false});
         anchors.flush();
       });
     const chip = () => screen.queryByRole('button', { name: 'Weldon, 82% seat chance, off screen' });

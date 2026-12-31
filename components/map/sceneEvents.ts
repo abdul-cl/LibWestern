@@ -9,7 +9,7 @@ import type { SpotHandlers } from './SpotBuilding';
 interface Actions {
   onHover(id: string | null): void;
   onSelect(id: string | null, touch: boolean): void;
-  /** One floor of the chosen building was clicked or tapped. */
+  /** One floor of the open building was clicked or tapped. */
   onFloor(id: string, floor: string): void;
 }
 
@@ -47,7 +47,7 @@ export interface SceneRouter {
 /**
  * Turns scene and marker pointer events into MapApp's onHover, onSelect and onFloor. The hovered building is the marker under the
  * pointer, else the building under it. Hover changes wait while the camera is being dragged, and are only reported
- * when they change (so a zoom after Esc does not reopen the popup).
+ * when they change.
  */
 export function useSceneRouter(actions: Actions): SceneRouter {
   const latest = useRef(actions);
@@ -102,7 +102,8 @@ export function useSceneRouter(actions: Actions): SceneRouter {
           const pointerType = tap(e);
           if (pointerType === null) return;
           if (floor === null) select(id, pointerType);
-          else latest.current.onFloor(id, floor);
+          // Not with the second half of a double click, whose first half opened the building: they have yet to see its floors.
+          else if (!(e.nativeEvent.detail > 1)) latest.current.onFloor(id, floor);
         },
       },
       tap,

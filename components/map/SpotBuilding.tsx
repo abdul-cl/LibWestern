@@ -34,7 +34,7 @@ export type SpotMotions = RefObject<Map<string, Readonly<SpotMotion>>>;
 
 /** How far the open building stays lightened once the pointer has left it (its popup is still showing). */
 const OPEN_LIGHT = 0.7;
-/** The chosen building's outline on the ground: its width, and the gap between it and the walls (m). */
+/** The open building's outline on the ground: its width, and the gap between it and the walls (m). */
 const OUTLINE = 1.8;
 const OUTLINE_GAP = 2.2;
 
@@ -45,10 +45,8 @@ interface Props {
   summary: BuildingSummary | undefined;
   /** Under the pointer: lightened. */
   hovered: boolean;
-  /** Its popup is open: its floors come apart, and it stays a little lightened. */
+  /** Its popup is open: its floors come apart, it stays a little lightened, and it has an accent outline round its foot. */
   open: boolean;
-  /** That popup is pinned: this is the chosen building, with an accent outline round its foot. */
-  chosen: boolean;
   handlers: SpotHandlers;
   /** Where this building's motion is registered while it is mounted. */
   motions: SpotMotions;
@@ -77,7 +75,7 @@ function useShapes(building: CampusBuilding) {
 }
 
 /** A footprint that carries a LibWestern building id: always a study building, with or without live data yet. */
-function SpotBuilding({ id, building, summary, hovered, open, chosen, handlers, motions, movers, floors }: Props) {
+function SpotBuilding({ id, building, summary, hovered, open, handlers, motions, movers, floors }: Props) {
   const invalidate = useThree(s => s.invalidate);
   const { shell, foot } = useShapes(building);
   const slabs = useMemo(() => slabsOf(building.height, summary), [building.height, summary]);
@@ -93,7 +91,7 @@ function SpotBuilding({ id, building, summary, hovered, open, chosen, handlers, 
 
   const explode = open && slabs.length > 1 ? 1 : 0;
   const light = hovered ? 1 : open ? OPEN_LIGHT : 0;
-  const outline = chosen ? 1 : 0;
+  const outline = open ? 1 : 0;
   useEffect(() => {
     mover.aim({ explode, light, outline });
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) mover.step(Infinity); // straight there
@@ -109,13 +107,13 @@ function SpotBuilding({ id, building, summary, hovered, open, chosen, handlers, 
     hit.current?.scale.setY(stackHeight(building.height, slabs.length, m.explode));
   });
 
-  // Once the building is chosen, each of its floors is something to point at and open.
+  // Once the building is open, each of its floors is something to point at and open.
   const pointed = useSyncExternalStore(
     useCallback(fn => floors?.subscribe(fn) ?? (() => {}), [floors]),
     () => (open ? (floors?.pointed() ?? null) : null),
     () => null,
   );
-  const choice = chosen ? floors : null;
+  const choice = open ? floors : null;
   const hitFloor = (e: ThreeEvent<PointerEvent | MouseEvent>) => (choice ? floorAt(slabs, summary, mover.motion.explode, e.point.y) : null);
 
   return (
@@ -153,7 +151,7 @@ function SpotBuilding({ id, building, summary, hovered, open, chosen, handlers, 
 
 export default memo(SpotBuilding);
 
-/** The chosen building's mark: an accent line on the ground, round its foot. */
+/** The open building's mark: an accent line on the ground, round its foot. */
 function Outline({ geometry, mover }: { geometry: THREE.BufferGeometry; mover: SpotMover }) {
   const line = useRef<THREE.Mesh>(null);
   const material = useRef<THREE.MeshBasicMaterial>(null);

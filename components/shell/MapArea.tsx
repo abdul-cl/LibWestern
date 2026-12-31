@@ -9,7 +9,6 @@ import type { FloorScene } from '@/components/map/floor/scene';
 import MapUnavailable from '@/components/map/MapUnavailable';
 import type { AnchorStore } from '@/lib/map/anchors';
 import type { BuildingSummary } from '@/lib/map/buildings';
-import type { PopupState } from '@/lib/map/popup';
 import type { CampusData } from '@/lib/map/types';
 import { opening } from '@/lib/opening';
 
@@ -19,8 +18,8 @@ interface Props {
   campusError: string | null;
   summaries: Map<string, BuildingSummary>;
   anchors: AnchorStore;
-  popup: PopupState;
-  /** The building whose popup or details are open, pinned or as a hover preview. */
+  /** The building under the pointer, and the one whose popup or details are open. */
+  hoveredId: string | null;
   openId: string | null;
   phone: boolean;
   onHover(id: string | null): void;
@@ -45,7 +44,7 @@ interface Props {
  * goes when the scene has drawn (intro.css).
  */
 export default function MapArea(props: Props) {
-  const { campus, campusError, summaries, anchors, popup, openId, phone, onHover, onSelect, onGoTo, floor, focus, floors, onFloor, onLeaveFloor, onSceneError, map, ref } = props;
+  const { campus, campusError, summaries, anchors, hoveredId, openId, phone, onHover, onSelect, onGoTo, floor, focus, floors, onFloor, onLeaveFloor, onSceneError, map, ref } = props;
   // With no map on its way, nothing else on the page should keep waiting for it.
   useEffect(() => {
     if (campusError) opening.skip();
@@ -59,8 +58,7 @@ export default function MapArea(props: Props) {
       ref={ref}
       data-testid="map-area"
       className="map-area"
-      data-hovered={popup.hoverId ?? ''}
-      data-popup={popup.mode}
+      data-hovered={hoveredId ?? ''}
       data-open={openId ?? ''}
       data-floor={floor?.now.plan.floor}
       data-buildings={summaries.size}
@@ -80,9 +78,8 @@ export default function MapArea(props: Props) {
             campus={campus}
             summaries={summaries}
             anchors={anchors}
-            hoveredId={phone ? null : popup.hoverId}
+            hoveredId={hoveredId}
             selectedId={openId}
-            pinned={popup.mode === 'pinned'}
             phone={phone}
             onHover={onHover}
             onSelect={onSelect}

@@ -76,26 +76,22 @@ export function placePin(pin: HTMLElement, a: Readonly<Anchor>, width: number, h
 interface Props {
   id: string;
   label: MarkerLabel;
-  /** Hovered or open. */
-  active: boolean;
-  /** Its building is the chosen one. On phones its label shows the name too (CSS). */
+  /** The pointer is on it or its building: its full name shows in place of it (see HoverName). */
+  named: boolean;
+  /** Its building is open. On phones its label shows the name too (CSS). */
   open: boolean;
-  /**
-   * Its building's popup is showing (the popup carries the same facts), so the label fades out. A hover preview's label
-   * stays where it was and still takes the pointer, so a pointer resting on it keeps the preview open; a pinned popup's
-   * label follows its building out of sight and lets the pointer through to the map. Null: no popup for it.
-   */
-  covered: 'preview' | 'pinned' | null;
+  /** Its building's popup is showing, which carries the same facts: the label fades out and lets the pointer through to the map. */
+  covered: boolean;
   handlers: SpotHandlers;
   pins: MarkerPins;
 }
 
 /** A study building's label: status dot, name and best seat chance on a small plate. Hover or click it like the building itself. */
-export default function SpotMarker({ id, label, active, open, covered, handlers, pins }: Props) {
+export default function SpotMarker({ id, label, named, open, covered, handlers, pins }: Props) {
   const pin = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const plate = useRef<HTMLSpanElement>(null);
-  const box = useRef<LabelBox>({ x: 0, y: 0, w: 0, h: 0, open: false, pointed: false, chance: -1, seats: 0, form: 'full' });
+  const box = useRef<LabelBox>({ x: 0, y: 0, w: 0, h: 0, open: false, focused: false, chance: -1, seats: 0, form: 'full' });
   const over = useRef(false);
   const [focused, setFocused] = useState(false);
 
@@ -133,9 +129,9 @@ export default function SpotMarker({ id, label, active, open, covered, handlers,
 
   const { chance, seats } = label;
   useLayoutEffect(() => {
-    Object.assign(box.current, { open, pointed: active || focused, chance, seats });
+    Object.assign(box.current, { open, focused, chance, seats });
     invalidate();
-  }, [open, active, focused, chance, seats]);
+  }, [open, focused, chance, seats]);
 
   // The browser sends no pointerleave for a label that goes away under the pointer.
   useEffect(
@@ -152,7 +148,7 @@ export default function SpotMarker({ id, label, active, open, covered, handlers,
   return (
     <div
       ref={pin}
-      className={`spot-pin${active ? ' is-active' : ''}${open ? ' is-open' : ''}${covered ? ' is-covered' : ''}${covered === 'pinned' ? ' is-pinned' : ''}`}
+      className={`spot-pin${named ? ' is-named' : ''}${open ? ' is-open' : ''}${covered ? ' is-covered' : ''}`}
       style={{ '--status': label.color } as CSSProperties}
     >
       <button
@@ -172,7 +168,7 @@ export default function SpotMarker({ id, label, active, open, covered, handlers,
           over.current = false;
           handlers.markerOut(id);
         }}
-        onFocus={() => setFocused(true)}
+        onFocus={e => setFocused(e.currentTarget.matches(':focus-visible'))}
         onBlur={() => setFocused(false)}
         onPointerDown={onPointerDown}
         onClick={e => {

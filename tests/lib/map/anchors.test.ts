@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { type Anchor, ANCHOR_RISE, anchorFromNdc, anchorHeight, createAnchorStore, isAnchorSeen, onPixel } from '@/lib/map/anchors';
 
-const a = (x: number, y: number, onScreen = true, behind = false): Anchor => ({ x, y, onScreen, behind });
+const a = (x: number, y: number, behind = false): Anchor => ({ x, y, behind });
 
 describe('anchor store', () => {
   test('setAnchor reports a change: first sight, any real move, or a flag flip', () => {
@@ -11,9 +11,8 @@ describe('anchor store', () => {
     expect(store.setAnchor('weldon', a(10 + 1e-9, 20 - 1e-9))).toBe(false); // float noise from a still camera
     expect(store.setAnchor('weldon', a(10.05, 20))).toBe(true);
     expect(store.setAnchor('weldon', a(10.05, 20.05))).toBe(true);
-    expect(store.setAnchor('weldon', a(10.05, 20.05, false))).toBe(true);
-    expect(store.setAnchor('weldon', a(10.05, 20.05, false, true))).toBe(true);
-    expect(store.setAnchor('taylor', a(10.05, 20.05, false, true))).toBe(true); // per building
+    expect(store.setAnchor('weldon', a(10.05, 20.05, true))).toBe(true);
+    expect(store.setAnchor('taylor', a(10.05, 20.05, true))).toBe(true); // per building
   });
 
   test('an anchor that drifts to a stop ends where the building is', () => {
@@ -31,6 +30,30 @@ describe('anchor store', () => {
     store.setAnchor('weldon', scratch);
     scratch.x = 500;
     expect(store.getAnchor('weldon')).toEqual(a(10, 20));
+  });
+
+  test("knows the open building's box, for that building only, and tells of a change to it as of any other", () => {
+    const store = createAnchorStore();
+    const heard = vi.fn();
+    store.subscribe(heard);
+    const box = { left: 1, top: 2, right: 3, bottom: 4 };
+    const put = (id: string, next: typeof box | null) => {
+      store.setFrame(id, next);
+      store.flush();
+      return heard.mock.calls.length;
+    };
+    expect(store.frameOf('weldon')).toBeNull();
+    expect(put('weldon', box)).toBe(1);
+    expect(store.frameOf('weldon')).toEqual(box);
+    expect(store.frameOf('ucc')).toBeNull();
+    expect(put('weldon', { ...box, left: 1 + 1e-5 })).toBe(1);
+    box.right = 9;
+    expect(store.frameOf('weldon')).toMatchObject({ right: 3 });
+    expect(put('weldon', box)).toBe(2);
+    expect(put('ucc', box)).toBe(3);
+    expect(put('ucc', null)).toBe(4);
+    expect(store.frameOf('ucc')).toBeNull();
+    expect(put('ucc', null)).toBe(4);
   });
 
   test('carries what the edge pointers leave over to the labels', () => {
@@ -72,12 +95,12 @@ describe('anchor store', () => {
   test('forEach visits every recorded anchor with its id', () => {
     const store = createAnchorStore();
     store.setAnchor('weldon', a(1, 2));
-    store.setAnchor('taylor', a(3, 4, false, true));
+    store.setAnchor('taylor', a(3, 4, true));
     const seen: Array<[string, Anchor]> = [];
     store.forEach((id, anchor) => seen.push([id, { ...anchor }]));
     expect(seen).toEqual([
       ['weldon', a(1, 2)],
-      ['taylor', a(3, 4, false, true)],
+      ['taylor', a(3, 4, true)],
     ]);
   });
 
@@ -132,10 +155,10 @@ describe('anchorFromNdc', () => {
     expect(anchorFromNdc(0, 0, false, 800, 600, out)).toBe(out);
   });
 
-  test('outside the stage, or behind the camera, is off screen', () => {
-    expect(anchorFromNdc(1.2, 0, false, 800, 600, a(0, 0))).toEqual(a(880, 300, false));
-    expect(anchorFromNdc(0, -1.5, false, 800, 600, a(0, 0))).toEqual(a(400, 750, false));
-    expect(anchorFromNdc(0, 0, true, 800, 600, a(0, 0))).toEqual(a(400, 300, false, true));
+  test('goes on past the edges of the stage, and says when the point is behind the camera', () => {
+    expect(anchorFromNdc(1.2, 0, false, 800, 600, a(0, 0))).toEqual(a(880, 300));
+    expect(anchorFromNdc(0, -1.5, false, 800, 600, a(0, 0))).toEqual(a(400, 750));
+    expect(anchorFromNdc(0, 0, true, 800, 600, a(0, 0))).toEqual(a(400, 300, true));
   });
 
   test('a point near the camera plane stays finite and keeps its direction', () => {
@@ -146,7 +169,7 @@ describe('anchorFromNdc', () => {
     expect(inf.x).toBeLessThan(-10_000);
     expect(inf.y).toBe(300);
     const nan = anchorFromNdc(NaN, 0, true, 800, 600, a(0, 0));
-    expect(nan).toEqual(a(400, 300, false, true));
+    expect(nan).toEqual(a(400, 300, true));
   });
 });
 

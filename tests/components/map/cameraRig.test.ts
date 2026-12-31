@@ -22,7 +22,7 @@ const upright = cameraStart(bounds, UPRIGHT_Y);
 /** Metres from the camera to its target: in the opening view, and while it waits for the opening. */
 const HOME = 900;
 const BACK = 954;
-const places = new Map<string, Place>([['weldon', { id: 'weldon', x: 200, z: -100, height: 20, floors: 1 }]]);
+const places = new Map<string, Place>([['weldon', { id: 'weldon', x: 200, z: -100, height: 20, floors: 1, ring: [] }]]);
 
 let html: { dataset: DOMStringMap };
 let page: EventTarget;
@@ -39,7 +39,10 @@ async function openMap(screenY = 0.5) {
   const { default: CameraRig, CameraControls, useOpeningView } = await import('@/components/map/CameraRig');
   opening.begin();
 
+  /** The mouse lies on the map; `felt` counts the times the scene looked again at what is under it. */
+  const mouse = { over: true, felt: 0 };
   const stage = Object.assign(new EventTarget(), {
+    matches: () => mouse.over,
     style: {},
     ownerDocument: new EventTarget(),
     clientWidth: 1280,
@@ -88,7 +91,7 @@ async function openMap(screenY = 0.5) {
       dpr: 1,
       frameloop: 'demand',
       size: { width: 1280, height: 800, top: 0, left: 0 },
-      events: () => ({ enabled: true, priority: 1, connected: stage }),
+      events: () => ({ enabled: true, priority: 1, connected: stage, update: () => void mouse.felt++ }),
     });
     store = show();
   });
@@ -110,6 +113,7 @@ async function openMap(screenY = 0.5) {
     distance,
     frames,
     handle,
+    mouse,
     press,
     controls: () => store.getState().controls as unknown as MapControlsImpl,
     turn: (screenY: number) => act(() => void show({ screenY })),
@@ -218,6 +222,37 @@ describe('the opening, seen from the camera', () => {
     act(() => handle.current?.resetView());
     run(3000);
     expect(distance()).toBeCloseTo(HOME, 6);
+  });
+
+  test('on its way home the camera goes round the campus, not over the top of it or through the middle', async () => {
+    const { camera, controls, handle } = await openMap();
+    run(2000);
+    const [x, , z] = start.position;
+    camera.position.set(-x, 300, -z);
+    act(() => controls().update());
+    act(() => handle.current?.goHome());
+    let nearest = Infinity;
+    for (let ms = 0; ms < 1500; ms += FRAME_MS) {
+      run(FRAME_MS);
+      nearest = Math.min(nearest, Math.hypot(camera.position.x, camera.position.z));
+    }
+    expect(nearest).toBeGreaterThan(Math.hypot(x, z) * 0.9);
+    camera.position.toArray().forEach((v, i) => expect(v).toBeCloseTo(start.position[i], 1));
+  });
+
+  test('where it lands, the map looks again at what is under a mouse that has kept still, if that is on it', async () => {
+    const { handle, mouse } = await openMap();
+    run(5000);
+    mouse.felt = 0;
+    act(() => handle.current?.focusBuilding('weldon'));
+    run(100);
+    expect(mouse.felt).toBe(0);
+    run(3000);
+    expect(mouse.felt).toBe(1);
+    mouse.over = false;
+    act(() => handle.current?.resetView());
+    run(3000);
+    expect(mouse.felt).toBe(1);
   });
 
   test('a glide sets off gently, however long the map rested before it', async () => {
@@ -485,6 +520,30 @@ describe('an open floor, seen from the camera', () => {
     run(THERE);
     expect(camera.aspect).toBeCloseTo(700 / 900);
     fits(camera, shot.outline);
+  });
+
+  test('sent home, the camera goes to the opening view when the floor closes, also from half way back', async () => {
+    const { handle, open, press, isAt } = await settled();
+    const home = [...start.position, ...start.target];
+    act(() => handle.current?.focusBuilding('weldon'));
+    run(THERE);
+    open(floor(60, 40));
+    run(THERE);
+    press();
+    act(() => handle.current?.goHome());
+    open(null);
+    run(THERE);
+    isAt(home);
+
+    act(() => handle.current?.focusBuilding('weldon'));
+    run(THERE);
+    open(floor(60, 40));
+    run(THERE);
+    open(null);
+    run(150);
+    act(() => handle.current?.goHome());
+    run(THERE);
+    isAt(home);
   });
 
   test('a building chosen meanwhile is where the map is when the floor closes', async () => {

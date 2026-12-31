@@ -6,6 +6,8 @@ export interface CameraRef extends RefObject<CampusHandle | null> {
   bring(id: string, screenY: () => number | null): void;
   /** The place has closed: it is not to be brought after all. */
   forget(): void;
+  /** Takes the map back to the opening view. One that is not up yet opens there anyway. */
+  goHome(): void;
   /** The reader pressed, scrolled or typed. They may have moved the map, so if it is up it is theirs from here on. */
   touched(): void;
 }
@@ -36,6 +38,10 @@ export function createCameraRef(): CameraRef {
     },
     forget() {
       wanted = null;
+    },
+    goHome() {
+      wanted = null;
+      handle?.goHome();
     },
     touched() {
       if (handle) wanted = null;

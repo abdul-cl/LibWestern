@@ -15,8 +15,8 @@ export interface LabelBox {
   w: number;
   h: number;
   open: boolean;
-  /** Under the pointer, or holding the keyboard focus. */
-  pointed: boolean;
+  /** Holding the keyboard focus. (The one under the pointer needs no room: see HoverName.) */
+  focused: boolean;
   /** Seat chance 0-100, or -1 without one. */
   chance: number;
   seats: number;
@@ -62,10 +62,10 @@ function isNearAny(a: Readonly<Box>, boxes: ReadonlyArray<Readonly<Box>> | undef
   return false;
 }
 
-/** Open first, then pointed at, then the better seat chance, then the larger building. */
+/** Open first, then the one with the focus, then the better seat chance, then the larger building. */
 function outranks(a: Readonly<LabelBox>, b: Readonly<LabelBox>): boolean {
   if (a.open !== b.open) return a.open;
-  if (a.pointed !== b.pointed) return a.pointed;
+  if (a.focused !== b.focused) return a.focused;
   if (a.chance !== b.chance) return a.chance > b.chance;
   return a.seats > b.seats;
 }
@@ -74,7 +74,7 @@ function outranks(a: Readonly<LabelBox>, b: Readonly<LabelBox>): boolean {
 function fits(labels: readonly Readonly<LabelBox>[], opts: DeclutterOptions, s: DeclutterScratch, k: number): boolean {
   const l = labels[s.order[k]];
   if (l.w <= 0) return false;
-  // The chosen building always keeps its name, and a pointer resting on its plate never loses it.
+  // The chosen building always keeps its name.
   if (l.open) return true;
   const slack = l.form === 'full' ? 0 : SLACK_PX;
   const gap = GAP_PX + slack;
@@ -104,7 +104,7 @@ function isCovered(labels: readonly Readonly<LabelBox>[], opts: DeclutterOptions
 }
 
 /**
- * Decides every label's form. The most important ones choose first: the open building, the one pointed at, then those
+ * Decides every label's form. The most important ones choose first: the open building, the one with the keyboard focus, then those
  * with the better seat chance, then the larger buildings. A label is full if its plate is clear of the plates and dots
  * already placed, the edge pointers and the edge of the map; otherwise it is a dot. `labels[i].form` is the form it
  * has now, which it keeps until there is clearly room, or clearly none.

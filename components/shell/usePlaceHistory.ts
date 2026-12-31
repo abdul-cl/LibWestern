@@ -6,7 +6,7 @@ import { createPlaceHistory, type PlaceHistory } from '@/lib/mobile/history';
 interface Options {
   /** The phone layout is showing. */
   phone: boolean;
-  /** The open place (on desktop, the one whose popup is pinned). */
+  /** The open place. */
   place: string | null;
   /** Back or Forward has reached a place, or left one. */
   onOpen(id: string): void;

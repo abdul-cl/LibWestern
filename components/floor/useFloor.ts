@@ -13,9 +13,8 @@ import { createFloorFocus, type FloorFocus } from './focus';
 import { type Plans, usePlans } from './usePlans';
 
 interface Options {
-  /** The open place, and the same if it is pinned: only then can its floors open. */
+  /** The open place. */
   openId: string | null;
-  pinnedId: string | null;
   summaries: ReadonlyMap<string, BuildingSummary>;
   /** The time the summaries are for; it lags behind `at` while a newly picked time loads. */
   viewsAt: string | null;
@@ -51,7 +50,7 @@ export interface FloorUse {
   /** What is pointed at and picked on the open floor, and which floor of the open building is pointed at. */
   focus: FloorFocus;
   floors: FloorFocus;
-  /** Opens a floor of the place that is pinned, or about to be. */
+  /** Opens a floor of the place that is open, or about to be. */
   show(buildingId: string, floor: string): void;
   close(): void;
 }
@@ -60,13 +59,13 @@ export interface FloorUse {
 const HOUR_STEP = 0.25;
 
 /** Which floor of the open place is open, and what there is to see on it at the time looked at. */
-export function useFloor({ openId, pinnedId, summaries, viewsAt, at, me, free }: Options): FloorUse {
+export function useFloor({ openId, summaries, viewsAt, at, me, free }: Options): FloorUse {
   const [open, setOpen] = useState<{ buildingId: string; floor: string } | null>(null);
   // A floor closes with its place.
-  if (open && open.buildingId !== pinnedId) setOpen(null);
+  if (open && open.buildingId !== openId) setOpen(null);
   const [focus] = useState(createFloorFocus);
   const [floors] = useState(createFloorFocus);
-  const plans = usePlans(pinnedId); // before a floor is asked for, so that it opens at once
+  const plans = usePlans(openId); // before a floor is asked for, so that it opens at once
 
   const building = open ? summaries.get(open.buildingId) : undefined;
   const floor = building?.floors.find(f => f.floor === open?.floor);

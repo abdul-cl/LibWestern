@@ -68,7 +68,7 @@ export function watchGlide(anchors: AnchorStore, id: string, onSettled: () => vo
 /**
  * Whether the popup has to wait: a camera glide is still bringing its building into place, or the camera is `away` at one
  * of the building's floors, or on its way back from there. `glideTo` becoming a number, or another one, is a glide
- * starting; that can also happen to a popup that is already open (a preview whose building is tapped).
+ * starting; that can also happen to a popup that is already open (its own building's edge pointer is clicked).
  */
 export function useGliding(anchors: AnchorStore, id: string, glideTo: number | null, away: boolean): boolean {
   const [glide, setGlide] = useState({ to: glideTo, away, settled: glideTo === null && !away });

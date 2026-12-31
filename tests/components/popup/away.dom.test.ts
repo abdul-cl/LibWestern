@@ -7,11 +7,11 @@ import { createAnchorStore } from '@/lib/map/anchors';
 
 const FRAME = 16;
 
-/** A pinned building's popup on a map that can be moved. */
+/** A building's popup on a map that can be moved. */
 function map() {
   const anchors = createAnchorStore();
   const put = (y: number) => {
-    anchors.setAnchor('weldon', { x: 500, y, onScreen: true, behind: false });
+    anchors.setAnchor('weldon', { x: 500, y, behind: false });
     anchors.flush();
   };
   put(400);

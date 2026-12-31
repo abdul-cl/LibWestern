@@ -7,8 +7,6 @@ import { stackHeight } from './geometry';
 export interface Anchor {
   x: number;
   y: number;
-  /** Inside the stage and in front of the camera. */
-  onScreen: boolean;
   /** Behind the camera: x and y are then mirrored through the stage centre (the projection flips them). */
   behind: boolean;
 }
@@ -52,6 +50,10 @@ export interface AnchorStore {
   subscribe(fn: () => void): () => void;
   /** Ends a frame: tells subscribers, once, if any anchor changed since the last flush. */
   flush(): void;
+  /** Records where building `id` is on the stage, all of it, its floors come apart (`box` is copied). Null: it cannot be said. */
+  setFrame(id: string, box: Readonly<Box> | null): void;
+  /** That box, if it was last recorded for building `id`; live and read-only. */
+  frameOf(id: string): Readonly<Box> | null;
   /** EdgePointers sets the rim whenever it lays its chips out (`chips` is kept, not copied); live and read-only to the rest. */
   setRim(chips: Rim['chips'], bottom: number): void;
   rim(): Readonly<Rim>;
@@ -68,12 +70,17 @@ export interface AnchorStore {
  */
 const NOISE_PX = 1e-3;
 
+const isSame = (a: number, b: number): boolean => Math.abs(a - b) <= NOISE_PX;
+const isSameBox = (a: Readonly<Box>, b: Readonly<Box>): boolean => isSame(a.left, b.left) && isSame(a.top, b.top) && isSame(a.right, b.right) && isSame(a.bottom, b.bottom);
+
 /** A per-frame store of anchors by building id. Setting and flushing allocate nothing once every building is known. */
 export function createAnchorStore(): AnchorStore {
   const anchors = new Map<string, Anchor>();
   // Replaced, never mutated, so a flush can run the list it started with while a subscriber unsubscribes.
   let listeners: ReadonlyArray<() => void> = [];
   const rim: Rim = { chips: [], bottom: Infinity };
+  const frame: Box = { left: 0, top: 0, right: 0, bottom: 0 };
+  let framed: string | null = null;
   let rimListener: (() => void) | null = null;
   let dirty = false;
   let flushing = false;
@@ -84,19 +91,25 @@ export function createAnchorStore(): AnchorStore {
     setAnchor(id, a) {
       const cur = anchors.get(id);
       if (!cur) {
-        anchors.set(id, { x: a.x, y: a.y, onScreen: a.onScreen, behind: a.behind });
+        anchors.set(id, { x: a.x, y: a.y, behind: a.behind });
       } else {
-        const same = Math.abs(cur.x - a.x) <= NOISE_PX && Math.abs(cur.y - a.y) <= NOISE_PX && cur.onScreen === a.onScreen && cur.behind === a.behind;
-        if (same) return false;
+        if (isSame(cur.x, a.x) && isSame(cur.y, a.y) && cur.behind === a.behind) return false;
         cur.x = a.x;
         cur.y = a.y;
-        cur.onScreen = a.onScreen;
         cur.behind = a.behind;
       }
       dirty = true;
       return true;
     },
     getAnchor: id => anchors.get(id),
+    setFrame(id, box) {
+      const of = box ? id : null;
+      if (of === framed && (!box || isSameBox(frame, box))) return;
+      framed = of;
+      if (box) Object.assign(frame, box);
+      dirty = true;
+    },
+    frameOf: id => (id === framed ? frame : null),
     forEach(fn) {
       visitor = fn;
       anchors.forEach(visit);
@@ -188,6 +201,5 @@ export function anchorFromNdc(ndcX: number, ndcY: number, behind: boolean, width
   out.x = width / 2 + dx;
   out.y = height / 2 + dy;
   out.behind = behind;
-  out.onScreen = !behind && out.x >= 0 && out.x <= width && out.y >= 0 && out.y <= height;
   return out;
 }

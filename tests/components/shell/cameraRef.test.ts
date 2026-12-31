@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { CampusHandle } from '@/components/map/CampusCanvas';
 import { createCameraRef } from '@/components/shell/cameraRef';
 
-const handle = () => ({ resetView: vi.fn(), focusBuilding: vi.fn(), refitFloor: vi.fn() }) satisfies CampusHandle;
+const handle = () => ({ resetView: vi.fn(), goHome: vi.fn(), focusBuilding: vi.fn(), refitFloor: vi.fn() }) satisfies CampusHandle;
 
 describe('createCameraRef', () => {
   it('asks the camera at once when the map is up', () => {

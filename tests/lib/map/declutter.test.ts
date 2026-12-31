@@ -5,7 +5,7 @@ import { createDeclutterer, createDeclutterScratch, declutter, declutterInto, ty
 const stage = { width: 800, height: 600 };
 
 /** A label with a 100 x 24 plate in the middle of the stage. */
-const label = (over: Partial<LabelBox> = {}): LabelBox => ({ x: 400, y: 300, w: 100, h: 24, open: false, pointed: false, chance: 50, seats: 100, form: 'full', ...over });
+const label = (over: Partial<LabelBox> = {}): LabelBox => ({ x: 400, y: 300, w: 100, h: 24, open: false, focused: false, chance: 50, seats: 100, form: 'full', ...over });
 
 /** Where a label's plate and dot are drawn: both stand on the stem, centred over the anchor. */
 const plate = (l: LabelBox): Box => ({ left: l.x - l.w / 2, right: l.x + l.w / 2, top: l.y - LABEL_STEM_PX - l.h, bottom: l.y - LABEL_STEM_PX });
@@ -26,7 +26,7 @@ function crowd(next: () => number): LabelBox[] {
       y: 100 + next() * 300,
       w: 54 + next() * 90,
       open: i === 0 && next() < 0.3,
-      pointed: next() < 0.1,
+      focused: next() < 0.1,
       chance: next() < 0.2 ? -1 : Math.floor(next() * 101),
       seats: Math.floor(next() * 900),
       form: forms[Math.floor(next() * 3)],
@@ -46,8 +46,8 @@ describe('declutter: who opens', () => {
   });
 
   test.each<[string, Partial<LabelBox>, Partial<LabelBox>]>([
-    ['the open building beats the one under the pointer', { open: true, chance: 0, seats: 1 }, { pointed: true, chance: 100, seats: 900 }],
-    ['the one under the pointer beats a better chance', { pointed: true, chance: 0, seats: 1 }, { chance: 100, seats: 900 }],
+    ['the open building beats the one with the focus', { open: true, chance: 0, seats: 1 }, { focused: true, chance: 100, seats: 900 }],
+    ['the one with the focus beats a better chance', { focused: true, chance: 0, seats: 1 }, { chance: 100, seats: 900 }],
     ['a better chance beats a larger building', { chance: 51, seats: 1 }, { chance: 50, seats: 900 }],
     ['even 0% beats having no estimate', { chance: 0, seats: 1 }, { chance: -1, seats: 900 }],
     ['at the same chance the larger building wins', { seats: 101 }, { seats: 100 }],
@@ -218,7 +218,7 @@ describe('declutter: any crowd', () => {
   test('the best label with nothing in its way is always full', () => {
     const next = random(23);
     for (let k = 0; k < 300; k++) {
-      const labels = crowd(next).map(l => ({ ...l, open: false, pointed: false, form: 'full' as const }));
+      const labels = crowd(next).map(l => ({ ...l, open: false, focused: false, form: 'full' as const }));
       const best = labels.reduce((a, b) => (b.chance > a.chance || (b.chance === a.chance && b.seats > a.seats) ? b : a));
       expect(declutter(labels, stage)[labels.indexOf(best)], `#${k}`).toBe('full');
     }
@@ -255,9 +255,9 @@ describe('createDeclutterer', () => {
       pins.set(id, p.el);
       writes[id] = p.writes;
       boxes.set(p.el, label(over[id]));
-      anchors.setAnchor(id, { x, y, onScreen: true, behind: false });
+      anchors.setAnchor(id, { x, y, behind: false });
     }
-    const move = (id: string, x: number, y: number, behind = false) => anchors.setAnchor(id, { x, y, onScreen: true, behind });
+    const move = (id: string, x: number, y: number, behind = false) => anchors.setAnchor(id, { x, y, behind });
     const labels = createDeclutterer(el => boxes.get(el));
     const update = (keepDots = false) => labels.update(pins, anchors, 800, 600, keepDots);
     return { anchors, pins, boxes, writes, move, update, box: (id: string) => boxes.get(pins.get(id) as HTMLElement) as LabelBox };
@@ -277,7 +277,7 @@ describe('createDeclutterer', () => {
   test('takes what ranks a label from its box, as it is now', () => {
     const { writes, update, box } = setup({ a: [400, 300], b: [470, 300] }, { a: { chance: 80 } });
     update();
-    box('b').pointed = true;
+    box('b').focused = true;
     update();
     expect(writes).toEqual({ a: ['form=dot'], b: ['form=dot', 'form=full'] });
   });
