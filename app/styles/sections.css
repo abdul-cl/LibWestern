@@ -1,7 +1,22 @@
-/* The dropdown sections of an open place, in the popup and in the phone sheet. Laid out to read at 266px, the inside of a
-   300px popup. */
+/* What an open place has below its header, in the popup and in the phone sheet: its floors, then dropdown sections. Laid out
+   to read at 266px, the inside of a 300px popup. */
 .psec {
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid transparent;
+}
+
+/* Closed sections read as one short list. A rule goes round what is open. */
+.psec:is(.is-open, .psec--floors, :has(+ .is-open)) {
+  border-bottom-color: var(--border);
+}
+
+.psec--floors {
+  margin-bottom: 4px;
+  padding: 8px 16px 14px;
+  font-size: var(--t-section);
+}
+
+.psec--floors ul {
+  list-style: none;
 }
 
 .psec__title {
@@ -180,8 +195,8 @@
 /* Floors: one grid for the whole list, so every bar starts and ends on the same lines. */
 .floors {
   display: grid;
-  grid-template-columns: max-content minmax(24px, 1fr) max-content max-content auto;
-  column-gap: 10px;
+  grid-template-columns: max-content minmax(24px, 1fr) max-content auto;
+  column-gap: 12px;
 }
 
 .floors > li {
@@ -191,10 +206,10 @@
 .floor {
   display: grid;
   grid-column: 1 / -1;
-  grid-template-columns: 90px minmax(24px, 1fr) 36px 78px 12px; /* without subgrid: the widest of each */
+  grid-template-columns: 90px minmax(24px, 1fr) 36px 12px; /* without subgrid: the widest of each */
   grid-template-columns: subgrid;
   align-items: center;
-  column-gap: 10px;
+  column-gap: 12px;
   min-height: 28px;
 }
 
@@ -231,10 +246,10 @@
 }
 
 .floor__bar {
-  height: 3px;
+  height: 4px;
   overflow: hidden;
   background: color-mix(in srgb, var(--text) 12%, transparent);
-  border-radius: 1.5px;
+  border-radius: 2px;
 }
 
 .floor__bar > span {
@@ -250,19 +265,18 @@
   text-align: right;
 }
 
+/* In place of a chance: closed, unknown, or rooms to book. */
 .floor__label {
+  grid-column: 2 / 4;
   font-size: var(--t-small);
-  color: color-mix(in srgb, var(--status) 88%, var(--text));
-}
-
-.floor:is([data-status='Closed'], [data-status='Unknown']) .floor__label {
+  text-align: right;
   color: var(--muted);
 }
 
 /* Kept for others: who it is for, over the columns the chance would take. */
 .floor__kept {
   display: flex;
-  grid-column: 2 / 5;
+  grid-column: 2 / 4;
   align-items: baseline;
   gap: 7px;
   /* Its words fold rather than widen the columns. */

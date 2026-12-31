@@ -258,8 +258,8 @@
   max-width: min(300px, calc(100% - 16px));
   margin: 0;
   padding: 6px 10px;
-  font: 600 var(--t-small) / 1.25 var(--font-ui);
-  font-stretch: 88%;
+  font: 600 var(--t-section) / 1.25 var(--font-ui);
+  font-stretch: 90%;
   color: var(--text);
   text-align: center;
   text-wrap: balance;

@@ -5,42 +5,39 @@ import Lock from '@/components/study/Lock';
 import { floorTitle } from '@/lib/floors/describe';
 import { type BuildingSummary, floorLabel, type FloorSummary } from '@/lib/map/buildings';
 import { statusColor } from '@/lib/map/theme';
-import Section from './Section';
 
 interface Props {
   summary: BuildingSummary;
-  defaultOpen?: boolean;
   /** Makes each floor a button that opens its plan. */
   doors?: FloorDoors | null;
 }
 
-/** One line per floor, top floor first: its name, the seat chance as a bar and a figure, and what that means. */
-export default function FloorsSection({ summary, defaultOpen = false, doors }: Props) {
+/** One line per floor, top floor first: its name and the seat chance, as a bar and a figure. Always in sight, as it is what a place is opened for. */
+export default function FloorsSection({ summary, doors }: Props) {
   const floors = [...summary.floors].reverse();
   const closed = floors.every(f => f.estimate.status === 'closed');
   return (
-    <Section title="Floors" defaultOpen={defaultOpen}>
-      {() =>
-        closed && !doors ? (
-          <p className="pnote">All {floors.length} floors are closed.</p>
-        ) : (
-          <>
-            <ul className="floors">
-              {floors.map(f => (
-                <li key={f.floor}>{doors ? <FloorDoor floor={f} doors={doors} /> : <Row floor={f} />}</li>
-              ))}
-            </ul>
-            {doors ? <p className="pnote">Open a floor to see where on it a seat is likely to be free.</p> : null}
-          </>
-        )
-      }
-    </Section>
+    <section className="psec psec--floors">
+      <h3 className="sr-only">Floors</h3>
+      {closed && !doors ? (
+        <p className="pnote">All {floors.length} floors are closed.</p>
+      ) : (
+        <>
+          <ul className="floors">
+            {floors.map(f => (
+              <li key={f.floor}>{doors ? <FloorDoor floor={f} doors={doors} /> : <Row floor={f} />}</li>
+            ))}
+          </ul>
+          {doors ? <p className="pnote">Pick a floor to see {summary.keptFor || summary.best.percent === null ? 'where the seats are' : 'where a seat is likely'}.</p> : null}
+        </>
+      )}
+    </section>
   );
 }
 
-const statusOf = (floor: FloorSummary) => ({ 'data-status': floorLabel(floor), style: { '--status': statusColor(floorLabel(floor)) } as CSSProperties });
+const statusOf = (floor: FloorSummary) => ({ style: { '--status': statusColor(floorLabel(floor)) } as CSSProperties });
 
-/** What its line says at the end. */
+/** What its chance comes to, or why it has none. */
 const labelOf = ({ estimate, bookAt }: FloorSummary) => (bookAt && estimate.label !== 'Closed' ? 'Rooms to book' : estimate.label);
 
 function Facts({ floor: summary }: { floor: FloorSummary }) {
@@ -56,14 +53,20 @@ function Facts({ floor: summary }: { floor: FloorSummary }) {
         </span>
       </>
     );
+  if (percent === null)
+    return (
+      <>
+        <span>{floor}</span>
+        <span className="floor__label">{labelOf(summary)}</span>
+      </>
+    );
   return (
     <>
       <span>{floor}</span>
       <span className="floor__bar" aria-hidden="true">
-        {percent === null ? null : <span style={{ width: `${percent}%` }} />}
+        <span style={{ width: `${percent}%` }} />
       </span>
-      <span className="floor__pct">{percent === null ? null : `${percent}%`}</span>
-      <span className="floor__label">{labelOf(summary)}</span>
+      <span className="floor__pct">{percent}%</span>
     </>
   );
 }

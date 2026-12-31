@@ -278,9 +278,10 @@
 /* Script reads this box's height, so it has to hold its contents' margins too. */
 .popup__body {
   display: flow-root;
+  padding-bottom: 6px;
 }
 
-.popup .psec {
+.popup .psec:is(.is-open, .psec--floors, :has(+ .is-open)) {
   border-image: var(--rule);
 }
 
@@ -298,7 +299,7 @@
 
 .popup .psec__btn {
   width: calc(100% - 16px);
-  min-height: 38px;
+  min-height: 34px;
 }
 
 .popup .rec__btn {
@@ -376,7 +377,7 @@
     margin: -9px -16px -9px 0;
   }
 
-  .popup .psec__btn {
+  .popup :is(.psec__btn, .floor--door) {
     min-height: 44px;
   }
 

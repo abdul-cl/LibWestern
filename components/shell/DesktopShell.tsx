@@ -53,7 +53,6 @@ export default function DesktopShell({ at, spots, anchors, openId, glideTo, poin
             at={at}
             loading={spots.loading}
             error={spots.error}
-            coarse={coarse}
             glideTo={glideTo}
             pointed={pointed}
             away={floor.view !== null}

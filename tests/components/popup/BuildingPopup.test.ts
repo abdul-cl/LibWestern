@@ -38,7 +38,6 @@ function render(over: Partial<ComponentProps<typeof BuildingPopup>> = {}): strin
       at: '2026-12-17T10:00',
       loading: false,
       error: null,
-      coarse: false,
       glideTo: null,
       pointed: false,
       away: false,
@@ -114,11 +113,9 @@ describe('the header', () => {
 });
 
 describe('the sections', () => {
-  test('floors start open with a mouse, closed on a touch screen, where the popup has less room', () => {
+  test('are for the time picked', () => {
     render();
-    expect(sections.props).toMatchObject({ at: '2026-12-17T10:00', floorsOpen: true });
-    render({ coarse: true });
-    expect(sections.props).toMatchObject({ floorsOpen: false });
+    expect(sections.props).toMatchObject({ at: '2026-12-17T10:00' });
   });
 
   test('can open another place when the page says how, and only then', () => {

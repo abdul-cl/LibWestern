@@ -5,7 +5,7 @@ LibWestern shows students at Western University in London, Ontario, where they'r
 The site is at [www.libwestern.com](https://www.libwestern.com). It's a student project and isn't affiliated with Western University.
 
 <p>
-  <img src="docs/images/map-desktop.png" width="600" alt="The map in a desktop browser: Western's campus in 3D, with each study building labelled with its name and seat chance">
+  <img src="docs/images/map-desktop.png" width="600" alt="The map in a desktop browser: Western's campus in 3D, with each study building labelled with its name and seat chance. Weldon is open: its floors are apart, coloured by seat chance, beside a popup that lists them">
   <img src="docs/images/map-phone.png" width="173" alt="The map on a phone, with a sheet over it that lists study buildings by seat chance">
 </p>
 
