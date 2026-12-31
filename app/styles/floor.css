@@ -360,6 +360,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+.fkey__none {
+  margin-top: 8px;
+}
+
 .fkey__rooms {
   display: flex;
   flex-wrap: wrap;

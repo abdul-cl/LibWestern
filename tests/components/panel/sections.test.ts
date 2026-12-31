@@ -87,6 +87,7 @@ describe('Study rooms', () => {
     room(2, 'Weldon Study Room 245C', 10, '2026-12-16T13:00:00Z', '2026-12-16T20:00:00Z'),
     room(3, 'Study Room M2', 4, '', ''),
   ];
+  const NOT_OPEN = "Western hasn't opened room bookings for this day yet. It does that about two weeks ahead.";
   const ready = (liveAvailable = true) => answer({ status: 'ready', data: { rooms: list, liveAvailable } });
   const section = (at: string | null = null) => createElement(RoomsSection, { summary, at });
 
@@ -103,6 +104,15 @@ describe('Study rooms', () => {
     ready();
     const family = { ...bookable, spot: { ...bookable.spot, onlyFor: 'people with children' } };
     expect(read(createElement(RoomsSection, { summary: summaryOf(ground, family), at: null }))).toContain('Study Room 240 6 seats, only for people with children free from noon');
+  });
+
+  test('rooms nothing is known of do not count', () => {
+    const [first, second, third] = list;
+    const family = { ...bookable, spot: { ...bookable.spot, onlyFor: 'people with children' } };
+    answer({ status: 'ready', data: { rooms: [first, second, { ...third, unlisted: true as const }], liveAvailable: true } });
+    expect(read(section())).toContain('Study rooms 1 of 2 free Study Room 245C');
+    answer({ status: 'ready', data: { rooms: [first, { ...second, freeBlocks: [], unlisted: true as const }], liveAvailable: true } });
+    expect(read(createElement(RoomsSection, { summary: summaryOf(ground, family), at: null }))).toContain('Study rooms 3 rooms Study Room 240');
   });
 
   test('a picked time is what counts, in the title and in the list', () => {
@@ -131,8 +141,27 @@ describe('Study rooms', () => {
 
   test('times nobody can know are never asked for', () => {
     expect(read(section('2026-12-16T09:00'))).toBe("Study rooms 3 rooms Past room times aren't listed.");
-    expect(read(section('2026-12-24T09:00'))).toBe('Study rooms 3 rooms Room times are listed up to 7 days ahead.');
+    expect(read(section('2027-01-04T09:00'))).toBe(`Study rooms 3 rooms ${NOT_OPEN}`);
     expect(asked().every(u => u === null)).toBe(true);
+  });
+
+  test('a day the booking site has nothing for is not open for booking yet, not booked', () => {
+    answer({ status: 'ready', data: { rooms: list.map(r => ({ ...r, freeBlocks: [], unlisted: true as const })), liveAvailable: true } });
+    expect(read(section('2026-12-29T13:00'))).toBe(`Study rooms 3 rooms ${NOT_OPEN}`);
+  });
+
+  test('nothing to book because the library is closed, whatever else is open in the building', () => {
+    const none = (over: Partial<RoomStatus>) => answer({ status: 'ready', data: { rooms: list.map(r => ({ ...r, freeBlocks: [], ...over })), liveAvailable: true } });
+    const at = (when: string | null, room: Partial<Estimate>) => read(createElement(RoomsSection, { summary: summaryOf(ground, { ...bookable, estimate: estimate(null, room) }), at: when }));
+    none({ unlisted: true });
+    expect(at('2026-12-29T13:00', {})).toBe('Study rooms 3 rooms The library is closed, so there are no rooms to book.');
+    // Before it opens that morning, the day itself is not open for booking yet.
+    expect(at('2026-12-29T07:00', { opensAt: '2026-12-29T14:00:00Z' })).toBe(`Study rooms 3 rooms ${NOT_OPEN}`);
+    expect(at('2026-12-29T23:30', { opensAt: '2026-12-30T14:00:00Z' })).toContain('The library is closed, so');
+    // Today a room without times is not known to be unlisted.
+    none({});
+    expect(at(null, { opensAt: '2026-12-17T14:00:00Z' })).toContain('The library is closed, so');
+    expect(at(null, { status: 'open', percent: 0 })).toContain('No rooms are free for the rest of the day.');
   });
 
   test('the booking calendar being down leads to the booking page', () => {

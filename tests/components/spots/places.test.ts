@@ -271,12 +271,17 @@ describe('study rooms', () => {
     family.spot.onlyFor = 'people with children';
     const { rooms } = only([floor, family]);
     expect(rooms?.rows[0].onlyFor).toBe('people with children');
-    expect(rooms?.count).toBe('0 of 0 free'); // not one that anyone may book
+    expect(rooms?.count).toBe('1 room'); // not one that anyone may book
   });
 
   test('without times it still says free or booked', () => {
     const { rooms } = only([floor, room(1, 'Weldon Study Room 1', FREE), room(2, 'Weldon Study Room 2', BOOKED)]);
     expect(rooms?.rows.map(r => [r.status, r.hours])).toEqual([['Free', ''], ['Booked', '']]);
+  });
+
+  test('a room whose bookings are not known does not count', () => {
+    const { rooms } = only([floor, room(1, 'Weldon Study Room 1', FREE), room(2, 'Weldon Study Room 2', BOOKED), room(3, 'Weldon Study Room 3', NO_DATA)]);
+    expect(rooms).toMatchObject({ count: '1 of 2 free', known: true });
   });
 
   test('no live bookings: the rooms are listed with a plain count', () => {

@@ -123,6 +123,16 @@ describe('beside an open floor', () => {
     expect(text).toContain("Where exactly on this floor 240 and 241 are isn't published.");
   });
 
+  test('study rooms without times have no colours, and the key says why instead of naming them', () => {
+    const rooms = [free(1, '240', { state: 'unknown', time: null, bookUrl: undefined })];
+    const live = { any: true, when: new Date(), times: 'far' as const, res: { status: 'idle' as const } };
+    const text = body(view({ rooms: live }, estimate(62), { rooms, plan: { ...PLAN, rooms: [{ eid: 1, ring: box(0, 0, 1, 1) }] } }));
+    expect(text).toContain("The study rooms have no colours. Western hasn't opened room bookings for this day yet. It does that about two weeks ahead.");
+    expect(text).not.toContain('Free to book');
+    expect(text.match(/hasn't opened/g)).toHaveLength(1);
+    expect(text).toContain('Study Room 240 4 seats');
+  });
+
   test('closed: where the seats are, and no figures', () => {
     const text = body(view({}, estimate(null, { opensAt: '2027-01-21T13:00:00Z' }), { chances: new Map() }));
     expect(text).toContain('It is closed at this time, so the plan shows where the seats are, but no colours. See Thursday at 11 AM');

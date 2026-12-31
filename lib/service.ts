@@ -142,10 +142,12 @@ async function buildContext(at: Date, deps: Deps): Promise<RequestContext> {
 
   const roomsByLid = (lid: number) => allRooms.filter(r => r.lid === lid);
   const statusCache = new Map<number, RoomStatus[] | null>();
+  /** Null: there are no live bookings to go by, which on a day that is not open for booking yet is not to say that all is booked. */
   const statusesByLid = (lid: number): RoomStatus[] | null => {
     if (!statusCache.has(lid)) {
       const g = grids.get(lid);
-      statusCache.set(lid, g?.ok ? summarizeRooms(g.slots, roomsByLid(lid), at) : null);
+      const listed = g?.ok ? summarizeRooms(g.slots, roomsByLid(lid), at, now).filter(r => !r.unlisted) : [];
+      statusCache.set(lid, listed.length > 0 ? listed : null);
     }
     return statusCache.get(lid) ?? null;
   };
@@ -311,7 +313,7 @@ export async function getRooms(
   if (!grid.ok) return { liveAvailable: false, rooms: [] };
   const at = dateISO === torontoParts(now).dateISO ? now : fromTorontoLocal(`${dateISO} 00:00`);
   const rooms = (deps.rooms ?? LIBCAL_ROOMS).filter(r => r.lid === lid);
-  return { liveAvailable: true, rooms: summarizeRooms(grid.slots, rooms, at) };
+  return { liveAvailable: true, rooms: summarizeRooms(grid.slots, rooms, at, now) };
 }
 
 /** Null when `fromSpotId` names no known spot. */

@@ -3,7 +3,7 @@ import type { RoomStatus } from '@/lib/libcal/grid';
 import { formatTime } from '@/lib/map/panel';
 import { roomStatusAt } from '@/lib/map/rooms';
 
-/** free: can be booked now. soon: taken, but free within the hour. busy: taken for longer. closed: its library is. unknown: no live times. */
+/** free: can be booked now. soon: taken, but free within the hour. busy: taken for longer. closed: its library is. unknown: no live times, or none yet. */
 export type RoomState = 'free' | 'soon' | 'busy' | 'closed' | 'unknown';
 
 const SOON_MS = 60 * 60_000;
@@ -15,7 +15,7 @@ export interface RoomNow {
 }
 
 export function roomNow(room: RoomStatus | undefined, at: Date): RoomNow {
-  if (!room) return { state: 'unknown', time: null };
+  if (!room || room.unlisted) return { state: 'unknown', time: null };
   const { free, until, next } = roomStatusAt(room, at);
   if (free) return { state: 'free', time: until };
   const soon = next !== null && Date.parse(next) - at.getTime() <= SOON_MS;
@@ -35,7 +35,7 @@ export function roomWords({ state, time }: RoomNow): string | null {
   return `${state === 'busy' ? 'Booked until' : 'Free from'} ${formatTime(time)}`;
 }
 
-/** What each colour stands for, in the key. */
+/** What each colour stands for, in the key. The other states have none. */
 export const ROOM_KEY: readonly (readonly [RoomState, string])[] = [
   ['free', 'Free to book'],
   ['soon', 'Free within the hour'],

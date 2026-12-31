@@ -90,7 +90,7 @@ export const recommendQuerySchema = z
   })
   .transform(({ from, for: me, ...rest }) => ({ ...rest, ...(me ? { me } : {}), ...from }));
 
-/** `lid` must be a known spaces location; `date` defaults to today and must be within [today, today + 7] (Toronto). */
+/** `lid` must be a known spaces location; `date` defaults to today and must be within [today, today + ROOM_WINDOW_DAYS] (Toronto). */
 export function parseRoomsQuery(
   params: URLSearchParams,
   now: Date,

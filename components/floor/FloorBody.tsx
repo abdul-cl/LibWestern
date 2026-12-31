@@ -27,8 +27,8 @@ const onlyHall = (plan: FloorPlan) => plan.areas.every(isHall);
 /** Said right beside the plan of a floor that nobody has published one of, not only under how it is worked out. */
 const Sketch = () => <p className="pnote fsketch">A sketch: there is no full public plan of this floor, so where things stand is a guess.</p>;
 
-/** What the colours on the plan mean, and what the floor's own number (`percent`) does. */
-function Key({ plan, percent, rooms }: { plan: FloorPlan; percent: number | null; rooms: boolean }) {
+/** What the colours on the plan mean, and what the floor's own number (`percent`) does. Study rooms without times have no colours to explain: `noTimes` says why. */
+function Key({ plan, percent, rooms, noTimes }: { plan: FloorPlan; percent: number | null; rooms: boolean; noTimes: string | null }) {
   const hall = onlyHall(plan);
   return (
     <div className="fkey">
@@ -40,7 +40,8 @@ function Key({ plan, percent, rooms }: { plan: FloorPlan; percent: number | null
         <span>100%</span>
       </p>
       {hall || percent === null ? null : <p className="pnote fkey__floor">The {percent}% above is for a look round the whole floor.</p>}
-      {rooms ? (
+      {rooms && noTimes ? <p className="pnote fkey__none">The study rooms have no colours. {noTimes}</p> : null}
+      {rooms && !noTimes ? (
         <ul className="fkey__rooms" aria-label="Study rooms on the plan">
           {ROOM_KEY.map(([state, words]) => (
             <li key={state} style={{ '--mark': ROOM_COLORS[state] } as CSSProperties}>
@@ -173,7 +174,8 @@ function arrange(rooms: readonly FloorRoom[]): FloorRoom[] {
   return [...rooms].sort((a, b) => STATES.indexOf(a.state) - STATES.indexOf(b.state) || (a.state === 'free' ? time(b) - time(a) : time(a) - time(b)));
 }
 
-function StudyRooms({ view: { rooms: live }, now, focus, follows }: { view: FloorView; now: FloorNow; focus: FloorFocus; follows: boolean }) {
+/** The floor's study rooms, as they stand. `told`: why they have no times is said already. */
+function StudyRooms({ view: { rooms: live }, now, focus, follows, told }: { view: FloorView; now: FloorNow; focus: FloorFocus; follows: boolean; told: boolean }) {
   const unplaced = now.rooms.filter(r => now.plan.rooms.find(p => p.eid === r.eid)?.approx).map(r => r.short);
   return (
     <>
@@ -187,7 +189,7 @@ function StudyRooms({ view: { rooms: live }, now, focus, follows }: { view: Floo
           </Line>
         ))}
       </ul>
-      {live.times !== 'known' ? <p className="pnote">{NOT_LISTED[live.times]}</p> : live.res.status === 'error' || (live.res.status === 'ready' && !live.res.data.liveAvailable) ? <NoLiveTimes /> : null}
+      {live.times !== 'known' ? (told ? null : <p className="pnote">{NOT_LISTED[live.times]}</p>) : live.res.status === 'error' || (live.res.status === 'ready' && !live.res.data.liveAvailable) ? <NoLiveTimes /> : null}
       {unplaced.length ? (
         <p className="pnote">
           Where exactly on this floor {unplaced.length === 1 ? `${unplaced[0]} is` : `${unplaced.slice(0, -1).join(', ')} and ${unplaced.at(-1)} are`} isn&apos;t published.
@@ -237,7 +239,7 @@ interface Props {
 
 /** What goes with an open floor's plan: what its colours mean, where to look for a seat, its study rooms, and how it is worked out. */
 export default function FloorBody({ view, focus, onAt, follows = false }: Props) {
-  const { floor, plans, now } = view;
+  const { floor, plans, now, rooms } = view;
   if (!now)
     return (
       <div className="fwait" role="status">
@@ -255,6 +257,7 @@ export default function FloorBody({ view, focus, onAt, follows = false }: Props)
     );
   const closed = floor.estimate.status === 'closed';
   const sketch = now.plan.basis === 'sketch';
+  const keyed = !floor.keptFor && !closed && !floor.bookAt;
   return (
     <>
       {floor.keptFor ? (
@@ -268,14 +271,14 @@ export default function FloorBody({ view, focus, onAt, follows = false }: Props)
           </div>
         )
       ) : (
-        <Key plan={now.plan} percent={floor.estimate.percent} rooms={now.rooms.length > 0} />
+        <Key plan={now.plan} percent={floor.estimate.percent} rooms={now.rooms.length > 0} noTimes={rooms.times === 'known' ? null : NOT_LISTED[rooms.times]} />
       )}
       <Section title={closed || floor.keptFor ? 'Seats on this floor' : floor.bookAt ? 'Rooms to book' : 'Where to look'} defaultOpen>
         {() => <Areas view={view} now={now} focus={focus} follows={follows} />}
       </Section>
       {now.rooms.length ? (
         <Section title="Study rooms" hint={`${now.rooms.length} on this floor`} defaultOpen>
-          {() => <StudyRooms view={view} now={now} focus={focus} follows={follows} />}
+          {() => <StudyRooms view={view} now={now} focus={focus} follows={follows} told={keyed} />}
         </Section>
       ) : null}
       <Section title="How this is worked out">{() => <About plan={now.plan} />}</Section>
