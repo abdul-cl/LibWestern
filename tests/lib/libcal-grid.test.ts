@@ -195,6 +195,12 @@ describe('summarizeRooms', () => {
     expect(out[0]).toMatchObject({ freeNow: false, freeUntil: null, nextFreeAt: null, freeBlocks: [] });
   });
 
+  test('no slots on a day ahead: not listed yet. No slots left today: used up', () => {
+    const early = at('2026-12-15 12:00:00');
+    expect(summarizeRooms(slots, [room(2), room(1)], at('2026-12-16 09:45:00'), early).map(r => r.unlisted)).toEqual([true, undefined]);
+    expect(summarizeRooms([], [room(1)], at('2026-12-16 22:00:00'))[0].unlisted).toBeUndefined();
+  });
+
   test('past slots are ignored; unsorted input is handled', () => {
     const [s] = summarizeRooms([...slots].reverse(), [room(1)], at('2026-12-16 10:40:00'));
     expect(s.freeNow).toBe(false);

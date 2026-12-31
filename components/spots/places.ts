@@ -44,7 +44,7 @@ export interface RoomRow {
 
 export interface Rooms {
   rows: RoomRow[];
-  /** "5 of 17 free", of those that anyone may book, or "17 rooms" when bookings are unknown. */
+  /** "5 of 17 free", of those that anyone may book and whose bookings are known, or "17 rooms" when there are none of those. */
   count: string;
   /** Whether live bookings are known for this time. */
   known: boolean;
@@ -123,10 +123,10 @@ function toRooms(views: readonly SpotView[], at: Date, times: ReadonlyMap<number
     .map(v => toRoomRow(v, at, times))
     .sort(([, a], [, b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(([row]) => row);
-  const open = rows.filter(r => !r.onlyFor);
+  const open = rows.filter(r => !r.onlyFor && r.status !== 'Unknown');
   const free = open.filter(r => r.status === 'Free').length;
   const known = rows.some(r => r.status !== 'Unknown');
-  return { rows, count: known ? `${free} of ${open.length} free` : `${rows.length} rooms`, known };
+  return { rows, count: open.length > 0 ? `${free} of ${open.length} free` : `${rows.length} ${rows.length === 1 ? 'room' : 'rooms'}`, known };
 }
 
 /** "Closed, opens 5 PM", with the reason if there is one and it is certain. */

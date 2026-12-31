@@ -27,6 +27,8 @@ describe('roomsHint', () => {
   const rooms = [r, room([['2026-12-17T10:00:00.000Z', '2026-12-17T12:00:00.000Z']])];
   test('now', () => expect(roomsHint(rooms, new Date('2026-12-17T16:00:00Z'), false)).toBe('1 of 2 free'));
   test('at a picked time', () => expect(roomsHint(rooms, new Date('2026-12-17T16:00:00Z'), true)).toBe('1 of 2 free at 11 AM'));
+  test('a room the booking site does not list that day is not counted', () =>
+    expect(roomsHint([...rooms, { ...room([]), unlisted: true }], new Date('2026-12-17T16:00:00Z'), false)).toBe('1 of 2 free'));
 });
 
 describe('arrangeRooms', () => {
@@ -54,6 +56,9 @@ describe('arrangeRooms', () => {
     expect(booked).toBe(2);
   });
 
+  test('a room the booking site does not list that day is not called booked', () =>
+    expect(arrangeRooms([...rooms, { ...named('unlisted', []), unlisted: true }], at).booked).toBe(2));
+
   test('follows the time asked about, not the freeNow the answer came with', () => {
     const later = new Date('2026-12-17T23:30:00Z');
     expect(arrangeRooms(rooms.map(r => ({ ...r, freeNow: false })), later).free.map(l => l.room.name)).toEqual(['all day', 'evening']);
@@ -75,12 +80,12 @@ describe('arrangeRooms', () => {
 describe('roomTimesAt', () => {
   const now = new Date('2026-12-18T20:30:00Z'); // Fri 3:30 PM Toronto
   const at = (iso: string) => roomTimesAt(new Date(iso), now);
-  test('now, later today and the next seven days are known', () => {
+  test('now, later today and the next two weeks are known', () => {
     expect(at('2026-12-18T20:30:00Z')).toBe('known');
     expect(at('2026-12-18T23:00:00Z')).toBe('known');
-    expect(at('2026-12-26T04:59:00Z')).toBe('known'); // Fri Dec 25, 11:59 PM Toronto
+    expect(at('2027-01-02T04:59:00Z')).toBe('known'); // Fri Jan 1, 11:59 PM Toronto
   });
-  test('beyond seven Toronto days is too far', () => expect(at('2026-12-26T05:00:00Z')).toBe('far'));
+  test('beyond fourteen Toronto days is too far', () => expect(at('2027-01-02T05:00:00Z')).toBe('far'));
   test('slots go as they pass, with five minutes of grace', () => {
     expect(at('2026-12-18T20:25:00Z')).toBe('known');
     expect(at('2026-12-18T20:24:59.999Z')).toBe('past');

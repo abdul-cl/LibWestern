@@ -163,12 +163,22 @@ describe('getSpotsView', () => {
     expect(await getRecommendations({}, at, d)).toEqual([]);
   });
 
-  test('at 10 days ahead: fetchGrid not called, rooms not live', async () => {
-    const at = new Date('2026-12-26T15:30:00Z');
+  test('at 15 days ahead: fetchGrid not called, rooms not live', async () => {
+    const at = new Date('2026-12-31T15:30:00Z');
     const d = deps();
     const views = await getSpotsView(at, d);
     expect(d.fetchGrid).not.toHaveBeenCalled();
     expect(byId(views, 'lib-lots').rooms).toEqual({ free: 0, total: 2, liveAvailable: false });
+  });
+
+  test('a day that is not open for booking yet has no live rooms, rather than all of them booked', async () => {
+    const at = new Date('2026-12-29T15:30:00Z');
+    const d = deps({ grid: { ok: true, slots: [] } });
+    const views = await getSpotsView(at, d);
+    expect(d.fetchGrid).toHaveBeenCalledWith(LID, '2026-12-29');
+    expect(byId(views, 'lib-lots').rooms).toEqual({ free: 0, total: 2, liveAvailable: false });
+    expect(byId(views, 'room-1').estimate).toMatchObject({ percent: null, label: 'Unknown' });
+    expect((await getRooms(LID, '2026-12-29', d)).rooms.map(r => r.unlisted)).toEqual([true, true]);
   });
 
   test('past times use the model only; a defaulted at a few ms old still counts as now', async () => {

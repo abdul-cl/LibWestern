@@ -77,7 +77,7 @@ The map page uses the `GET` endpoints itself. All of them except `/api/rooms` ta
 | --- | --- |
 | `GET /api/spots` | Every spot's estimate, with free room counts at the three libraries and alternatives where seats are scarce |
 | `GET /api/spots/weldon-4` | One spot, with a half-hourly forecast until closing time and the study rooms in its library. 404 if there is no such spot |
-| `GET /api/rooms?lid=1349` | When each study room is free at Weldon (1349), Taylor (1348) or Business (1347). `date` can be today to 7 days ahead |
+| `GET /api/rooms?lid=1349` | When each study room is free at Weldon (1349), Taylor (1348) or Business (1347). `date` can be today to 14 days ahead |
 | `GET /api/recommend?from=weldon-main` | Places to go, ranked mainly by seat chance and walk. `from` is a spot id or `lat,lng`. Also takes `noise`, `group`, `outlets`, `food`, `noLibraries`, `for` and `limit`. With a spot id, `elsewhere=true` skips that spot's building and returns one place with space per building |
 | `POST /api/collect` | Saves a snapshot of the bookings. Needs the `x-collect-secret` header |
 

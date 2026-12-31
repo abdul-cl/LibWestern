@@ -117,7 +117,8 @@ const isRoom = (r: unknown): boolean =>
   (r.freeUntil === null || isInstant(r.freeUntil)) &&
   (r.nextFreeAt === null || isInstant(r.nextFreeAt)) &&
   listOf(r.freeBlocks, b => isObj(b) && isInstant(b.start) && isInstant(b.end)) &&
-  isStr(r.bookUrl);
+  isStr(r.bookUrl) &&
+  optional(r.unlisted, isBool);
 
 export function parseRooms(body: unknown): { rooms: RoomStatus[]; liveAvailable: boolean } | null {
   const rooms = entries<RoomStatus>(body, 'rooms', isRoom);

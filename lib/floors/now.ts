@@ -106,7 +106,7 @@ export function roomsOn(plan: FloorPlan, building: BuildingSummary, live: readon
     const name = nameWithin(spot.name, building);
     // Outside its library's hours a room has no times to book, which is not to say that it is booked.
     const now = estimate.status === 'closed' ? closedRoom(room, at) : roomNow(room, at);
-    return [{ eid, name, short: shortRoomName(name), seats: spot.seats, bookUrl: room?.bookUrl, onlyFor: spot.onlyFor, ...now }];
+    return [{ eid, name, short: shortRoomName(name), seats: spot.seats, bookUrl: room?.unlisted ? undefined : room?.bookUrl, onlyFor: spot.onlyFor, ...now }];
   });
 }
 

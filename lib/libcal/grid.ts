@@ -37,6 +37,8 @@ export interface RoomStatus {
   freeBlocks: { start: string; end: string }[];
   /** The room's own booking page, open on the day asked about. */
   bookUrl: string;
+  /** The booking site has no times for it that day, free or booked: the day is not open for booking yet, or the library is closed. */
+  unlisted?: true;
 }
 
 // fromTorontoLocal throws on anything else, so reject a format change at the parse boundary.
@@ -118,10 +120,14 @@ function timesOf(s: GridSlot): { start: number; end: number } {
   return t;
 }
 
-/** One status per room passed, in input order. The caller passes only that lid's rooms. */
-export function summarizeRooms(slots: GridSlot[], rooms: readonly LibcalRoom[], at: Date): RoomStatus[] {
+/**
+ * One status per room passed, in input order. The caller passes only that lid's rooms. LibCal drops slots as they pass, so
+ * a room without any is used up if `at` is on the day it is `now`, and not listed on any other.
+ */
+export function summarizeRooms(slots: GridSlot[], rooms: readonly LibcalRoom[], at: Date, now: Date = at): RoomStatus[] {
   const atMs = at.getTime();
   const day = torontoParts(at).dateISO;
+  const today = day === torontoParts(now).dateISO;
   const byRoom = new Map<number, { start: number; end: number; booked: boolean }[]>();
   for (const s of slots) {
     const list = byRoom.get(s.itemId) ?? [];
@@ -156,6 +162,7 @@ export function summarizeRooms(slots: GridSlot[], rooms: readonly LibcalRoom[], 
       nextFreeAt: !current && next ? iso(next.start) : null,
       freeBlocks: upcoming.map(r => ({ start: iso(r.start), end: iso(r.end) })),
       bookUrl: `https://calendar.lib.uwo.ca/space/${room.eid}?date=${day}`,
+      ...(mine.length === 0 && !today ? { unlisted: true as const } : {}),
     };
   });
 }

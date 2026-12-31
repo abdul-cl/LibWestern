@@ -6,16 +6,17 @@ import type { BuildingSummary } from '@/lib/map/buildings';
 import { formatTime } from '@/lib/map/panel';
 import { arrangeRooms, type RoomLine, roomsHint } from '@/lib/map/rooms';
 import { nameWithin } from '@/lib/names';
-import { ROOM_WINDOW_DAYS } from '@/lib/roomWindow';
 import LoadState from './LoadState';
 import Section from './Section';
 import { type Rooms as RoomsUse, useRooms } from './useRooms';
 
 const BOOKING_PAGE = 'https://calendar.lib.uwo.ca/allspaces';
 
+/** Why there are no room times. */
 export const NOT_LISTED = {
   past: "Past room times aren't listed.",
-  far: `Room times are listed up to ${ROOM_WINDOW_DAYS} days ahead.`,
+  far: "Western hasn't opened room bookings for this day yet. It does that about two weeks ahead.",
+  closed: 'The library is closed, so there are no rooms to book.',
 };
 
 /** Who a room is for, when not everyone may book it. */
@@ -88,7 +89,10 @@ export default function RoomsSection({ summary, at }: { summary: BuildingSummary
   let hint: string | undefined = `${summary.rooms.total} rooms`;
   // Never summary.rooms' own count: after a time change that is still the old time's for a moment.
   if (res.status === 'loading') hint = undefined;
-  else if (res.status === 'ready' && res.data.liveAvailable) hint = roomsHint(res.data.rooms.filter(r => !onlyForOf(r, summary)), when, at !== null);
+  else if (times === 'known' && res.status === 'ready' && res.data.liveAvailable) {
+    const open = res.data.rooms.filter(r => !r.unlisted && !onlyForOf(r, summary));
+    if (open.length > 0) hint = roomsHint(open, when, at !== null);
+  }
   return (
     <Section title="Study rooms" hint={hint}>
       {() => (times === 'known' ? <Rooms res={res} at={when} building={summary} /> : <p className="pnote">{NOT_LISTED[times]}</p>)}

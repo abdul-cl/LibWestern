@@ -59,6 +59,11 @@ describe('the rooms on a floor', () => {
     expect(roomsOn(PLAN, closed, [{ ...status(7, '18:00', '20:30'), freeBlocks: [] }], at).map(r => [r.state, r.time])).toEqual([['closed', null]]);
   });
 
+  it('have nothing to book on a day that is not open for booking yet', () => {
+    const [first] = roomsOn(PLAN, summary, [{ ...status(7, '18:00', '20:30'), freeBlocks: [], unlisted: true }], at);
+    expect([first.state, first.bookUrl]).toEqual(['unknown', undefined]);
+  });
+
   it('are still there without live times, but nothing is said about them and there is nothing to book', () => {
     for (const live of [null, []]) expect(roomsOn(PLAN, summary, live, at).map(r => [r.eid, r.state, r.bookUrl])).toEqual([[7, 'unknown', undefined], [9, 'unknown', undefined]]);
   });

@@ -26,6 +26,7 @@ describe('a room on the plan', () => {
 
   it('says nothing about a room without live times', () => {
     expect(words(undefined)).toEqual(['unknown', null]);
+    expect(words({ ...room(), unlisted: true })).toEqual(['unknown', null]);
   });
 
   it('is not called booked while its library is closed, and says when it can be had', () => {

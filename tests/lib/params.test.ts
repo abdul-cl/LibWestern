@@ -70,11 +70,11 @@ describe('parseRoomsQuery', () => {
   test('defaults date to today', () => {
     expect(q('lid=1349')).toEqual({ ok: true, value: { lid: 1349, dateISO: '2026-12-16' } });
   });
-  test('rejects unknown lid, past dates, and dates > 7 days ahead', () => {
+  test('rejects unknown lid, past dates, and dates > 14 days ahead', () => {
     expect(q('lid=1').ok).toBe(false);
     expect(q('lid=1349&date=2026-12-15').ok).toBe(false);
-    expect(q('lid=1349&date=2026-12-24').ok).toBe(false);
-    expect(q('lid=1349&date=2026-12-23').ok).toBe(true);
+    expect(q('lid=1349&date=2026-12-31').ok).toBe(false);
+    expect(q('lid=1349&date=2026-12-30').ok).toBe(true);
     expect(q('lid=1349&date=2026-02-31').ok).toBe(false);
   });
 });
