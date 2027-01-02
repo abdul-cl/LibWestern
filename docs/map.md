@@ -4,7 +4,7 @@ Notes on the map page for anyone working on it. The [README](../README.md) has t
 
 ## On a desktop
 
-Study buildings are coloured by seat chance and the rest of campus is plain. A building with several floors is drawn as a stack with a colour for each floor, and the floors move apart while it is open. Its label and headline figure are those of its best open floor.
+A study building is one colour all over, roof and walls alike, and the rest of campus is plain. The colour is that of its label: the seat chance on its best open floor, or grey when it is closed. While a building with several floors is open they move apart, and each shows the colour of its own seat chance. When another time is picked, the colours turn to that time.
 
 Pointing at a building or its label shows its full name and nothing more. A click opens it: its floors move apart and a popup has the rest. The popup closes shortly after the pointer leaves both it and the building, or at once with its button, Esc or a click on empty map. It only closes because the pointer moved away, not because the map or the popup moved from under it, and it stays while the keyboard is in use in it ([`useLeaveToClose.ts`](../components/popup/useLeaveToClose.ts)).
 
