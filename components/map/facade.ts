@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { INSET_OUT, INSET_REACH, INSET_STEP, insetOf } from '@/lib/map/inset';
 import { THEME } from '@/lib/map/theme';
 import type { XZ } from '@/lib/map/types';
+import { SUN_POSITION } from './light';
 
 // How a floor of a study building is drawn. On its walls, a dark gap at the foot and a light edge at the top, so that floors look
 // like floors and not like one block; on its roof, a raised edge with a soft shade inside it. The shader works all of this out, so
@@ -26,6 +27,9 @@ if (normal.y > 0.5 && uOpen == 0.0) transformed = vec3(0.0);
 
 const float = (n: number): string => n.toFixed(4);
 
+/** Which way the sun is, along the ground. */
+const SUN = new THREE.Vector2(SUN_POSITION[0], SUN_POSITION[2]).normalize().toArray();
+
 const FRAGMENT_HEAD = /* glsl */ `
 uniform vec3 uRoof;
 uniform float uHeight;
@@ -38,6 +42,7 @@ uniform vec2 uCorner;
 varying vec3 vSpot;
 varying vec3 vFacing;
 
+const vec2 SUN = vec2(${SUN.map(float).join(', ')});
 const vec3 CREAM = vec3(${new THREE.Color(THEME.text).toArray().map(float).join(', ')});
 
 // How much x changes from one pixel to the next.
@@ -72,8 +77,10 @@ vec3 walls(vec3 paint) {
   // A floor that is only a few pixels tall has no room for all of this. It gets a soft line at its foot.
   float room = max(smoothstep(2.0, 5.0, uHeight / px), uLit);
 
-  // Walls out of the sun all get the same light, so each is toned by the way it faces: that keeps the corners between them.
+  // Walls out of the sun all get the same light, so each is toned by the way it faces: that keeps the corners between them. They are
+  // also lighter than that light makes them, or yellow would pass for orange.
   float tone = 1.0 + 0.1 * dot(vFacing.xz, vec2(0.574, 0.819));
+  tone *= mix(1.28, 1.0, smoothstep(0.0, 0.3, dot(vFacing.xz, SUN)));
   tone *= 1.0 - 0.3 * uFoot * (1.0 - smoothstep(0.0, 4.0, y));
   float storey = uHeight / uStoreys;
   float line = abs(y - storey * clamp(floor(y / storey + 0.5), 1.0, max(1.0, uStoreys - 1.0)));
