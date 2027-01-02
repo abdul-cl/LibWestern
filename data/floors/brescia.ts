@@ -2,7 +2,8 @@ import { row } from '@/lib/floors/pieces';
 import type { BuildingPlans, FloorPlan } from '@/lib/floors/types';
 
 // The student lounge of the Academic Pavilion, drawn from two photos: the furniture and how it stands are as in them. Only the lounge is drawn.
-// Guessed: where in the building it is (no plan is published, and the campus map may not show the pavilion), its size, the kitchenette's place and the doors.
+// Guessed: its size, the kitchenette's place, the doors and where in the pavilion it is. No plan is published. The architects say that the
+// study lounges are in corners of this floor, and the lounge's windows look out on the woods, which are to the west.
 const SECOND: FloorPlan = {
   floor: '2nd',
   basis: 'sketch',
@@ -29,4 +30,4 @@ const SECOND: FloorPlan = {
   ],
 };
 
-export const BRESCIA: BuildingPlans = { buildingId: 'brescia', frame: { x: -630.4, z: 473.4, turn: -20.3 }, floors: [SECOND] };
+export const BRESCIA: BuildingPlans = { buildingId: 'brescia', frame: { x: -507.4, z: 599.7, turn: -111.2 }, floors: [SECOND] };

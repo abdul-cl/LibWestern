@@ -20,6 +20,9 @@ export const CAMPUS_OVERRIDES: Record<string, string> = {
   cmlp: 'way/1203780928', // "Claudette Mackay-Lassonde Pavilion"
   hsb: 'way/126668543', // "Health Sciences Building"
   'kings-slc': 'way/452311875', // "Darryl J. King Student Life Centre"
+  // "Brescia College": the St. James Building and the Academic Pavilion south of it, which has the lounge. The outline next to it
+  // that is called "Brescia University College" is a residence, Clare Hall. (Western's public building outlines, 2027-01-02.)
+  brescia: 'way/147379380',
 };
 
 /**
