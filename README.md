@@ -19,19 +19,35 @@ Some rooms are kept for one program, such as Computer Science's lab and lounge i
 
 ## How the estimate works
 
-The catalogue in [`data/spots.ts`](data/spots.ts) has 80 library floors, lounges, atriums, cafés and lecture halls in 29 buildings, and the 36 study rooms and tables that can be booked. Each of the 80 counts as one of six kinds of place, such as a large library or a lecture hall, and each kind has curves for how full it usually is at every half hour of a weekday, a Friday, a Saturday and a Sunday. Holidays use the Sunday curve. That occupancy is multiplied by a factor for the time of term, for example 1.5 in final exams and 0.5 in reading week, then adjusted a little for the floor, since entrance floors fill up before silent ones. In Weldon, Taylor and the Business Library, room bookings can push it up or down from there.
+The catalogue in [`data/spots.ts`](data/spots.ts) has 80 library floors, lounges, atriums, cafés and lecture halls in 29 buildings, and the 36 study rooms and tables that can be booked. For each of the 80, the estimate answers two questions.
 
-What matters to a student is the chance of finding a seat, so the last step asks: if you look at a few places, are all of them taken? A bigger floor gives you more places to look at, but nobody walks past every seat, so the number of places is the square root of the number of seats. The chance is `1 - taken^√seats`: a 300-seat floor that is 85% full comes out at 94%, and a 12-seat corner just as full at 43%. A lecture hall either has a class in it or doesn't, so its chance is the share of time it doesn't. Bookable rooms skip all of this, because LibCal, the libraries' booking system, says whether each one is free.
+**How full is it usually at such a time?** Nobody publishes that for Western, so it comes from places where people were counted: years of head counts and sensor readings from university libraries in Germany, the US and Ontario, and studies of student centres and lounges. They give curves for how full each kind of place is at every half hour of a weekday, a Friday, a Saturday and a Sunday, and how that changes over a term. Libraries are at their fullest around three in the afternoon, a food court at noon. A library starts a term with quiet evenings, and has its busiest days in the last week of classes. How full Western's own places get is set by the library most like Weldon, Stauffer at Queen's in Kingston, by Western's room calendar, and by what students and staff write about each building. Full goes by places rather than chairs, because a table for four with two people at it is taken for most of us. In Weldon, Taylor and the Business Library, room bookings can push the estimate up or down a little.
+
+**What are the odds of a seat then?** Not whether a chair is free somewhere, as one nearly always is, but whether you find a seat without hunting for it. That gets hard once about 90% of the places are taken. The same hour differs a lot from one day to the next, so a place that is usually 86% full has a seat for you about every other time. The curve is checked against 39,000 head counts in Karlsruhe's libraries. Averaged over rooms and hours that are equally full, the two agree to within 8 points, though a single room can be off by more. In a study in Ankara, half of the students wouldn't sit down at a table with a stranger, so where most seats are at shared tables the chance is lower.
+
+| Usually full | Chance at single desks | Chance at shared tables |
+| --- | --- | --- |
+| 50% | 95% | 75% |
+| 70% | 80% | 55% |
+| 80% | 65% | 40% |
+| 90% | 40% | 20% |
+| 95% | 15% | 10% |
+
+A guess is never certain, so it stays between 5% and 95% and is rounded to the nearest 5%.
+
+Two kinds of place skip all of this. A class takes all of a lecture hall, so a hall goes by how often Western's big halls are in use at that hour. Bookable rooms go by LibCal, the libraries' booking system, which says whether each one is free.
 
 ### Where on a floor
 
-The heat map uses the same rule on the seats around you instead of the whole floor, with closer ones counting for more. First the floor's estimate has to be spread over its parts, because people don't fill a floor evenly. A desk with dividers goes before a bench in a hallway, a seat at a window before one in the middle, and one with an outlet before one without. How much sooner was set by hand to match the differences that libraries found when they counted people, and Weldon's Main floor and Mezzanine mostly follow Western Libraries' own count from 2022. The sources are listed in [`lib/floors/crowd.ts`](lib/floors/crowd.ts).
+The heat map uses the same rule on the seats around you instead of the whole floor, with closer ones counting for more. So some parts of a floor are better than the floor's own number and some are worse. First the floor's estimate has to be spread over its parts, because people don't fill a floor evenly. A desk with dividers goes before a bench in a hallway, a seat at a window before one in the middle, and one with an outlet before one without. How much sooner was set by hand to match the differences that libraries found when they counted people, and Weldon's Main floor and Mezzanine mostly follow Western Libraries' own count from 2022. The sources are listed in [`lib/floors/crowd.ts`](lib/floors/crowd.ts).
 
 This is a hint about where to look first. The best published model, which knew 24 facts about each desk in one library, was right about whether a desk was taken 72% of the time, and this one knows far less.
 
 ### How far to trust it
 
-A closed building shows as closed, with its next opening time if that is known. The details give the reasons for an estimate, such as "Exam season" or "Usually quiet at this hour", and how far to trust it. Few floors have a published seat count of their own. The others were counted on a floor plan, split from a library's published total, or guessed, so most estimates are marked "Rough estimate". The curves and factors are in [`lib/estimate/config.ts`](lib/estimate/config.ts). They are reasoned guesses and haven't been fitted to data.
+A closed building shows as closed, with its next opening time if that is known. The details say how full the place usually is at that hour, what else counts, such as "Exam season", and how far to trust it.
+
+The only public count of seats at Western we found is of Weldon, in the April 2022 exams, when the pandemic still kept people away. It found Weldon emptier than this estimate says it is in exams. How full each place gets is a judgment from what is known about it, so a place can be off by 15 points or more, and most are marked "Rough estimate". The numbers and where each one comes from are in [`lib/estimate/config.ts`](lib/estimate/config.ts) and [`lib/estimate/chance.ts`](lib/estimate/chance.ts). A [test](tests/data/reality.test.ts) holds them to what people at Western know, such as that the UCC is packed at lunch and that Music has room.
 
 ## How it's built
 
@@ -39,9 +55,9 @@ The app is Next.js 16, React 19 and TypeScript, and the map is three.js through 
 
 ### Room bookings are only a hint
 
-For each of the three libraries, the server asks LibCal for the day's room slots and works out what share of those starting in the two hours after the time you're looking at are booked. Above half, that library's floors count as busier; below half, quieter. Booked rooms say something about how busy a library is, but they aren't its open tables, so they can move a floor's occupancy by at most 20 points, and the effect fades to nothing for times four hours or more ahead. LibCal doesn't document this endpoint, so every answer is checked against a schema, and if LibCal is down or changes its format, the site keeps working without live rooms.
+For each of the three libraries, the server asks LibCal for the day's room slots and works out what share of those starting in the two hours after the time you're looking at are booked. More than is normal for the hour, and that library's floors count as busier; less, and they count as quieter. Booked rooms say something about how busy a library is, but they aren't its open tables, so they can move an even chance by at most 15 points or so, and the effect fades to nothing for times four hours or more ahead. LibCal doesn't document this endpoint, so every answer is checked against a schema, and if LibCal is down or changes its format, the site keeps working without live rooms.
 
-Half is a stand-in for a normal level of bookings, which isn't known yet. `POST /api/collect` saves changes in the bookings to a Neon Postgres database, so that a real baseline for each time of day and term can be worked out later. Nothing uses that data yet. A GitHub Actions workflow is scheduled to call the endpoint every 10 minutes, but GitHub starts scheduled jobs late and skips many of them, so it runs far less often than that.
+What is normal isn't known yet. Until it is, rooms are taken to be nearly as full as the library around them. `POST /api/collect` saves changes in the bookings to a Neon Postgres database, so that a real baseline for each time of day and term can be worked out later. Nothing uses that data yet. A GitHub Actions workflow is scheduled to call the endpoint every 10 minutes, but GitHub starts scheduled jobs late and skips many of them, so it runs far less often than that.
 
 ### The campus is a file in the repository
 
@@ -67,7 +83,7 @@ The floor plans are drawn for this site from what is public. Of the 65 floors, 5
 
 Rooms that a department books itself, such as Social Science's, have a link to their booking page but no live times. Nobody publishes a full list of the rooms kept for one program, so some may be missing.
 
-The term dates and holidays in [`data/calendar.ts`](data/calendar.ts) run from September 2026 to August 2027 and have to be updated each year. Midterm weeks are approximate. Walking times are straight-line distances with 30% added, so they can be off where there is no direct path.
+The term dates and holidays in [`data/calendar.ts`](data/calendar.ts) run from September 2026 to August 2027 and have to be updated each year. Midterm weeks are approximate, and so is the day exams begin to thin out. Walking times are straight-line distances with 30% added, so they can be off where there is no direct path.
 
 ## API
 
