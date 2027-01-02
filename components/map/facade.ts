@@ -71,11 +71,12 @@ vec3 roof() {
 vec3 walls(vec3 paint) {
   float y = vSpot.y;
   float px = pixel(y);
-  float gap = min(max(0.7, 2.0 * px), 0.24 * uHeight);
+  // The fewer pixels a floor is tall, the more of it goes to the gap, so that thin floors still show from far away.
+  float gap = min(max(0.7, 2.0 * px), mix(0.42, 0.24, smoothstep(5.0, 12.0, uHeight / px)) * uHeight);
   float edge = mix(min(max(0.45, 1.2 * px), 0.2 * uHeight), min(max(1.1, 2.6 * px), 0.24 * uHeight), uOpen);
   float glint = min(edge, max(0.35, 1.1 * px));
   // A floor that is only a few pixels tall has no room for all of this. It gets a soft line at its foot.
-  float room = max(smoothstep(2.0, 5.0, uHeight / px), uLit);
+  float room = max(smoothstep(2.0, 4.0, uHeight / px), uLit);
 
   // Walls out of the sun all get the same light, so each is toned by the way it faces: that keeps the corners between them. They are
   // also lighter than that light makes them, or yellow would pass for orange.
@@ -87,7 +88,7 @@ vec3 walls(vec3 paint) {
   tone *= 1.0 - 0.25 * step(1.5, uStoreys) * (1.0 - past(line, max(0.15, 0.6 * px), px));
   tone *= 1.0 - 0.6 * room * uOpen * band(y, uHeight - edge - min(max(0.35, 1.2 * px), 0.08 * uHeight), uHeight - edge, px); // in the shade of the roof's edge
   float dark = mix(${float(GAP_SHADE[0])}, ${float(GAP_SHADE[1])}, clamp(y / gap, 0.0, 1.0));
-  tone = mix(mix(0.7 * tone, dark, room), tone, past(y, gap, px * mix(1.5, 1.0, room)));
+  tone = mix(mix(0.5 * tone, dark, room), tone, past(y, gap, px * mix(1.5, 1.0, room)));
 
   vec3 color = mix(paint * tone, uRoof * mix(1.45, 1.0, uOpen), room * past(y, uHeight - edge, px));
   float top = room * past(y, uHeight - glint, px);

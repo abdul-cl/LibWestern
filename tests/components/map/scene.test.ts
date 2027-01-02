@@ -157,9 +157,9 @@ describe('study buildings', () => {
   };
   const all = (label: Label, floors = 1) => ({ walls: Array(floors).fill(STATUS_COLORS[label]), roof: STATUS_COLORS[label] });
 
-  test('show the colour of each floor on its walls and that of their label on the roof, until the floors come apart', async () => {
+  test('show the colour of each floor on its walls, and that of the top one on the roof, together and apart', async () => {
     const { state, show, frames } = await mount();
-    const closed = { walls: [STATUS_COLORS['Lots of space'], STATUS_COLORS.Tight, STATUS_COLORS['Some space']], roof: STATUS_COLORS['Lots of space'] };
+    const closed = { walls: [STATUS_COLORS['Lots of space'], STATUS_COLORS.Tight, STATUS_COLORS['Some space']], roof: STATUS_COLORS['Some space'] };
     expect(shown(state(), 0)).toEqual(closed);
     expect(shown(state(), 1)).toEqual(all('Some space'));
     await show({ openId: 'weldon' });
@@ -169,6 +169,18 @@ describe('study buildings', () => {
     await show({ openId: null });
     frames(60);
     expect(shown(state(), 0)).toEqual(closed);
+  });
+
+  test('when the top floor is kept for others, the roof goes with the one below it until the floors come apart', async () => {
+    const weldon = summary('weldon', 'Lots of space', 'Tight', 'Some space');
+    weldon.floors[2].keptFor = { who: 'Law students' };
+    const { state, show, frames } = await mount({ summaries: new Map([...SUMMARIES, ['weldon', weldon] as const]) });
+    expect(shown(state(), 0).roof).toBe(STATUS_COLORS.Tight);
+    await show({ openId: 'weldon' });
+    frames(60);
+    const { walls, roof } = shown(state(), 0);
+    expect(roof).toBe(walls[2]);
+    expect(roof).not.toBe(walls[1]);
   });
 
   /** How far the law school's colour is on the way from one label's to another's. */

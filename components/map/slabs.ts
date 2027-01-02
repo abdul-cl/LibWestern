@@ -13,7 +13,7 @@ export interface Slab {
   height: number;
   /** Its own colour, which its walls always have, and its roof once the floors are apart. */
   own: Color;
-  /** That of its roof while they are together. The top one is the building's, so that from above a building matches its label. */
+  /** That of its roof while they are together (see roofOf). */
   above: Color;
 }
 
@@ -33,15 +33,26 @@ function ownOf(floor: FloorSummary, building: BuildingSummary): Color {
 }
 
 /**
- * A study building `height` metres tall, bottom to top: a slab per floor, each in its own colour, under a roof in that of the
- * building's label. Until live data arrives, one block, as unknown as its label.
+ * The colour of a building's roof: that of its top floor, so that the two go together. A floor that is closed or not for the person
+ * looking has no seat chance to show, so then it is that of the next one down which has. Without any, that of the label.
+ */
+function roofOf(building: BuildingSummary): Color {
+  const top = building.floors.findLast(floor => !floor.keptFor && !['Closed', 'Unknown'].includes(floorLabel(floor)));
+  return paintOf(statusColor(top ? floorLabel(top) : placeLabel(building)));
+}
+
+/**
+ * A study building `height` metres tall, bottom to top: a slab per floor, each in its own colour, under a roof that goes with them.
+ * Until live data arrives, one block, as unknown as its label.
  */
 export function slabsOf(height: number, summary: BuildingSummary | undefined): Slab[] {
-  const label = paintOf(statusColor(summary ? placeLabel(summary) : 'Unknown'));
-  if (!summary?.multiFloor) return [{ key: 'block', y: 0, rise: 0, height, own: label, above: label }];
+  if (!summary?.multiFloor) {
+    const label = paintOf(statusColor(summary ? placeLabel(summary) : 'Unknown'));
+    return [{ key: 'block', y: 0, rise: 0, height, own: label, above: label }];
+  }
   const { floors } = summary;
   return floorSlabs(height, floors.length, 0).map(({ y, h }, i) => {
     const own = ownOf(floors[i], summary);
-    return { key: floors[i].floor, y, rise: i * SLAB_GAP, height: h, own, above: i === floors.length - 1 ? label : own };
+    return { key: floors[i].floor, y, rise: i * SLAB_GAP, height: h, own, above: i === floors.length - 1 ? roofOf(summary) : own };
   });
 }
