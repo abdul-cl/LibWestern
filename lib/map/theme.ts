@@ -13,7 +13,6 @@ export const THEME = {
   buildingEdge: '#3d342a',
   contextBuilding: '#1d1813',
   spot: '#cbb49a',
-  spotHover: '#e8c9a0',
   accent: '#d4a373',
   text: '#efe6d8',
   muted: '#a89a86',
@@ -26,7 +25,7 @@ export const STATUS_COLORS: Record<Label, string> = {
   'Some space': '#e0b25c',
   Tight: '#d9895b',
   'Very unlikely': '#c4625a',
-  Closed: '#746a5f',
+  Closed: '#6e6a66',
   Unknown: '#8a8072',
 };
 

@@ -12,26 +12,18 @@ export const EDGE_ANGLE = 20;
 /** The outlines of the plain campus buildings: a shade lighter than their roofs. */
 export const SCENERY_EDGE = new THREE.Color(THEME.buildingEdge).lerp(new THREE.Color(THEME.muted), 0.12);
 
-/** A lightened status colour, relative to the colour itself: the same hue, brighter. */
-const LIGHTENED = 1.25;
+/** How much brighter a study building is under the pointer: the same hue. */
+export const LIGHTENED = 1.25;
+/** How much of its colour the lines between its floors and down its corners keep: less than a wall in the shade does, so they are darker on every side. */
+export const LINE_SHADE = 0.28;
+/** How far the line round its roof, which catches the light, is on the way from its colour to cream. */
+export const RIM_TINT = 0.3;
 
-/** One colour of a study building. */
-export interface Paint {
-  /** As painted. Its outline edges have this colour too, unlit, so a floor's status reads on the shaded side as well. */
-  rest: THREE.Color;
-  /** Under the pointer. */
-  light: THREE.Color;
-}
+const paints = new Map<string, THREE.Color>();
 
-const paints = new Map<string, Paint>();
-
-/** The paint for a theme or status colour: the few there are, each made once. */
-export function paintOf(color: string): Paint {
+/** A theme or status colour for the scene: the few there are, each made once. Copy it, don't change it. */
+export function paintOf(color: string): THREE.Color {
   let paint = paints.get(color);
-  if (!paint) {
-    const rest = new THREE.Color(color);
-    paint = { rest, light: color === THEME.spot ? new THREE.Color(THEME.spotHover) : rest.clone().multiplyScalar(LIGHTENED) };
-    paints.set(color, paint);
-  }
+  if (!paint) paints.set(color, (paint = new THREE.Color(color)));
   return paint;
 }

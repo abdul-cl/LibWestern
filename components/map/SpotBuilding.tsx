@@ -9,10 +9,10 @@ import { stackHeight } from '@/lib/map/geometry';
 import { THEME } from '@/lib/map/theme';
 import type { CampusBuilding } from '@/lib/map/types';
 import FloorStack from './FloorStack';
-import { extrudeFootprint } from './footprint';
+import { extrudeFootprint, outlineEdges } from './footprint';
 import { EDGE_ANGLE } from './look';
 import { createSpotMover, type Movers, type SpotMotion, type SpotMover, useSpotMotion } from './motion';
-import { floorAt, slabsOf } from './slabs';
+import { floorAt, sameColours, slabsOf } from './slabs';
 import { outlineSurface } from './surfaces';
 
 /** What pointer input on a spot building or its marker does (implemented by useSceneRouter). */
@@ -41,7 +41,7 @@ const OUTLINE_GAP = 2.2;
 interface Props {
   id: string;
   building: CampusBuilding;
-  /** Undefined until /api/spots answers (or while it is down): a plain sand block, still hoverable, with no status tint. */
+  /** Undefined until /api/spots answers (or while it is down): one block in the colour of an unknown, still hoverable. */
   summary: BuildingSummary | undefined;
   /** Under the pointer: lightened. */
   hovered: boolean;
@@ -59,14 +59,15 @@ function useShapes(building: CampusBuilding) {
   const shapes = useMemo(() => {
     const solid = extrudeFootprint(building.ring, building.holes, 1);
     return {
-      shell: { solid, edges: new THREE.EdgesGeometry(solid, EDGE_ANGLE) },
+      shell: { solid, ...outlineEdges(solid, EDGE_ANGLE) },
       foot: outlineSurface(building.ring, OUTLINE_GAP, OUTLINE),
     };
   }, [building]);
   useEffect(
     () => () => {
       shapes.shell.solid.dispose();
-      shapes.shell.edges.dispose();
+      shapes.shell.rim.dispose();
+      shapes.shell.lines.dispose();
       shapes.foot?.dispose();
     },
     [shapes],
@@ -99,6 +100,17 @@ function SpotBuilding({ id, building, summary, hovered, open, handlers, motions,
     invalidate();
     return () => movers.drop(mover);
   }, [mover, movers, invalidate, explode, light, outline]);
+
+  // New colours are turned to, whether they come with live data or with another time. The same ones again, half way there, go on from there.
+  const painted = useRef(slabs);
+  useLayoutEffect(() => {
+    const was = painted.current;
+    painted.current = slabs;
+    if ((sameColours(was, slabs) && mover.motion.turn === 1) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    mover.recolour();
+    movers.wake(mover);
+    invalidate();
+  }, [mover, movers, invalidate, slabs]);
 
   // The hit volume is as tall as the visible stack, so empty map behind a collapsed roof stays unhoverable. It grows only
   // while the building is open, and with the slabs, so crossing the gaps between floors never leaves it.

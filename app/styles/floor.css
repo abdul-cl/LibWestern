@@ -108,7 +108,7 @@
 
 .ftag[data-state='closed']:not([data-lit]) {
   color: #fff6ea;
-  background: #746a5f;
+  background: #6e6a66;
 }
 
 .ftag__facts {
