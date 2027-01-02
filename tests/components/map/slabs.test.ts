@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { paintOf } from '@/components/map/look';
+import { paintOf, shadeOf } from '@/components/map/look';
 import { floorAt, sameColours, slabsOf } from '@/components/map/slabs';
 import type { BuildingSummary } from '@/lib/map/buildings';
 import { SLAB_GAP, stackHeight } from '@/lib/map/geometry';
@@ -17,26 +17,27 @@ const summary = (...labels: Label[]): BuildingSummary => ({
   views: [],
 });
 const paint = (label: Label) => paintOf(statusColor(label));
+const shade = (label: Label) => shadeOf(statusColor(label));
 
-/** Every colour a building shows with its floors together, and each floor's once they are apart. */
-const together = (s: BuildingSummary | undefined) => new Set(slabsOf(12, s).map(slab => slab.together));
-const apart = (s: BuildingSummary | undefined) => slabsOf(12, s).map(slab => slab.apart);
+/** The colour of each floor, bottom to top, and that of the roof over them while they are together. */
+const own = (s: BuildingSummary | undefined) => slabsOf(12, s).map(slab => slab.own);
+const roof = (s: BuildingSummary | undefined) => slabsOf(12, s).at(-1)!.above;
 
 describe('slabsOf', () => {
   test('without live data, one block, as unknown as its label', () => {
-    expect(slabsOf(12, undefined)).toEqual([{ key: 'block', y: 0, rise: 0, height: 12, together: paint('Unknown'), apart: paint('Unknown') }]);
+    expect(slabsOf(12, undefined)).toEqual([{ key: 'block', y: 0, rise: 0, height: 12, own: paint('Unknown'), above: paint('Unknown') }]);
   });
 
-  test('a building is one colour all over, with one floor or with several: that of its label', () => {
+  test('the roof is the colour of the label, with one floor under it or with several', () => {
     for (const label of ['Lots of space', 'Some space', 'Tight', 'Very unlikely', 'Closed', 'Unknown'] as const) {
-      expect(together(summary(label)), label).toEqual(new Set([paint(label)]));
-      expect(together(summary(label, 'Tight', 'Closed')), label).toEqual(new Set([paint(label)]));
+      expect(roof(summary(label)), label).toBe(paint(label));
+      expect(roof(summary(label, 'Tight', 'Closed')), label).toBe(paint(label));
     }
   });
 
-  test('its floors show their own colours once they are apart', () => {
-    expect(apart(summary('Lots of space', 'Tight', 'Closed'))).toEqual([paint('Lots of space'), paint('Tight'), paint('Closed')]);
-    expect(apart(summary('Tight'))).toEqual([paint('Tight')]);
+  test('each floor has the colour of its own seat chance', () => {
+    expect(own(summary('Lots of space', 'Tight', 'Closed'))).toEqual([paint('Lots of space'), paint('Tight'), paint('Closed')]);
+    expect(own(summary('Tight'))).toEqual([paint('Tight')]);
   });
 
   test('together they fill its height, one right on top of the other', () => {
@@ -44,14 +45,22 @@ describe('slabsOf', () => {
     expect(slabs.map(s => [s.y, s.height])).toEqual([[0, 4], [4, 4], [8, 4]]);
   });
 
-  test('one that is kept for others has no colour of its own, nor has a floor that is', () => {
+  test('a floor that is kept for others is a dark shade of its building, and grey when it is closed', () => {
+    const mixed = summary('Tight', 'Lots of space', 'Closed');
+    for (const i of [1, 2]) mixed.floors[i].keptFor = { who: 'Law students' };
+    expect(own(mixed)).toEqual([paint('Tight'), shade('Tight'), paint('Closed')]);
+    expect(roof(mixed)).toBe(paint('Tight'));
+    const { r, g, b } = shade('Tight');
+    expect([r, g, b].every((c, i) => c < paint('Tight').toArray()[i] && c > 0)).toBe(true);
+    expect(r).toBeGreaterThan(b); // still the same hue
+  });
+
+  test('a building that is kept for others has no colour, on any floor', () => {
     const keptFor = { who: 'Law students' };
-    const mixed = summary('Tight', 'Lots of space');
-    mixed.floors[1].keptFor = keptFor;
-    expect(together(mixed)).toEqual(new Set([paint('Tight')]));
-    expect(apart(mixed)).toEqual([paint('Tight'), paint('Unknown')]);
-    expect(together({ ...summary('Tight'), keptFor })).toEqual(new Set([paint('Unknown')]));
-    expect(together({ ...summary('Tight', 'Tight'), keptFor })).toEqual(new Set([paint('Unknown')]));
+    const all = summary('Tight', 'Lots of space');
+    for (const floor of all.floors) floor.keptFor = keptFor;
+    expect([own({ ...summary('Tight'), keptFor }), roof({ ...summary('Tight'), keptFor })]).toEqual([[paint('Unknown')], paint('Unknown')]);
+    expect([own({ ...all, keptFor }), roof({ ...all, keptFor })]).toEqual([[paint('Unknown'), paint('Unknown')], paint('Unknown')]);
   });
 
   test('coming apart, the top slab rises to the height the anchors expect', () => {

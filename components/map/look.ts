@@ -19,11 +19,23 @@ export const LINE_SHADE = 0.28;
 /** How far the line round its roof, which catches the light, is on the way from its colour to cream. */
 export const RIM_TINT = 0.3;
 
+/** What is left of a colour in its dark shade, and the dark that the rest is. */
+const HINT = 0.22;
+const DARK = new THREE.Color('#37322c');
+
 const paints = new Map<string, THREE.Color>();
+const shades = new Map<string, THREE.Color>();
 
 /** A theme or status colour for the scene: the few there are, each made once. Copy it, don't change it. */
 export function paintOf(color: string): THREE.Color {
   let paint = paints.get(color);
   if (!paint) paints.set(color, (paint = new THREE.Color(color)));
   return paint;
+}
+
+/** The dark shade of such a colour, which still goes with it. Made once too. */
+export function shadeOf(color: string): THREE.Color {
+  let shade = shades.get(color);
+  if (!shade) shades.set(color, (shade = DARK.clone().lerp(paintOf(color), HINT)));
+  return shade;
 }

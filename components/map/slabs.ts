@@ -1,8 +1,8 @@
 import type { Color } from 'three';
-import { type BuildingSummary, floorLabel, placeLabel } from '@/lib/map/buildings';
+import { type BuildingSummary, floorLabel, type FloorSummary, placeLabel } from '@/lib/map/buildings';
 import { floorSlabs, SLAB_GAP } from '@/lib/map/geometry';
 import { statusColor } from '@/lib/map/theme';
-import { paintOf } from './look';
+import { paintOf, shadeOf } from './look';
 
 /** One floor of a study building, or all of a building with a single one. */
 export interface Slab {
@@ -11,12 +11,13 @@ export interface Slab {
   y: number;
   rise: number;
   height: number;
-  /** Its colour, roof and walls alike: the building's while the floors are together, its own once they are apart. */
-  together: Color;
-  apart: Color;
+  /** Its own colour, which its walls always have, and its roof once the floors are apart. */
+  own: Color;
+  /** That of its roof while they are together: the building's, so that from above a building matches its label. */
+  above: Color;
 }
 
-export const sameColours = (a: readonly Slab[], b: readonly Slab[]): boolean => a.length === b.length && a.every((s, i) => s.together === b[i].together && s.apart === b[i].apart);
+export const sameColours = (a: readonly Slab[], b: readonly Slab[]): boolean => a.length === b.length && a.every((s, i) => s.own === b[i].own && s.above === b[i].above);
 
 /** The floor whose slab, or the gap above it, is at height `y` (m) while the floors are `explode` apart. */
 export function floorAt(slabs: readonly Slab[], summary: BuildingSummary | undefined, explode: number, y: number): string | null {
@@ -25,20 +26,26 @@ export function floorAt(slabs: readonly Slab[], summary: BuildingSummary | undef
   return (slabs.findLast(s => s.y + s.rise * explode <= y) ?? slabs[0]).key;
 }
 
+/** The colour of a floor's own seat chance. One that isn't for the person looking is a dark shade of the rest of its building. */
+function ownOf(floor: FloorSummary, building: BuildingSummary): Color {
+  const label = floorLabel(floor);
+  return floor.keptFor && !building.keptFor && label !== 'Closed' ? shadeOf(statusColor(placeLabel(building))) : paintOf(statusColor(label));
+}
+
 /**
- * A study building `height` metres tall, bottom to top: a slab per floor. All of it has the colour of its label, until its floors
- * come apart and each shows that of its own seat chance. Until live data arrives, one block, as unknown as its label.
+ * A study building `height` metres tall, bottom to top: a slab per floor, each in its own colour, under a roof in that of the
+ * building's label. Until live data arrives, one block, as unknown as its label.
  */
 export function slabsOf(height: number, summary: BuildingSummary | undefined): Slab[] {
-  const together = paintOf(statusColor(summary ? placeLabel(summary) : 'Unknown'));
-  if (!summary?.multiFloor) return [{ key: 'block', y: 0, rise: 0, height, together, apart: together }];
+  const above = paintOf(statusColor(summary ? placeLabel(summary) : 'Unknown'));
+  if (!summary?.multiFloor) return [{ key: 'block', y: 0, rise: 0, height, own: above, above }];
   const { floors } = summary;
   return floorSlabs(height, floors.length, 0).map(({ y, h }, i) => ({
     key: floors[i].floor,
     y,
     rise: i * SLAB_GAP,
     height: h,
-    together,
-    apart: paintOf(statusColor(floorLabel(floors[i]))),
+    own: ownOf(floors[i], summary),
+    above,
   }));
 }

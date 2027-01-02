@@ -37,7 +37,7 @@ export const BUILDINGS: readonly Building[] = [
   // shortName: Thrive
   { id: 'kings', name: "King's University College (Cardinal Carter Library)", shortName: "King's", coords: { lat: 43.011, lng: -81.256568 }, hours: { source: 'static', scheduleId: 'kings-library' }, isLibrary: true }, // outline
   // shortName: Western Libraries ("Brescia Library Integration FAQ")
-  { id: 'brescia', name: 'West Campus (former Brescia)', shortName: 'Brescia', coords: { lat: 43.0036024, lng: -81.2829929 }, hours: academic, isLibrary: false }, // OSM
+  { id: 'brescia', name: 'West Campus (former Brescia)', shortName: 'Brescia', coords: { lat: 43.0028655, lng: -81.2820247 }, hours: academic, isLibrary: false }, // the Academic Pavilion, from Western's public building outlines
 
   // ---- Non-library campus buildings ----
   // shortName: Directory

@@ -1,6 +1,6 @@
 import { readFileSync, statSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import { MAP_ALIASES, UNMATCHED_OK } from '@/data/campus-overrides';
+import { CAMPUS_OVERRIDES, MAP_ALIASES, UNMATCHED_OK } from '@/data/campus-overrides';
 import { BUILDINGS } from '@/data/buildings';
 import { SPOTS } from '@/data/spots';
 import { centroid, project } from '@/lib/map/geo';
@@ -35,6 +35,10 @@ describe('public/campus.json', () => {
     const matched = campus.buildings.map((b) => b.buildingId);
     expect(matched).toContain('ivey');
     expect(matched).not.toContain('business');
+  });
+
+  test('every hand-made link to a footprint is in it', () => {
+    for (const [id, osmId] of Object.entries(CAMPUS_OVERRIDES)) expect(campus.buildings.find((b) => b.osmId === osmId)?.buildingId, id).toBe(id);
   });
 
   test('every building stands where its outline does, so walking times are right', () => {
