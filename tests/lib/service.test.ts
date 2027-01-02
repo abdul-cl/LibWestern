@@ -6,6 +6,7 @@ import {
   getSpotsView,
   type Deps,
 } from '@/lib/service';
+import { fromTorontoLocal } from '@/lib/time';
 import { phaseAt } from '@/lib/phase';
 import { bookedRatio, type GridResult, type GridSlot } from '@/lib/libcal/grid';
 import type { HoursMap } from '@/lib/libcal/hours';
@@ -48,13 +49,13 @@ function spot(id: string, buildingId: string, over: Partial<Spot> = {}): Spot {
 }
 
 const spots: Spot[] = [
-  // Saturated occupancy, 100 seats: Tight.
-  spot('lib-tight', 'lib', { seats: 100, floorWeight: 50 }),
-  // Very low occupancy, many seats: Lots of space.
-  spot('lib-lots', 'lib', { seats: 1000, floorWeight: 0.001 }),
+  // As full as a place gets: Very unlikely.
+  spot('lib-tight', 'lib', { seats: 100, pull: 9 }),
+  // As empty as a place gets: Lots of space.
+  spot('lib-lots', 'lib', { seats: 1000, pull: -9 }),
   spot('room-1', 'lib', { kind: 'bookable-room', seats: 6, libcal: { lid: LID, eid: 1 }, groupMax: 6, noise: 'social' }),
-  spot('hall-lots', 'hall', { kind: 'informal', seats: 1000, floorWeight: 0.001, profile: 'faculty-lounge' }),
-  spot('far-lots', 'far', { kind: 'informal', seats: 1000, floorWeight: 0.001, profile: 'faculty-lounge' }),
+  spot('hall-lots', 'hall', { kind: 'informal', seats: 1000, pull: -9, profile: 'faculty-lounge' }),
+  spot('far-lots', 'far', { kind: 'informal', seats: 1000, pull: -9, profile: 'faculty-lounge' }),
 ];
 
 const rooms: LibcalRoom[] = [
@@ -137,7 +138,7 @@ describe('getSpotsView', () => {
   });
 
   test('live booking pressure lowers library-floor chances', async () => {
-    const mid = [spot('mid', 'lib', { seats: 300, floorWeight: 1 })];
+    const mid = [spot('mid', 'lib', { seats: 300 })];
     const quiet = await getSpotsView(now, deps({ spots: mid, grid: { ok: true, slots: slotsFor('2026-12-16', () => false) } }));
     const packed = await getSpotsView(now, deps({ spots: mid, grid: { ok: true, slots: slotsFor('2026-12-16', () => true) } }));
     expect(packed[0].estimate.percent as number).toBeLessThan(quiet[0].estimate.percent as number);
@@ -196,10 +197,10 @@ describe('getSpotsView', () => {
     expect(d.fetchGrid).toHaveBeenCalledWith(LID, '2026-12-18');
   });
 
-  test('Tight floor gets alternatives (other buildings only); Lots of space floor does not', async () => {
+  test('a packed floor gets alternatives (other buildings only); one with lots of space does not', async () => {
     const views = await getSpotsView(now, deps());
     const tight = byId(views, 'lib-tight');
-    expect(tight.estimate.label).toBe('Tight');
+    expect(tight.estimate.label).toBe('Very unlikely');
     expect(tight.alternatives?.length).toBeGreaterThan(0);
     const ids = tight.alternatives?.map(a => a.spotId) ?? [];
     expect(ids).not.toContain('lib-tight');
@@ -249,6 +250,16 @@ describe('getSpotDetail', () => {
     const detail = await getSpotDetail('lib-lots', now, deps({ grid: { ok: false, reason: 'x' } }));
     expect(detail?.forecast.length).toBeGreaterThan(0);
     expect(detail?.roomStatuses).toBeUndefined();
+  });
+});
+
+describe('the time of term', () => {
+  const real = (at: string, over: Partial<Deps> = {}) => ({ ...deps({ hours: null, ...over }), now: () => fromTorontoLocal(at), spots: undefined, buildings: undefined, rooms: undefined });
+  const view = async (id: string, at: string) => byId(await getSpotsView(fromTorontoLocal(at), real(at)), id).estimate;
+
+  test('the week of the term counts: the first is quieter than the fifth', async () => {
+    const [first, fifth] = [await view('weldon-4', '2027-01-06 15:00'), await view('weldon-4', '2027-02-03 15:00')];
+    expect(first.taken).toBeLessThan(fifth.taken! - 0.1);
   });
 });
 
@@ -314,7 +325,7 @@ describe('closed libraries and approximate hours', () => {
       expect(byId(views, id).estimate.label).toBe('Closed');
     }
     const night = new Date('2026-12-16T08:00:00Z'); // 03:00 Toronto
-    const lib = [spot('lib-lots', 'lib', { seats: 1000, floorWeight: 0.001 })];
+    const lib = [spot('lib-lots', 'lib', { seats: 1000, pull: -9 })];
     expect(await getRecommendations({}, night, deps({ hours: closedAllDay(), spots: lib }))).toEqual([]);
   });
 
@@ -336,8 +347,8 @@ describe('closed libraries and approximate hours', () => {
       { id: 'dept', name: 'Dept', coords: { lat: 43.001, lng: -81.001 }, hours: { source: 'static', scheduleId: 'default-academic' }, isLibrary: false },
     ];
     const sp = [
-      spot('dept-lounge', 'dept', { kind: 'informal', seats: 1000, floorWeight: 0.001, profile: 'faculty-lounge' }),
-      spot('hall-lots', 'hall', { kind: 'informal', seats: 1000, floorWeight: 0.001, profile: 'faculty-lounge' }),
+      spot('dept-lounge', 'dept', { kind: 'informal', seats: 1000, pull: -9, profile: 'faculty-lounge' }),
+      spot('hall-lots', 'hall', { kind: 'informal', seats: 1000, pull: -9, profile: 'faculty-lounge' }),
     ];
     const views = await getSpotsView(now, deps({ buildings: withStatic, spots: sp })); // Wed 10:30
     const dept = byId(views, 'dept-lounge');

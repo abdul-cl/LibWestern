@@ -23,7 +23,7 @@ export const THEME = {
 
 export const STATUS_COLORS: Record<Label, string> = {
   'Lots of space': '#9cbf8e',
-  'Filling up': '#e0b25c',
+  'Some space': '#e0b25c',
   Tight: '#d9895b',
   'Very unlikely': '#c4625a',
   Closed: '#746a5f',

@@ -22,7 +22,7 @@ A touch screen too large for the phone layout gets the desktop one with a few ch
 
 The phone layout is for windows up to 700 px wide, and for touch screens up to 500 px high, which is a phone turned sideways. In place of the popup, a sheet over the map rests at one of three heights and starts at the middle one. When the phone is sideways, the sheet is a column beside the map.
 
-The sheet lists buildings with the best seat chance first, then those without an estimate, then closed ones. Search matches the start of any word in a building's names, its spots' names and a few nicknames, so "dbw" finds Weldon. It ignores capitals and accents. Starting a search raises the sheet to full height, clear of the keyboard.
+The sheet lists buildings with the best seat chance first (of equal ones, the emptier), then those without an estimate, then closed ones. Search matches the start of any word in a building's names, its spots' names and a few nicknames, so "dbw" finds Weldon. It ignores capitals and accents. Starting a search raises the sheet to full height, clear of the keyboard.
 
 Choosing a building in the list or on the map shows its details in the sheet, and moves the map so that the building is in the part still in view. The phone's Back button returns to the list. In browsers that have `CloseWatcher`, Back also lowers a sheet that was raised for a search.
 

@@ -81,7 +81,7 @@ describe('collect', () => {
       lid: lids[0],
       bookedRatioNext2h: 0.5,
       bookedRatioToday: 0.5,
-      phase: 'regular',
+      phase: 'midterms',
       dayType: 'weekday',
       halfHour: 20,
     });

@@ -8,7 +8,7 @@ afterEach(() => vi.restoreAllMocks());
 const view = {
   spot: { id: 's', name: 'S', buildingId: 'b', floor: '1st', kind: 'library-floor', seats: 10, noise: 'quiet', amenities: [] },
   building: { id: 'b', name: 'B' },
-  estimate: { status: 'open', percent: 50, label: 'Filling up', confidence: 'low', why: [] },
+  estimate: { status: 'open', percent: 50, label: 'Some space', confidence: 'low', why: [] },
   hoursConfidence: 'high',
 };
 

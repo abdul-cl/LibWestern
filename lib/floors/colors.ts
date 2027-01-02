@@ -9,8 +9,8 @@ import type { RoomState } from './rooms';
 export const HEAT_STOPS: readonly (readonly [chance: number, color: string])[] = [
   [0, '#943837'],
   [0.15, '#b14c3c'],
-  [0.4, '#cc7939'],
-  [0.7, '#d4b253'],
+  [0.5, '#cc7939'],
+  [0.85, '#d4b253'],
   [1, '#bbe08d'],
 ];
 

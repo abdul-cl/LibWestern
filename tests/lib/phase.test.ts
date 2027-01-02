@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { PHASE_LABEL, phaseAt } from '@/lib/phase';
+import { PHASE_LABEL, phaseAt, weekOfClasses } from '@/lib/phase';
 import type { PhaseRange } from '@/lib/types';
 
 const cal: readonly PhaseRange[] = [
@@ -27,6 +27,21 @@ describe('phaseAt', () => {
   });
   test('defaults to the real academic calendar', () => {
     expect(phaseAt('2026-12-16')).toBe('final-exams');
+  });
+});
+
+describe('weekOfClasses', () => {
+  test('counts from the week the term begins in, Monday to Sunday', () => {
+    expect(weekOfClasses('2027-01-04')).toBe(1); // a Monday
+    expect(weekOfClasses('2027-01-10')).toBe(1);
+    expect(weekOfClasses('2027-01-11')).toBe(2);
+    expect(weekOfClasses('2027-01-21')).toBe(3);
+    expect(weekOfClasses('2026-09-09')).toBe(1); // a Wednesday
+    expect(weekOfClasses('2026-09-13')).toBe(1);
+    expect(weekOfClasses('2026-09-14')).toBe(2);
+  });
+  test('is not known between terms', () => {
+    for (const d of ['2026-09-08', '2026-12-10', '2027-01-03', '2027-04-10', '2027-07-01']) expect(weekOfClasses(d), d).toBeUndefined();
   });
 });
 

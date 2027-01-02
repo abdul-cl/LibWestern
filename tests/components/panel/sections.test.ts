@@ -41,7 +41,7 @@ const words = (html: string) =>
     .trim();
 const read = (el: ReactElement) => words(renderToStaticMarkup(el));
 
-const LABELS: [number, Label][] = [[70, 'Lots of space'], [40, 'Filling up'], [15, 'Tight'], [0, 'Very unlikely']];
+const LABELS: [number, Label][] = [[70, 'Lots of space'], [40, 'Some space'], [15, 'Tight'], [0, 'Very unlikely']];
 const estimate = (percent: number | null, over: Partial<Estimate> = {}): Estimate => ({
   status: percent === null ? 'closed' : 'open',
   percent,
@@ -193,7 +193,7 @@ describe('Best time', () => {
     const html = renderToStaticMarkup(section());
     expect(words(html)).toBe('Best time today Quietest 11:30 AM to 1 PM noon');
     expect(html.match(/strip__bar/g)).toHaveLength(6);
-    expect(html).toContain('role="img" aria-label="Filling up 10:30 to 11:30 AM, lots of space 11:30 AM to 1 PM, filling up 1 to 1:30 PM"');
+    expect(html).toContain('role="img" aria-label="Some space 10:30 to 11:30 AM, lots of space 11:30 AM to 1 PM, some space 1 to 1:30 PM"');
     expect(html).toContain('class="strip__best" style="grid-column:3 / 6"');
   });
 

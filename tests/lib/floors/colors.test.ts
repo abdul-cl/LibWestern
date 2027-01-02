@@ -10,9 +10,9 @@ describe('heat colours', () => {
   });
 
   it('mix evenly between two stops', () => {
-    expect(heatRgb(0.7)).toEqual([0xd4, 0xb2, 0x53]);
-    expect(heatRgb(0.85)).toEqual([200, 201, 112]);
-    expect(heatColor(0.7)).toBe('rgb(212 178 83)');
+    expect(heatRgb(0.85)).toEqual([0xd4, 0xb2, 0x53]);
+    expect(heatRgb(0.925)).toEqual([200, 201, 112]);
+    expect(heatColor(0.85)).toBe('rgb(212 178 83)');
   });
 
   it('get lighter all the way, so the order reads without telling red from green', () => {

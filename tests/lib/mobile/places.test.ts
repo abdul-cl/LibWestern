@@ -24,6 +24,10 @@ describe('rankPlaces', () => {
     ];
     expect(rankPlaces(list).map(s => s.name)).toEqual(['D', 'A2', 'B', 'C', 'A']);
   });
+  test('of equal chances, the emptier place comes first', () => {
+    const at = (name: string, taken: number) => ({ ...summary(name, 'Lots of space', 90), best: { label: 'Lots of space', percent: 90, taken } }) as BuildingSummary;
+    expect(rankPlaces([at('A', 0.56), at('B', 0.52), at('C', 0.56)]).map(s => s.name)).toEqual(['B', 'A', 'C']);
+  });
   test('accepts any iterable and does not mutate the source', () => {
     const m = new Map([['x', summary('X', 'Tight', 10)], ['y', summary('Y', 'Tight', 20)]]);
     expect(rankPlaces(m.values()).map(s => s.name)).toEqual(['Y', 'X']);
@@ -104,13 +108,13 @@ describe('rankPlaces by the name shown', () => {
 
 describe('placeRows', () => {
   const now = new Date('2026-12-17T15:00:00Z'); // 10 AM in Toronto
-  const open = { status: 'open', label: 'Filling up', percent: 61.6, closesAt: '2026-12-18T02:00:00Z' };
+  const open = { status: 'open', label: 'Some space', percent: 61.6, closesAt: '2026-12-18T02:00:00Z' };
   const shut = { status: 'closed', label: 'Closed', percent: null, opensAt: '2026-12-17T22:00:00Z' };
 
   test('the short name, its hours, and chance and word from the best estimate', () => {
     const [row] = placeRows([place('weldon', 'D.B. Weldon Library', open, { shortName: 'Weldon' })], null, now);
-    expect(row).toMatchObject({ id: 'weldon', name: 'Weldon', hours: 'Open until 9 PM', label: 'Filling up', percent: 62 });
-    expect(row.spoken).toBe('Weldon, Open until 9 PM, 62% Filling up');
+    expect(row).toMatchObject({ id: 'weldon', name: 'Weldon', hours: 'Open until 9 PM', label: 'Some space', percent: 62 });
+    expect(row.spoken).toBe('Weldon, Open until 9 PM, 62% Some space');
   });
   test('a closed place says Closed once', () => {
     const [row] = placeRows([place('x', 'Hall', shut)], null, now);

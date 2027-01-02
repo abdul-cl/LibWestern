@@ -110,6 +110,11 @@ describe('groupByBuilding', () => {
     expect(s.floors[0].estimate.percent).toBe(20);
   });
 
+  test('of floors with the same chance, the emptier one is best', () => {
+    const at = (id: string, floor: string, taken: number) => ({ ...view({ id, floor }), estimate: est(90, { taken }) });
+    expect(groupByBuilding([at('a', '1st', 0.57), at('b', '2nd', 0.52), at('c', '3rd', 0.55)]).get('weldon')!.best.taken).toBe(0.52);
+  });
+
   test('best skips closed floors', () => {
     const s = groupByBuilding([
       view({ id: 'g', floor: 'Ground', percent: null }),

@@ -33,7 +33,7 @@ function entries<T>(body: unknown, key: string, valid: (v: unknown) => boolean):
 }
 
 const isStatus = oneOf('open', 'closed', 'unknown-hours');
-const isLabel = oneOf('Lots of space', 'Filling up', 'Tight', 'Very unlikely', 'Closed', 'Unknown');
+const isLabel = oneOf('Lots of space', 'Some space', 'Tight', 'Very unlikely', 'Closed', 'Unknown');
 const isConfidence = oneOf('low', 'medium', 'high');
 const isKind = oneOf('library-floor', 'bookable-room', 'informal');
 

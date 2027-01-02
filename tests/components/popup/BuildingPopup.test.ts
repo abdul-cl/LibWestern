@@ -15,7 +15,7 @@ vi.mock('@/components/place/PlaceSections', () => ({
   },
 }));
 
-const open: Estimate = { status: 'open', percent: 62, label: 'Filling up', confidence: 'medium', why: [], closesAt: '2026-12-18T02:00:00Z' };
+const open: Estimate = { status: 'open', percent: 62, label: 'Some space', confidence: 'medium', why: [], closesAt: '2026-12-18T02:00:00Z' };
 const closed: Estimate = { status: 'closed', percent: null, label: 'Closed', confidence: 'high', why: [], opensAt: '2026-12-18T13:00:00Z' };
 
 /** Weldon, whose main floor says `main` while its best floor says `best`. */
@@ -72,7 +72,7 @@ describe('the dialog', () => {
 
 describe('the header', () => {
   test('name, hours, then the chance, its word and how sure it is', () => {
-    expect(headText(render())).toBe('D.B. Weldon Library Open until 9 PM 62% seat chance, Filling up Fair estimate');
+    expect(headText(render())).toBe('D.B. Weldon Library Open until 9 PM 62% seat chance, Some space Fair estimate');
   });
 
   test('takes the figure and the word from the same estimate, the best one', () => {

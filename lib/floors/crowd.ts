@@ -13,12 +13,13 @@
 //             https://distantreader.org/stacks/journals/crl/crl-16490.pdf
 // The sizes below are ours, set to give about the differences those counts found. Even the best model there is ([UCL25], 24
 // facts about each desk) is right about a seat only 72% of the time.
+import { logistic, logit } from '@/lib/estimate/chance';
 import type { Noise } from '@/lib/types';
 import { areaSeats } from './plan';
 import type { PlanArea, Seating } from './types';
 
 export interface Crowd {
-  /** How much of the spot is taken (0-1). */
+  /** The share of the spot's places that is taken (0-1). */
   share: number;
   /** How loud it is. */
   noise: Noise;
@@ -34,6 +35,12 @@ const PLACES_PER_SEAT: Record<Seating, number> = { tables: 0.6, booths: 0.5, ben
 
 /** Places a person alone would sit down at, for each seat of an area. */
 export const placesPerSeat = (area: PlanArea): number => PLACES_PER_SEAT[area.seating];
+
+/**
+ * The share of an area's seats (0-1) that count as being at a table with others (lib/estimate/chance.ts). Less with dividers on it:
+ * 22% of people wouldn't join a stranger then, and 51% without [Bilkent, there].
+ */
+export const atTables = ({ seating, divided }: PlanArea): number => (seating !== 'tables' && seating !== 'booths' ? 0 : divided ? 0.4 : 1);
 
 const LOUDNESS: Record<Noise, number> = { silent: 0, quiet: 1, social: 2 };
 
@@ -58,8 +65,6 @@ function pullOf(area: PlanArea, rest: Noise): number {
   return pull;
 }
 
-const logit = (p: number): number => Math.log(p / (1 - p));
-const logistic = (x: number): number => 1 / (1 + Math.exp(-x));
 const clamp = (x: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, x));
 
 /** The hours the four counted shares stand for: 8 to 10, 11 to 1, 2 to 4 and 5 to 7 o'clock. */

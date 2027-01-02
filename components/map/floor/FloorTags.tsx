@@ -5,6 +5,7 @@ import { useLayoutEffect, useMemo, useRef } from 'react';
 import { type FloorFocus, useLit, usePicked } from '@/components/floor/focus';
 import BookNow from '@/components/place/BookNow';
 import Lock from '@/components/study/Lock';
+import { shownChance } from '@/lib/estimate/chance';
 import { heatColor, ROOM_COLORS } from '@/lib/floors/colors';
 import { areaFacts } from '@/lib/floors/describe';
 import { type PlanLabel, planLabels } from '@/lib/floors/labels';
@@ -50,7 +51,7 @@ function Contents({ label, now, lit, picked }: { label: PlanLabel; now: FloorNow
       <span className="ftag__line">
         {chance === undefined ? null : <Mark color={heatColor(chance)} />}
         <span className="ftag__name">{area.name}</span>
-        {limit && !limit.mine ? <Lock /> : now.closed.has(area.id) ? <span className="ftag__closed">Closed</span> : chance === undefined ? null : <span className="ftag__pct">{Math.round(chance * 100)}%</span>}
+        {limit && !limit.mine ? <Lock /> : now.closed.has(area.id) ? <span className="ftag__closed">Closed</span> : chance === undefined ? null : <span className="ftag__pct">{shownChance(chance)}%</span>}
       </span>
       {lit ? (
         <span className="ftag__facts">

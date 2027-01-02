@@ -16,8 +16,8 @@ function words(best: Estimate): string {
 
 describe('the header of an open place', () => {
   test('its name, hours, chance, status and how sure that is', () => {
-    const open: Estimate = { status: 'open', percent: 62.4, label: 'Filling up', confidence: 'medium', why: [], closesAt: '2026-12-18T02:00:00Z' };
-    expect(words(open)).toBe('|D.B. Weldon Library|Open until 9 PM|62%|Filling up|Fair estimate|');
+    const open: Estimate = { status: 'open', percent: 62.4, label: 'Some space', confidence: 'medium', why: [], closesAt: '2026-12-18T02:00:00Z' };
+    expect(words(open)).toBe('|D.B. Weldon Library|Open until 9 PM|62%|Some space|Fair estimate|');
   });
 
   test('closed only once, in the hours', () => {

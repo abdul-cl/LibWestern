@@ -34,7 +34,7 @@ export const MEZZANINE: FloorPlan = {
   ],
   areas: [
     {
-      id: 'divided-tables', name: 'Divided tables', seating: 'tables', outlets: 'most', counted: [0.08, 0.5, 0.57, 0.47],
+      id: 'divided-tables', name: 'Divided tables', seating: 'tables', divided: true, outlets: 'most', counted: [0.08, 0.5, 0.57, 0.47],
       pieces: [
         ...row(3, 0, 3.45, ['table', -21.1, -12.55, 0, 4, 1.3, 8]), ...row(2, 0, 3.45, ['table', -26.4, -12.55, 0, 2, 1.3, 4]), ['table', -27.3, -5.65, 0, 4, 1.3, 8],
       ],

@@ -45,8 +45,8 @@ const summary = (buildingId: string, ...labels: Label[]): BuildingSummary => ({
   views: [],
 });
 const SUMMARIES = new Map([
-  ['weldon', summary('weldon', 'Lots of space', 'Tight', 'Filling up')],
-  ['law', summary('law', 'Filling up')],
+  ['weldon', summary('weldon', 'Lots of space', 'Tight', 'Some space')],
+  ['law', summary('law', 'Some space')],
 ]);
 
 interface View {
@@ -150,8 +150,8 @@ describe('study buildings', () => {
     const [first, second, third] = boards(state(), 0);
     expect(hex((first.material as THREE.MeshLambertMaterial).color)).toBe(STATUS_COLORS['Lots of space'].slice(1));
     expect(hex((second.material as THREE.MeshLambertMaterial).color)).toBe(STATUS_COLORS.Tight.slice(1));
-    expect(materials([third]).map(m => hex(m.color))).toEqual([THEME.spot.slice(1), STATUS_COLORS['Filling up'].slice(1)]);
-    expect(materials(boards(state(), 1)).map(m => hex(m.color))).toEqual([STATUS_COLORS['Filling up'].slice(1), THEME.spot.slice(1)]);
+    expect(materials([third]).map(m => hex(m.color))).toEqual([THEME.spot.slice(1), STATUS_COLORS['Some space'].slice(1)]);
+    expect(materials(boards(state(), 1)).map(m => hex(m.color))).toEqual([STATUS_COLORS['Some space'].slice(1), THEME.spot.slice(1)]);
   });
 
   test('new data keeps a building under the pointer lightened, at once', async () => {

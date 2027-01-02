@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { chanceAt } from '@/lib/estimate/chance';
 import type { Taken } from '@/lib/floors/crowd';
 import { chanceByArea, chanceByPoint, heatGrid, strengthByPoint } from '@/lib/floors/heat';
 import type { FloorPlan, PlanArea, XY } from '@/lib/floors/types';
@@ -27,9 +28,22 @@ const grid = heatGrid(PLAN);
 const at = (values: Float32Array, [x, y]: XY): number => values[Math.floor((y - grid.y) * grid.perMetre) * grid.cols + Math.floor((x - grid.x) * grid.perMetre)];
 
 describe('chanceByArea', () => {
-  test('more places in reach make a better chance of the same crowd', () => {
+  test('is the same rule as for a floor: a floor that is full to the same degree all over has one chance', () => {
     const c = chanceByArea(PLAN, all(0.9));
-    expect(c.get('big')!).toBeGreaterThan(c.get('small')! + 0.1);
+    for (const id of ['big', 'small', 'beside', 'room', 'next-door']) expect(c.get(id), id).toBeCloseTo(chanceAt(0.9), 5);
+  });
+
+  test('shared tables are harder than single desks, and dividers on them help', () => {
+    const plan = (over: Partial<PlanArea>): FloorPlan => ({ ...PLAN, areas: PLAN.areas.map(a => (a.id === 'room' ? { ...a, ...over } : a)) });
+    const [desks, divided, tables] = [{}, { seating: 'tables', divided: true }, { seating: 'tables' }].map(over => plan(over as Partial<PlanArea>));
+    const byArea = (p: FloorPlan) => chanceByArea(p, all(0.7)).get('room')!;
+    expect(byArea(desks)).toBeCloseTo(chanceAt(0.7), 5);
+    expect(byArea(tables)).toBeCloseTo(chanceAt(0.7, 1), 5);
+    expect(byArea(divided)).toBeLessThan(byArea(desks));
+    expect(byArea(divided)).toBeGreaterThan(byArea(tables));
+    const byPoint = (p: FloorPlan) => at(chanceByPoint(heatGrid(p), all(0.7)), [3, 32]);
+    expect(byPoint(tables)).toBeCloseTo(byArea(tables), 3);
+    expect(byPoint(desks)).toBeCloseTo(byArea(desks), 3);
   });
 
   test('goes from sure to hopeless with the crowd', () => {

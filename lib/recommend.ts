@@ -40,7 +40,7 @@ const MAX_LIMIT = 20;
 const ALT_COUNT = 3;
 const CONFIDENCE_WEIGHT: Record<Confidence, number> = { high: 1.0, medium: 0.85, low: 0.7 };
 /** Labels worth walking to when a place is full. */
-const HAS_SPACE: readonly Label[] = ['Lots of space', 'Filling up'];
+const HAS_SPACE: readonly Label[] = ['Lots of space', 'Some space'];
 
 export const NOISE_TEXT: Record<Noise, string> = {
   silent: 'silent',

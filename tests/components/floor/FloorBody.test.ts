@@ -18,7 +18,7 @@ beforeEach(() => void vi.useFakeTimers({ now: new Date('2027-01-20T18:10:00Z') }
 afterEach(() => void vi.useRealTimers());
 
 const read = (el: ReactElement) => renderToStaticMarkup(el).replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ').trim();
-const estimate = (percent: number | null, over: Partial<Estimate> = {}): Estimate => ({ status: percent === null ? 'closed' : 'open', percent, label: percent === null ? 'Closed' : 'Filling up', confidence: 'low', why: [], ...over });
+const estimate = (percent: number | null, over: Partial<Estimate> = {}): Estimate => ({ status: percent === null ? 'closed' : 'open', percent, label: percent === null ? 'Closed' : 'Some space', confidence: 'low', why: [], ...over });
 const box = (x0: number, y0: number, x1: number, y1: number): XY[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 const area = (id: string, over: Partial<PlanArea> = {}): PlanArea => ({ id, name: `${id} tables`, seating: 'tables', pieces: [['table', 5, 5, 0, 1.8, 1, 4], ['table', 5, 9, 0, 1.8, 1, 4]], ...over });
 const PLAN: FloorPlan = {
@@ -92,8 +92,19 @@ describe('beside an open floor', () => {
   });
 
   test("the floor's own number is explained, since it is none of the plan's colours", () => {
-    expect(body(view())).toContain('The chance of a free seat within a few steps 0% 50% 100% The 62% above is for a look round the whole floor.');
+    expect(body(view())).toContain('The chance of a free seat within a few steps 0% 50% 100% The 62% above is for the floor as a whole.');
     expect(body(view({}, { ...estimate(null), status: 'open', label: 'Unknown' }))).not.toContain('above is for');
+  });
+
+  test('where a floor has several places, its number is that of the best, by name if it has one', () => {
+    const says = (name: string) => {
+      const best = spot('Main', 1, estimate(62));
+      const other = spot('Main', 1, estimate(20));
+      const summary = groupByBuilding([{ ...best, spot: { ...best.spot, id: 'best', name } }, { ...other, spot: { ...other.spot, id: 'other', name: 'Weldon Great Hall' } }]).get('weldon')!;
+      return body(view({ building: summary, floor: summary.floors[0] }));
+    };
+    expect(says('Weldon Reading Room')).toContain('The 62% above is for Reading Room, the best place on this floor.');
+    expect(says('Weldon Main Floor')).toContain('The 62% above is for the best place on this floor.');
   });
 
   test('a floor that is one lecture hall has one number: whether a class is on', () => {
@@ -155,7 +166,7 @@ describe('the top of an open floor', () => {
   const head = (v: FloorView) => read(createElement(FloorHead, { view: v, viewsAt: null, onFloor: () => {}, onBack: () => {} }));
 
   test('says where it is, its hours, its own chance, and the floors beside it', () => {
-    expect(head(view({}, estimate(62, { closesAt: '2027-01-21T04:00:00Z' })))).toBe('Weldon Main floor Open until 11 PM 62% Filling up Rough estimate Main 2nd');
+    expect(head(view({}, estimate(62, { closesAt: '2027-01-21T04:00:00Z' })))).toBe('Weldon Main floor Open until 11 PM 62% Some space Rough estimate Main 2nd');
   });
 
   test('closed there is no chance to give, and without an estimate it says so', () => {
