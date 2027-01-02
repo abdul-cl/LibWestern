@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { formatTime, headlineSpot, hoursLine, mainSpot, roomsDate } from '@/lib/map/panel';
+import { formatTime, headlineSpot, hoursLine, mainSpot, roomsDate, whenWords } from '@/lib/map/panel';
 import { type BuildingSummary, groupByBuilding } from '@/lib/map/buildings';
 import type { SpotView } from '@/lib/service';
 
@@ -49,6 +49,14 @@ describe('headlineSpot', () => {
   test('a closed building still has one', () => {
     expect(headline([at(view('ground', 'library-floor', 'Ground', 0), null), at(view('f2', 'library-floor', '2nd', 2), null)])).toEqual({ id: 'ground', sameFigure: true });
   });
+});
+
+test('midnight is said of the day it ends', () => {
+  const now = new Date('2026-12-17T20:00:00Z'); // 3 PM in Toronto
+  expect(whenWords('2026-12-18T05:00:00Z', now)).toBe('midnight');
+  expect(whenWords('2026-12-19T05:00:00Z', now)).toBe('tomorrow midnight');
+  expect(hoursLine({ status: 'closed', opensAt: '2026-12-18T05:00:00Z' }, now)).toBe('Closed, opens midnight');
+  expect(whenWords('2026-12-18T05:30:00Z', now)).toBe('tomorrow 12:30 AM');
 });
 
 describe('hoursLine', () => {

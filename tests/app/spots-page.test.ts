@@ -182,7 +182,7 @@ describe('/spots', () => {
   });
 
   test('says so when nothing is open', async () => {
-    expect(textOf(await render({ at: '2026-12-17T03:00' }))).toContain('Nothing looks open at this time. Pick another time to see seat chances.');
+    expect(textOf(await render({ at: '2026-12-27T03:00' }))).toContain('Nothing looks open at this time. Pick another time to see seat chances.');
     expect(textOf(await render())).not.toContain('Nothing looks open');
   });
 

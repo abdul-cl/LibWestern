@@ -35,8 +35,11 @@ function dayPrefix(iso: string, viewedAt: Date): string {
   return `${asciiSpaces(dayFormat.format(d))}, `;
 }
 
-/** "tomorrow 7:30 AM": when something is, as seen at `viewedAt`. */
-export const whenWords = (iso: string, viewedAt: Date): string => `${dayPrefix(iso, viewedAt)}${formatTime(iso)}`;
+/** "tomorrow 7:30 AM": when something is, as seen at `viewedAt`. Midnight is said of the day it ends: "midnight", "tomorrow midnight". */
+export function whenWords(iso: string, viewedAt: Date): string {
+  const midnight = torontoParts(new Date(iso)).minutes === 0;
+  return `${dayPrefix(midnight ? new Date(Date.parse(iso) - 1).toISOString() : iso, viewedAt)}${formatTime(iso)}`;
+}
 
 type Hours = Pick<Estimate, 'status' | 'opensAt' | 'closesAt'> & Partial<Pick<Estimate, 'confidence'>>;
 
