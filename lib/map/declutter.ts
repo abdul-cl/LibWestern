@@ -31,12 +31,16 @@ export interface DeclutterOptions {
   chips?: ReadonlyArray<Readonly<Box>>;
   /** Every dot stays: no plate opens over another label's dot. For phones, where a plate only adds the percent and the dot is the place. */
   keepDots?: boolean;
+  /** The map stands still, so no label can flicker: one that shrank opens wherever there is room. */
+  still?: boolean;
 }
 
 /** Plates keep this far (px) from anything else on the map. */
 const GAP_PX = 4;
 /** A label that shrank needs this much more room (px) before it opens again, so it does not flicker as the map moves. */
 const SLACK_PX = 10;
+/** The map stands still once its labels have not been laid out for this long (ms). */
+const STILL_MS = 150;
 
 /** Reusable working memory for declutterInto. */
 export interface DeclutterScratch {
@@ -76,7 +80,7 @@ function fits(labels: readonly Readonly<LabelBox>[], opts: DeclutterOptions, s: 
   if (l.w <= 0) return false;
   // The chosen building always keeps its name.
   if (l.open) return true;
-  const slack = l.form === 'full' ? 0 : SLACK_PX;
+  const slack = l.form === 'full' || opts.still ? 0 : SLACK_PX;
   const gap = GAP_PX + slack;
   const mine = plateBox(l, s.mine);
   if (mine.left < slack || mine.top < slack || mine.right > opts.width - slack || mine.bottom > opts.height - slack) return false;
@@ -94,7 +98,7 @@ function fits(labels: readonly Readonly<LabelBox>[], opts: DeclutterOptions, s: 
 /** Whether a plate would cover some of label `i`'s dot, or an edge pointer that found nowhere else to go (see edges). */
 function isCovered(labels: readonly Readonly<LabelBox>[], opts: DeclutterOptions, s: DeclutterScratch, i: number): boolean {
   const l = labels[i];
-  const gap = l.form === 'hidden' ? SLACK_PX : 0;
+  const gap = l.form === 'hidden' && !opts.still ? SLACK_PX : 0;
   const mine = dotBox(l, s.mine);
   if (!opts.keepDots && isNearAny(mine, opts.chips, gap)) return true;
   for (let j = 0; j < labels.length; j++) {
@@ -107,7 +111,7 @@ function isCovered(labels: readonly Readonly<LabelBox>[], opts: DeclutterOptions
  * Decides every label's form. The most important ones choose first: the open building, the one with the keyboard focus, then those
  * with the better seat chance, then the larger buildings. A label is full if its plate is clear of the plates and dots
  * already placed, the edge pointers and the edge of the map; otherwise it is a dot. `labels[i].form` is the form it
- * has now, which it keeps until there is clearly room, or clearly none.
+ * has now, which it keeps until there is clearly room, or clearly none. (On a map that stands still it makes no difference.)
  * Fills and returns `scratch.forms`, in the order of `labels` (valid until the next call with the same scratch).
  */
 export function declutterInto(labels: readonly Readonly<LabelBox>[], opts: DeclutterOptions, s: DeclutterScratch): readonly LabelForm[] {
@@ -133,19 +137,25 @@ export function declutter(labels: readonly Readonly<LabelBox>[], opts: Declutter
 export interface Declutterer {
   /** Gives every label in sight on a `width` x `height` stage its form. Call it once a frame, after the anchors are flushed. */
   update(pins: ReadonlyMap<string, HTMLElement>, anchors: AnchorStore, width: number, height: number, keepDots: boolean): void;
+  /** Lays the same labels out for a map that stands still. Happens by itself a moment after the last update. */
+  settle(): void;
+  /** The map is going away: nothing happens by itself any more. */
+  stop(): void;
 }
 
 /**
  * Runs declutter on the labels in sight and writes each new form to its pin (`data-form`, which
  * labels.css draws; React sets the pin's classes, so those are left to it). `labelOf` gives a pin's label, or undefined
  * while it has not been laid out. Labels out of sight take no room and keep the form they had.
+ * Once the map stands still, the same view has the same labels, however the map came there.
  */
 export function createDeclutterer(labelOf: (pin: HTMLElement) => LabelBox | undefined): Declutterer {
   const scratch = createDeclutterScratch();
   const labels: LabelBox[] = [];
   const shown: HTMLElement[] = [];
-  const opts: Required<DeclutterOptions> = { width: 0, height: 0, chips: [], keepDots: false };
+  const opts: Required<DeclutterOptions> = { width: 0, height: 0, chips: [], keepDots: false, still: false };
   let store: AnchorStore | null = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
 
   // One shared function, so visiting the pins makes no closure.
   const collect = (pin: HTMLElement, id: string) => {
@@ -158,6 +168,17 @@ export function createDeclutterer(labelOf: (pin: HTMLElement) => LabelBox | unde
     shown.push(pin);
   };
 
+  const layOut = (still: boolean) => {
+    opts.still = still;
+    const forms = declutterInto(labels, opts, scratch);
+    for (let i = 0; i < labels.length; i++) {
+      if (labels[i].form === forms[i]) continue;
+      labels[i].form = forms[i];
+      shown[i].dataset.form = forms[i];
+    }
+  };
+  const settle = () => layOut(true);
+
   return {
     update(pins, anchors, width, height, keepDots) {
       store = anchors;
@@ -169,12 +190,11 @@ export function createDeclutterer(labelOf: (pin: HTMLElement) => LabelBox | unde
       labels.length = 0;
       shown.length = 0;
       pins.forEach(collect);
-      const forms = declutterInto(labels, opts, scratch);
-      for (let i = 0; i < labels.length; i++) {
-        if (labels[i].form === forms[i]) continue;
-        labels[i].form = forms[i];
-        shown[i].dataset.form = forms[i];
-      }
+      layOut(false);
+      clearTimeout(timer);
+      timer = setTimeout(settle, STILL_MS);
     },
+    settle,
+    stop: () => clearTimeout(timer),
   };
 }

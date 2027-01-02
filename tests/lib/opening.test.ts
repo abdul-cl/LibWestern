@@ -87,12 +87,14 @@ describe('the opening', () => {
   test('plays once: coming back to the page finds everything already there', () => {
     const { opening, onCut, phase } = setUp();
     opening.begin();
-    expect(opening.willEase()).toBe(true);
+    expect([opening.willEase(), opening.playing()]).toEqual([true, true]);
     opening.ready(onCut);
-    vi.advanceTimersByTime(CAMERA_EASE_MS);
+    vi.advanceTimersByTime(CAMERA_EASE_MS - 1);
+    expect(opening.playing()).toBe(true);
+    vi.advanceTimersByTime(1);
     opening.begin();
     expect(phase()).toBe('done');
-    expect(opening.willEase()).toBe(false);
+    expect([opening.willEase(), opening.playing()]).toEqual([false, false]);
     expect(opening.ready(onCut)).toBe(false);
     expect(phase()).toBe('done');
     expect(vi.getTimerCount()).toBe(0);
