@@ -67,6 +67,14 @@ function bestStretch(slots: readonly Slot[], floor: number): { from: number; to:
   return short;
 }
 
+/** ", but closed 2 to 5:30 PM" for a day with a time in the middle when it is closed, such as for an event. */
+function breakText(slots: readonly Slot[]): string {
+  const from = slots.findIndex(s => !isOpen(s));
+  if (from < 0) return '';
+  const to = slots.findIndex((s, i) => i > from && isOpen(s));
+  return `, but closed ${clockRange(slots[from].start, slots[to].start)}`;
+}
+
 /** What a forecast says about when to go. `now` is null when it is for a picked time. */
 export function bestTime(points: readonly ForecastPoint[], now: Date | null): BestTime {
   const all = daySlots(points, now);
@@ -85,7 +93,7 @@ export function bestTime(points: readonly ForecastPoint[], now: Date | null): Be
     open.every(s => s.percent >= top.percent - NEAR);
   const best = even ? null : bestStretch(slots, top.percent - NEAR);
   if (best === null) {
-    return { slots, best, summary: `${top.label === 'Very unlikely' ? 'Packed' : top.label} ${opensLater ? 'once it opens' : 'for the rest of the day'}` };
+    return { slots, best, summary: `${top.label === 'Very unlikely' ? 'Packed' : top.label} ${opensLater ? 'once it opens' : 'for the rest of the day'}${breakText(slots)}` };
   }
 
   const start = slots[best.from].start;

@@ -8,7 +8,7 @@ import type { PhaseRange } from '@/lib/types';
 // exams Dec 11-22; classes resume Jan 4; winter reading week Feb 13-21; classes end Apr 9;
 // study days Apr 10-11; exams Apr 12-30.
 // Midterms: in the fall, big courses hold their tests in October and the first half of November, going by their outlines. In the winter,
-// from the last weekend of January to the third week of March, going by what Western's big halls are booked for. One-term
+// from the last weekend of January to the third week of March, going by what the big halls are booked for (data/bookings.ts). One-term
 // courses may have none in the last three weeks of classes (uwo.ca/univsec/pdf/academic_policies/exam/scheduling.pdf). People begin to
 // study for them some days before.
 // APPROXIMATE (not published, chosen by us): the exact midterm windows, term-start length (2 weeks), exam-eve (the last week of

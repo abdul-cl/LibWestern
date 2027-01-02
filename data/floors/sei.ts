@@ -27,7 +27,7 @@ const MAIN: FloorPlan = {
   ],
   areas: [
     {
-      id: 'grand-hall', name: 'Grand Hall', seating: 'tables', window: true, note: 'Closed to study when there is an event or an exam.',
+      id: 'grand-hall', name: 'Grand Hall', spot: 'sei-grand-hall', seating: 'tables', window: true, note: 'Closed to study when there is an event or an exam.',
       room: [[-34.2, -3.2], [-17.4, 5.5], [-12.1, 6.1], [-24.6, 26], [-43.8, 14]],
       pieces: row(4, 4.68, 2.7, ...row(4, -2.15, 3.72, ['table', -33.08, 1.11, 30, 1.8, 0.75, 6])),
     },

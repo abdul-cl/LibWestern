@@ -3,6 +3,7 @@ import { HOLIDAYS } from '@/data/calendar';
 import { STATIC_SCHEDULES } from '@/data/hours';
 import { LIBCAL_ROOMS } from '@/data/rooms.generated';
 import { SPOTS } from '@/data/spots';
+import { bookedAt, lessBookings } from '@/lib/bookings';
 import {
   estimateBookable,
   estimateSpot,
@@ -178,7 +179,13 @@ async function buildContext(at: Date, deps: Deps): Promise<RequestContext> {
 function contextAt(rc: RequestContext, spot: Spot, building: Building, t: Date): EstimateContext {
   const parts = torontoParts(t);
   const hours = spot.hours ?? building.hours;
-  const open: OpenState = openState(hoursLookupFor(hours, rc.hoursMap), t);
+  const lookup = hoursLookupFor(hours, rc.hoursMap);
+  const room = bookedAt(spot.id, t);
+  // A lecture hall with a class in it is open, and full. An atrium with an event in it is closed to everyone else.
+  const atrium = room !== undefined && spot.profile !== 'lecture-hall';
+  const open: OpenState = openState(atrium ? lessBookings(lookup, spot.id) : lookup, t);
+  const without = atrium ? openState(lookup, t) : undefined;
+  const event = room?.booked === true && without?.open === true;
   let signal: LiveSignal | undefined;
   if (spot.kind === 'library-floor' && building.spacesLid !== undefined) {
     const ratio = rc.ratioAt(building.spacesLid, t);
@@ -196,6 +203,9 @@ function contextAt(rc: RequestContext, spot: Spot, building: Building, t: Date):
     open,
     ...(hoursApproximate(hours) ? { hoursApproximate: true } : {}),
     ...(signal ? { signal } : {}),
+    ...(room && !atrium ? { room } : {}),
+    ...(event ? { event } : {}),
+    ...(without?.open && without.closesAt ? { dayEnds: without.closesAt } : {}),
   };
 }
 
@@ -237,8 +247,12 @@ function buildEntries(rc: RequestContext): Entry[] {
   return entries;
 }
 
-function toCandidates(entries: Entry[]): Candidate[] {
-  return entries.map(e => ({ spot: e.spot, building: e.building, estimate: e.estimate, ...(e.room ? { room: e.room } : {}) }));
+/** Nobody is sent to a place that closes sooner than this. */
+const TOO_LATE_MS = 30 * 60_000;
+
+function toCandidates(entries: Entry[], at: Date): Candidate[] {
+  const staysOpen = ({ estimate: { closesAt } }: Entry) => closesAt === undefined || Date.parse(closesAt) - at.getTime() >= TOO_LATE_MS;
+  return entries.filter(staysOpen).map(e => ({ spot: e.spot, building: e.building, estimate: e.estimate, ...(e.room ? { room: e.room } : {}) }));
 }
 
 function toView(e: Entry, candidates: Candidate[]): SpotView {
@@ -267,7 +281,7 @@ export function freeAt(room: RoomStatus, t: Date): boolean {
 
 export async function getSpotsView(at: Date, deps: Deps = defaultDeps): Promise<SpotView[]> {
   const entries = buildEntries(await buildContext(at, deps));
-  const candidates = toCandidates(entries);
+  const candidates = toCandidates(entries, at);
   return entries.map(e => toView(e, candidates));
 }
 
@@ -280,7 +294,7 @@ export async function getSpotDetail(id: string, at: Date, deps: Deps = defaultDe
 
   const { spot, building } = entry;
   const detail: SpotDetail = {
-    ...toView(entry, toCandidates(entries)),
+    ...toView(entry, toCandidates(entries, at)),
     forecast: forecast(
       spot,
       at,
@@ -330,5 +344,5 @@ export async function getRecommendations(
     from = origin.coords ?? building.coords;
   }
   const rc = await buildContext(at, deps);
-  return recommend(toCandidates(buildEntries(rc)), { ...query, ...(from ? { from } : {}) });
+  return recommend(toCandidates(buildEntries(rc), at), { ...query, ...(from ? { from } : {}) });
 }

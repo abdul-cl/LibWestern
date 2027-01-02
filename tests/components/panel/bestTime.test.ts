@@ -104,6 +104,11 @@ describe('bestTime summary', () => {
     }
   });
 
+  test('says when it is closed in the middle of it', () => {
+    expect(summary(AT_1037, [90, 95, null, null, 90, 95])).toBe('Lots of space for the rest of the day, but closed 11:30 AM to 12:30 PM');
+    expect(summary(AT_1037, [20, null, null, 95, 95])).toBe('Quietest noon to 1 PM');
+  });
+
   test('a place still to open has all of it ahead', () => expect(summary(AT_1037, [null, 80, 90, 85])).toBe('Lots of space once it opens'));
 
   test('no bars to draw: closed, or no estimate', () => {

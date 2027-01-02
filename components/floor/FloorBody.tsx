@@ -220,7 +220,7 @@ function About({ plan }: { plan: FloorPlan }) {
           <p>Each colour is the chance that a seat is free within a few steps of that spot. The number at the top stands for many seats at once, so some parts are better and some are worse.</p>
         </>
       )}
-      {plan.areas.some(isHall) ? <p>A class takes all of a lecture hall, so the whole hall has one number: the chance that none is on, going by how much halls like it are used at this hour.</p> : null}
+      {plan.areas.some(isHall) ? <p>A class takes all of a lecture hall, so the whole hall has one number. It goes by the hall&apos;s classes in Western&apos;s room calendar or, on days they aren&apos;t known for, by how often big halls have one at this hour.</p> : null}
       <p>{BASIS_WORDS[plan.basis]}</p>
       <p>Drawn from:</p>
       <ul>
