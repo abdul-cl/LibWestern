@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, test } from 'vitest';
 import Legend, { LEGEND_ORDER } from '@/components/Legend';
+import Attribution from '@/components/map/Attribution';
 import MapUnavailable from '@/components/map/MapUnavailable';
 import ResetViewButton from '@/components/map/ResetViewButton';
 
@@ -19,6 +20,14 @@ describe('MapUnavailable', () => {
     expect(html).toContain('role="alert"');
     expect(html).toContain('href="/spots"');
     expect(html).toContain('>All spots</a>');
+  });
+});
+
+describe('Attribution', () => {
+  test("names both sources of the map's data, each with a link to its licence, and has the sentence Ontario asks for", () => {
+    const html = renderToStaticMarkup(createElement(Attribution));
+    expect(html).toMatch(/<a href="https:\/\/www\.openstreetmap\.org\/copyright"[^>]*>© OpenStreetMap contributors<\/a>/);
+    expect(html).toMatch(/<a href="https:\/\/www\.ontario\.ca\/page\/open-government-licence-ontario"[^>]*aria-label="Contains information licensed under the Open Government Licence – Ontario\."[^>]*>Ontario<\/a>/);
   });
 });
 

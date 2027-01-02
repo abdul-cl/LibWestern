@@ -2,9 +2,10 @@ import { readFileSync, statSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { CAMPUS_OVERRIDES, MAP_ALIASES, UNMATCHED_OK } from '@/data/campus-overrides';
 import { BUILDINGS } from '@/data/buildings';
+import HEIGHTS from '@/data/heights.json';
 import { SPOTS } from '@/data/spots';
 import { centroid, project } from '@/lib/map/geo';
-import { BBOX, missingFootprints } from '@/scripts/fetch-campus';
+import { ATTRIBUTION, BBOX, missingFootprints, setHeights } from '@/scripts/fetch-campus';
 import type { CampusData } from '@/lib/map/types';
 
 const path = new URL('../../public/campus.json', import.meta.url);
@@ -16,7 +17,7 @@ describe('public/campus.json', () => {
     expect(campus.roads.length).toBeGreaterThan(0);
     expect(campus.areas.some((a) => a.kind === 'campus')).toBe(true);
     expect(statSync(path).size).toBeLessThanOrEqual(2.5 * 1024 * 1024);
-    expect(campus.attribution).toContain('OpenStreetMap');
+    expect(campus.attribution).toBe(ATTRIBUTION);
   });
 
   test('every building that has spots has a footprint, or an explicit reasoned exemption', () => {
@@ -49,6 +50,13 @@ describe('public/campus.json', () => {
       const [cx, cz] = centroid(b.ring);
       expect(Math.hypot(x - cx, z - cz), `metres from ${place.id} to its outline's centre`).toBeLessThan(100);
     }
+  });
+
+  test('buildings are as tall as data/heights.json says, which has nearly all of them', () => {
+    const again = structuredClone(campus.buildings);
+    setHeights(again, HEIGHTS, SPOTS);
+    expect(campus.buildings.map((b) => [b.osmId, b.height])).toEqual(again.map((b) => [b.osmId, b.height]));
+    expect(campus.buildings.filter((b) => b.osmId in HEIGHTS).length).toBeGreaterThan(campus.buildings.length * 0.95);
   });
 
   test('a footprint is claimed by at most one building', () => {

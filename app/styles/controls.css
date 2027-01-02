@@ -103,7 +103,7 @@
   border-radius: 2px;
 }
 
-/* The map credit: a flat plate, the labels' in small, so it reads over any building. */
+/* The map's credits: a flat plate, the labels' in small, so it reads over any building. */
 .attribution {
   position: absolute;
   left: calc(12px + env(safe-area-inset-left));
@@ -201,7 +201,7 @@
   }
 }
 
-/* The link stays small; its hit area grows to 44 px tall, upward only, so it never reaches into the sheet's handle. */
+/* The links stay small; their hit areas grow to 44 px tall, upward only, so they never reach into the sheet's handle. */
 .app.is-phone .attribution a {
   position: relative;
 }

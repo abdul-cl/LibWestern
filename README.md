@@ -61,7 +61,9 @@ What is normal isn't known yet. Until it is, rooms are taken to be nearly as ful
 
 ### The campus is a file in the repository
 
-Roads, water, green space and about 3,600 buildings come from OpenStreetMap. `npm run campus:fetch` queries the Overpass API for a box around campus, converts the result to metres, estimates the heights OpenStreetMap leaves out, links each study building to its footprint, and writes [`public/campus.json`](public/campus.json) (1.1 MB, about 290 KB gzipped). Because that file is committed, the map needs no tile server, no API key and nothing from OpenStreetMap while it runs. Each study building also has a shape of its own, which is what lets it be picked out, coloured by seat chance and pulled apart into floors.
+Roads, water, green space and about 3,600 buildings come from OpenStreetMap. `npm run campus:fetch` queries the Overpass API for a box around campus, converts the result to metres, adds the buildings' heights, links each study building to its footprint, and writes [`public/campus.json`](public/campus.json) (1.1 MB, about 300 KB gzipped). Because that file is committed, the map needs no tile server, no API key and nothing from OpenStreetMap while it runs. Each study building also has a shape of its own, which is what lets it be picked out, coloured by seat chance and pulled apart into floors.
+
+The heights are measured. OpenStreetMap has the number of storeys of only 42 of those buildings, so on January 2, 2027, they were worked out from Ontario's public elevation data: a laser survey flown in 2017 and, for what was built after it, a model made from air photos taken in spring 2020. Three are newer than both: SEI's height comes from its shadow in an air photo of 2025, and those of two residences, Burnlea Hall and University Drive, from their storeys. On the map a building is one flat block, about as high as its main roof. Towers, such as Middlesex's, are left out. The numbers are in [`data/heights.json`](data/heights.json). Nine buildings without one keep an estimate.
 
 The downside is that a new building shows up only when someone runs the script again. The script won't replace the file with a suspiciously small result, and a test fails if a study building loses its footprint.
 
@@ -119,4 +121,4 @@ To collect booking data, set `DATABASE_URL` (a Neon connection string) and `COLL
 
 ## Map data
 
-The campus data in `public/campus.json` is © OpenStreetMap contributors, available under the [Open Database License](https://www.openstreetmap.org/copyright).
+The campus data in `public/campus.json` is © OpenStreetMap contributors, available under the [Open Database License](https://www.openstreetmap.org/copyright). The heights in it and in `data/heights.json` come from the Ontario Digital Terrain and Surface Models. Contains information licensed under the [Open Government Licence – Ontario](https://www.ontario.ca/page/open-government-licence-ontario).
