@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { HOLIDAYS } from '@/data/calendar';
 import { SPOTS } from '@/data/spots';
+import { bookedAt } from '@/lib/bookings';
 import { estimateSpot } from '@/lib/estimate/estimate';
 import { phaseAt, weekOfClasses } from '@/lib/phase';
 import { dayTypeOf, fromTorontoLocal, torontoParts } from '@/lib/time';
@@ -19,6 +20,7 @@ function chance(id: string, wall: string): number {
     dayType: dayTypeOf(parts, HOLIDAYS),
     halfHour: parts.halfHour,
     open: { known: true, open: true },
+    room: bookedAt(id, at),
   }).percent!;
 }
 
@@ -46,7 +48,7 @@ const KNOWN: [string, string[], string, number, number][] = [
   ['Music has room', ['music-2'], '2027-01-21 15:00', 80, 95],
   ['there is always a spot in Physics and Astronomy', ['pab-lounge', 'pab-upper-atrium'], '2027-01-21 15:00', 80, 95],
   // Western's room calendar.
-  ['the big halls have classes all day', ['middlesex-lecture-halls', 'ssc-lecture-halls', 'pab-lecture-halls'], '2027-01-21 15:00', 5, 20],
+  ['the big halls have classes all day', ['middlesex-lecture-halls', 'ssc-lecture-halls', 'pab-lecture-halls'], '2027-01-21 15:00', 5, 5],
 ];
 
 describe('what people at Western know', () => {

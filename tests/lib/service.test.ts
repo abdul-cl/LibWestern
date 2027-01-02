@@ -253,13 +253,44 @@ describe('getSpotDetail', () => {
   });
 });
 
-describe('the time of term', () => {
+describe('the term and the room calendar', () => {
   const real = (at: string, over: Partial<Deps> = {}) => ({ ...deps({ hours: null, ...over }), now: () => fromTorontoLocal(at), spots: undefined, buildings: undefined, rooms: undefined });
   const view = async (id: string, at: string) => byId(await getSpotsView(fromTorontoLocal(at), real(at)), id).estimate;
 
   test('the week of the term counts: the first is quieter than the fifth', async () => {
     const [first, fifth] = [await view('weldon-4', '2027-01-06 15:00'), await view('weldon-4', '2027-02-03 15:00')];
     expect(first.taken).toBeLessThan(fifth.taken! - 0.1);
+  });
+
+  test('a lecture hall with a class is open, and full', async () => {
+    expect(await view('ssc-lecture-halls', '2027-01-21 15:00')).toMatchObject({ status: 'open', percent: 5 });
+    expect((await view('ssc-lecture-halls', '2027-01-21 18:00')).percent).toBeGreaterThan(50);
+  });
+
+  test('an atrium closes for an event, and opens after it if its building still is', async () => {
+    const at = (t: string) => fromTorontoLocal(t).toISOString();
+    expect(await view('igab-atrium', '2027-01-21 15:00')).toMatchObject({ status: 'closed', confidence: 'high', why: ['Booked for an event'], opensAt: at('2027-01-21 17:30') });
+    expect(await view('igab-atrium', '2027-01-21 13:30')).toMatchObject({ status: 'open', closesAt: at('2027-01-21 14:00') });
+    expect(await view('igab-atrium', '2027-01-21 18:00')).toMatchObject({ status: 'open', closesAt: at('2027-01-21 22:00') });
+    // An event from 8 to 6 on a Saturday, in a building that is open from 9 to 5 and not on Sundays.
+    expect(await view('thames-atrium', '2027-01-23 10:00')).toMatchObject({ status: 'closed', opensAt: at('2027-01-25 07:30') });
+  });
+
+  test('its day goes on after the event', async () => {
+    const at = '2027-01-21 12:00';
+    const detail = await getSpotDetail('igab-atrium', fromTorontoLocal(at), real(at));
+    const percents = detail!.forecast.map(p => p.percent);
+    expect(percents).toHaveLength(20); // to 10 PM
+    expect(percents.slice(4, 11).every(p => p === null)).toBe(true);
+    expect([...percents.slice(0, 4), ...percents.slice(11)].every(p => p !== null)).toBe(true);
+  });
+
+  test('nobody is sent to a place that is about to close, or to a hall about to have a class', async () => {
+    const sentTo = async (at: string) => (await getRecommendations({ fromSpotId: 'taylor-main', limit: 20 }, fromTorontoLocal(at), real(at)))!.map(r => r.spotId);
+    expect(await sentTo('2027-01-21 13:00')).toContain('igab-atrium');
+    expect(await sentTo('2027-01-21 13:45')).not.toContain('igab-atrium');
+    const instead = async (at: string) => (await getRecommendations({ fromSpotId: 'taylor-main', awayFrom: 'taylor', limit: 20 }, fromTorontoLocal(at), real(at)))!.map(r => r.spotId);
+    expect(await instead('2027-01-20 12:25')).not.toContain('pab-lecture-halls');
   });
 });
 

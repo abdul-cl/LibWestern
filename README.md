@@ -19,7 +19,7 @@ Some rooms are kept for one program, such as Computer Science's lab and lounge i
 
 ## How the estimate works
 
-The catalogue in [`data/spots.ts`](data/spots.ts) has 80 library floors, lounges, atriums, cafés and lecture halls in 29 buildings, and the 36 study rooms and tables that can be booked. For each of the 80, the estimate answers two questions.
+The catalogue in [`data/spots.ts`](data/spots.ts) has 81 library floors, lounges, atriums, cafés and lecture halls in 29 buildings, and the 36 study rooms and tables that can be booked. For each of the 81, the estimate answers two questions.
 
 **How full is it usually at such a time?** Nobody publishes that for Western, so it comes from places where people were counted: years of head counts and sensor readings from university libraries in Germany, the US and Ontario, and studies of student centres and lounges. They give curves for how full each kind of place is at every half hour of a weekday, a Friday, a Saturday and a Sunday, and how that changes over a term. Libraries are at their fullest around three in the afternoon, a food court at noon. A library starts a term with quiet evenings, and has its busiest days in the last week of classes. How full Western's own places get is set by the library most like Weldon, Stauffer at Queen's in Kingston, by Western's room calendar, and by what students and staff write about each building. Full goes by places rather than chairs, because a table for four with two people at it is taken for most of us. In Weldon, Taylor and the Business Library, room bookings can push the estimate up or down a little.
 
@@ -35,7 +35,7 @@ The catalogue in [`data/spots.ts`](data/spots.ts) has 80 library floors, lounges
 
 A guess is never certain, so it stays between 5% and 95% and is rounded to the nearest 5%.
 
-Two kinds of place skip all of this. A class takes all of a lecture hall, so a hall goes by how often Western's big halls are in use at that hour. Bookable rooms go by LibCal, the libraries' booking system, which says whether each one is free.
+Some places skip all of this. A lecture hall goes by what it is booked for in Western's public room calendar, and SEI's Grand Hall and three atriums are closed while the calendar has an event in them. Bookable rooms go by LibCal, the libraries' booking system, which says whether each one is free.
 
 ### Where on a floor
 
@@ -80,6 +80,8 @@ On phones, the list of buildings and the details of the chosen one sit in a shee
 Every percentage is an estimate, and some of what goes into it is approximate. Hours for Western Libraries' branches come from their own feed, read far enough ahead to cover every day you can pick. A day the feed has no hours for shows as unknown. Every other building has a weekly schedule written by hand. Those of the University Community Centre, Ivey, the Social Science Centre and SEI are published. The rest are approximate, and their estimates say so. The schedules close those buildings from December 23, 2026 to January 3, 2027, the university's winter break, because dates for individual buildings hadn't been published. They know about no other holidays, so on Good Friday they show their usual hours.
 
 The floor plans are drawn for this site from what is public. Of the 65 floors, 5 follow a plan or photos that show the furniture and 26 a plan of the walls and rooms. The other 34 are sketches from photos and descriptions, so where things stand on them is a guess. Western's own floor plans need a login and weren't used. Each floor says which kind it is and what it was drawn from.
+
+What the lecture halls, SEI's Grand Hall and three atriums are booked for was copied from Western's room calendar on January 2, 2027, for the winter term only ([`data/bookings.ts`](data/bookings.ts)). Anything booked since isn't in it, and for other terms a hall goes by how often Western's big halls are in use at that hour. Whether an empty hall is unlocked isn't known, nor are events in other places.
 
 Rooms that a department books itself, such as Social Science's, have a link to their booking page but no live times. Nobody publishes a full list of the rooms kept for one program, so some may be missing.
 

@@ -113,7 +113,8 @@ export const PROFILES: Record<ProfileId, Record<DayType, number[]>> = {
     saturday: curve([[0, 0.03], [8, 0.03], [9, 0.12], [12, 0.34], [17, 0.4], [20, 0.25], [24, 0.03]]),
     sunday: curve([[0, 0.03], [8, 0.03], [9, 0.1], [12, 0.3], [17, 0.38], [20, 0.35], [23, 0.2], [24, 0.05]]),
   },
-  // The share of Western's rooms with 200 seats and more that had a class in them, in two weeks of [25Live].
+  // The share of Western's rooms with 200 seats and more that had a class in them, in two weeks of [25Live]. Only for when it isn't
+  // known what the hall itself is booked for (data/bookings.ts).
   'lecture-hall': {
     weekday: curve([
       [0, 0.02], [8, 0.02], [8.5, 0.75], [9.5, 0.92], [11.5, 0.95], [12.5, 0.9], [13.5, 0.94], [14.5, 0.91], [15.5, 0.85], [16.5, 0.7],
@@ -184,6 +185,9 @@ export const LIVE_FADE_HOURS = 4;
 export const ROOMS_BOOKED = 0.85;
 /** Smallest adjustment that is given as a reason. */
 export const LIVE_REASON_MIN = 0.15;
+
+/** The chance that a lecture hall with nothing booked in it isn't locked, and isn't taken all the same. Our guess: nobody says. */
+export const FREE_HALL = 0.6;
 
 /** Points that shared tables have to take off a chance to be given as a reason. */
 export const TABLES_REASON_MIN = 15;

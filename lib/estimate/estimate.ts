@@ -1,5 +1,7 @@
+import type { RoomState } from '@/lib/bookings';
 import type { OpenState } from '@/lib/hours';
 import { PHASE_LABEL } from '@/lib/phase';
+import { formatTime } from '@/lib/recommend';
 import { addDaysISO, fromTorontoLocal, torontoParts } from '@/lib/time';
 import type { Confidence, DayType, Estimate, Label, Phase, Spot } from '@/lib/types';
 import { chanceAt, logistic, logit, shownChance, toFives } from './chance';
@@ -8,6 +10,7 @@ import {
   FIRST_WEEKS,
   FORECAST_MAX_POINTS,
   FORECAST_STEP_MS,
+  FREE_HALL,
   LABEL_THRESHOLDS,
   LIVE_FADE_HOURS,
   LIVE_GAIN,
@@ -37,6 +40,12 @@ export interface EstimateContext {
   halfHour: number;
   open: OpenState;
   signal?: LiveSignal;
+  /** What a lecture hall is booked for, where that is known. */
+  room?: RoomState;
+  /** An event has the place, which is why it is closed. */
+  event?: boolean;
+  /** When the building closes, where an event can close the place before that. */
+  dayEnds?: Date;
   /** True when the building's hours are a best guess (no published source). */
   hoursApproximate?: boolean;
 }
@@ -75,11 +84,22 @@ function usually(profile: Spot['profile'], { phase, week, dayType, halfHour }: E
   return base + shiftAt(season.library, halfHour) + shiftAt(first?.library, halfHour);
 }
 
+const HOUR_MS = 3_600_000;
+
+/** The chance (0-1) of a seat in a lecture hall whose bookings are known. With less than an hour before the next one it isn't worth going. */
+const hallChance = ({ booked, until }: RoomState, at: Date): number => (booked ? 0 : until && until.getTime() - at.getTime() < HOUR_MS ? FREE_HALL / 2 : FREE_HALL);
+
 /** What is said of how full a place usually is. */
 function fullness(taken: number): string {
   const percent = toFives(taken);
   if (percent <= 5) return 'Usually nearly empty at this hour';
   return percent >= 95 ? 'Usually full at this hour' : `Usually about ${percent}% full at this hour`;
+}
+
+/** What is said of a lecture hall whose bookings are known. It can stand for its whole building, so it says what it is about. */
+function hallWords({ booked, until }: RoomState): string {
+  const when = until ? `until ${formatTime(until.toISOString())}` : 'for the rest of the day';
+  return `The lecture hall is ${booked ? 'booked' : 'free'} ${when}, by Western's room calendar`;
 }
 
 /** What bookings say, when they change anything: more or less than is usual. */
@@ -123,6 +143,7 @@ export function estimateSpot(spot: Spot, ctx: EstimateContext): Estimate {
     return closedEstimate([spot.closed.reason]);
   }
   if (ctx.open.known && !ctx.open.open) {
+    if (ctx.event) return closedEstimate(['Booked for an event'], ctx.open.opensAt);
     return ctx.hoursApproximate
       ? closedEstimate([APPROXIMATE_HOURS], ctx.open.opensAt, 'low')
       : closedEstimate([], ctx.open.opensAt);
@@ -143,13 +164,14 @@ export function estimateSpot(spot: Spot, ctx: EstimateContext): Estimate {
   const usual = usually(spot.profile, ctx) + (spot.pull ?? 0);
   const nudge = liveNudge(ctx.signal, logistic(usual - (spot.pull ?? 0)));
   // A hall has a class in it or it hasn't, so its seats are all taken or all free: what is taken is how often it has one.
-  const taken = logistic(usual + nudge);
+  const taken = hall && ctx.room ? 1 - hallChance(ctx.room, ctx.at) : logistic(usual + nudge);
   const percent = shownChance(hall ? 1 - taken : chanceAt(taken, spot.atTables));
 
   const why: string[] = [];
   const phaseLabel = PHASE_LABEL[ctx.phase];
   if (phaseLabel) why.push(phaseLabel);
   if (!hall) why.push(fullness(logistic(usual)));
+  else if (ctx.room) why.push(hallWords(ctx.room));
   else why.push(`Big halls at Western are in use about ${toFives(taken)}% of the time at this hour`);
   if (!hall && shownChance(chanceAt(taken)) - percent >= TABLES_REASON_MIN) why.push("Mostly shared tables, and half of people won't join a stranger");
   if (ctx.signal && Math.abs(nudge) >= LIVE_REASON_MIN) why.push(roomWords(ctx.signal, nudge));
@@ -190,9 +212,9 @@ export function forecast(
   ctxAt: (d: Date) => EstimateContext,
   estimateAt: (ctx: EstimateContext) => Estimate = ctx => estimateSpot(spot, ctx),
 ): { at: string; percent: number | null; label: Label }[] {
-  const first = ctxAt(from).open;
-  // What never closes has no closing time.
-  const end = first.known && first.open ? (first.closesAt?.getTime() ?? Infinity) : fromTorontoLocal(`${addDaysISO(torontoParts(from).dateISO, 1)} 00:00`).getTime();
+  const { open: first, dayEnds } = ctxAt(from);
+  // What never closes has no closing time. An event in the middle of the day isn't the end of it.
+  const end = first.known && first.open ? ((dayEnds ?? first.closesAt)?.getTime() ?? Infinity) : fromTorontoLocal(`${addDaysISO(torontoParts(from).dateISO, 1)} 00:00`).getTime();
   const points: { at: string; percent: number | null; label: Label }[] = [];
   for (let t = from.getTime(); t < end && points.length < FORECAST_MAX_POINTS; t += FORECAST_STEP_MS) {
     const at = new Date(t);

@@ -84,7 +84,22 @@ describe('estimateSpot', () => {
     expect(e).not.toHaveProperty('opensAt');
   });
 
-  test('a lecture hall goes by how often big halls are in use', () => {
+  test('a lecture hall goes by what it is booked for, whatever its size', () => {
+    const hall = (room: EstimateContext['room'], seats = 690) => estimateSpot(spotWith({ profile: 'lecture-hall', seats }), ctx({ room }));
+    const until = fromTorontoLocal('2026-10-14 16:30');
+    expect(hall({ booked: true, until })).toMatchObject({ status: 'open', percent: 5, label: 'Very unlikely', why: ["The lecture hall is booked until 4:30 PM, by Western's room calendar"] });
+    expect(hall({ booked: false, until })).toMatchObject({ percent: 60, label: 'Some space', why: ["The lecture hall is free until 4:30 PM, by Western's room calendar"] });
+    expect(hall({ booked: false, until: null }).why).toEqual(["The lecture hall is free for the rest of the day, by Western's room calendar"]);
+    expect(hall({ booked: true, until }, 20).percent).toBe(5);
+  });
+
+  test('a lecture hall is not worth going to with less than an hour before the next class', () => {
+    const free = (until: string) => estimateSpot(spotWith({ profile: 'lecture-hall' }), ctx({ room: { booked: false, until: fromTorontoLocal(`2026-10-14 ${until}`) } }));
+    expect(free('15:00').label).toBe('Some space');
+    expect(free('14:30')).toMatchObject({ percent: 30, label: 'Tight' });
+  });
+
+  test('one whose bookings are not known goes by how often big halls are in use', () => {
     const hall = (over: Partial<EstimateContext>) => estimateSpot(spotWith({ profile: 'lecture-hall' }), ctx(over));
     expect(PROFILES['lecture-hall'].weekday[23]).toBe(0.95);
     expect(hall({ halfHour: 23 })).toMatchObject({ percent: 5, why: ['Big halls at Western are in use about 95% of the time at this hour'] });
@@ -92,6 +107,14 @@ describe('estimateSpot', () => {
     expect(hall({ halfHour: 23, phase: 'final-exams' }).percent).toBe(60);
     // The first weeks have as many classes as any other.
     expect(hall({ halfHour: 36, week: 1 }).percent).toBe(hall({ halfHour: 36 }).percent);
+  });
+
+  test('a place that an event has is closed for that reason, and for certain, though its hours are approximate', () => {
+    const opensAt = fromTorontoLocal('2026-10-14 17:30');
+    const closed: OpenState = { known: true, open: false, opensAt };
+    const e = estimateSpot(spotWith({ profile: 'faculty-lounge' }), ctx({ open: closed, event: true, hoursApproximate: true }));
+    expect(e).toEqual({ status: 'closed', percent: null, label: 'Closed', confidence: 'high', why: ['Booked for an event'], opensAt: opensAt.toISOString() });
+    expect(estimateSpot(spotWith(), ctx({ open: closed })).why).toEqual([]);
   });
 
   test('rooms that have to be booked have no chance: whether one is free is not a guess to make', () => {
