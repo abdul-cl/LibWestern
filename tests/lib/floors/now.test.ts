@@ -11,7 +11,7 @@ const at = new Date('2027-01-20T18:10:00Z'); // 1:10 PM in Toronto
 const box = (x0: number, y0: number, x1: number, y1: number): XY[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 
 const estimate = (percent: number | null, taken?: number): Estimate => ({
-  status: percent === null ? 'closed' : 'open', percent, label: percent === null ? 'Closed' : 'Filling up', confidence: 'low', why: [], ...(taken === undefined ? {} : { taken }),
+  status: percent === null ? 'closed' : 'open', percent, label: percent === null ? 'Closed' : 'Some space', confidence: 'low', why: [], ...(taken === undefined ? {} : { taken }),
 });
 const weldon = { id: 'weldon', name: 'D.B. Weldon Library', shortName: 'Weldon' };
 const view = (id: string, spot: Partial<Spot>, e: Estimate, building: SpotView['building'] = weldon): SpotView => ({

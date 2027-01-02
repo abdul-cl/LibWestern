@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { STATUS_COLORS, THEME, statusColor } from '@/lib/map/theme';
 import type { Label } from '@/lib/types';
 
-const LABELS: Label[] = ['Lots of space', 'Filling up', 'Tight', 'Very unlikely', 'Closed', 'Unknown'];
+const LABELS: Label[] = ['Lots of space', 'Some space', 'Tight', 'Very unlikely', 'Closed', 'Unknown'];
 
 describe('theme', () => {
   test('every label has a colour', () => {
@@ -14,7 +14,7 @@ describe('theme', () => {
   test('status colours match the spec', () => {
     expect(STATUS_COLORS).toEqual({
       'Lots of space': '#9cbf8e',
-      'Filling up': '#e0b25c',
+      'Some space': '#e0b25c',
       Tight: '#d9895b',
       'Very unlikely': '#c4625a',
       Closed: '#746a5f',

@@ -64,7 +64,7 @@ export interface Place {
 
 const isRoom = (v: SpotView): boolean => v.spot.kind === 'bookable-room';
 
-/** Reasons as one phrase: "Exam season, usually busy at this hour". */
+/** Reasons as one phrase: "Exam season, usually full at this hour". */
 function phrase(parts: readonly string[]): string {
   return parts.map((p, i) => (i > 0 && /^[A-Z][a-z]/.test(p) ? p[0].toLowerCase() + p.slice(1) : p)).join(', ');
 }
@@ -96,8 +96,7 @@ function toFloorRow(v: SpotView, me: Me | undefined): Omit<FloorRow, 'same'> {
     percent,
     label,
     estimate: closed || toBook ? '' : confidenceText(confidence),
-    // The estimator only names an hour that is usually busy or usually quiet.
-    why: toBook ? '' : why.length > 0 || closed ? phrase(why) : 'Neither busy nor quiet at this hour',
+    why: toBook ? '' : phrase(why),
   };
 }
 

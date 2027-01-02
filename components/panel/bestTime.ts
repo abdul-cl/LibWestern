@@ -36,13 +36,6 @@ const NEAR = 5;
 /** When a day ends (the next morning), as in the hours line. */
 const DAY_ENDS = `${String(OVERNIGHT_UNTIL_MIN / 60).padStart(2, '0')}:00`;
 
-const EVEN_DAY: Partial<Record<Label, string>> = {
-  'Lots of space': 'Lots of space',
-  'Filling up': 'Some space',
-  Tight: 'Tight',
-  'Very unlikely': 'Packed',
-};
-
 /**
  * The points as clock half hours: an estimate holds for the half hour its instant falls in. Those over by `now` are left
  * out, and they stop where the day ends, so a place open round the clock never points to tomorrow morning.
@@ -92,7 +85,7 @@ export function bestTime(points: readonly ForecastPoint[], now: Date | null): Be
     open.every(s => s.percent >= top.percent - NEAR);
   const best = even ? null : bestStretch(slots, top.percent - NEAR);
   if (best === null) {
-    return { slots, best, summary: `${EVEN_DAY[top.label] ?? top.label} ${opensLater ? 'all day' : 'for the rest of the day'}` };
+    return { slots, best, summary: `${top.label === 'Very unlikely' ? 'Packed' : top.label} ${opensLater ? 'once it opens' : 'for the rest of the day'}` };
   }
 
   const start = slots[best.from].start;
@@ -123,7 +116,7 @@ export function clockRange(from: number, to: number): string {
   return `${a.half !== null && a.half === b.half && to - from < HALF_DAY_MS ? a.time : clockText(from)} to ${clockText(to)}`;
 }
 
-/** The strip in words, one stretch per status: "Lots of space 10 AM to noon, filling up noon to 2 PM". */
+/** The strip in words, one stretch per status: "Lots of space 10 AM to noon, some space noon to 2 PM". */
 export function spokenStrip(slots: readonly Slot[]): string {
   const parts: string[] = [];
   for (let from = 0; from < slots.length; ) {

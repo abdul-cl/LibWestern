@@ -9,6 +9,7 @@ export type Phase =
   | 'reading-week'
   | 'exam-eve'
   | 'final-exams'
+  | 'exams-end'
   | 'holiday-closure'
   | 'summer';
 
@@ -39,10 +40,10 @@ export type Confidence = 'low' | 'medium' | 'high';
 
 export type ProfileId =
   | 'big-library'
-  | 'quiet-library'
   | 'small-library'
   | 'student-centre'
   | 'faculty-lounge'
+  | 'sports-centre'
   | 'lecture-hall';
 
 export type Amenity = 'outlets' | 'food-allowed' | 'whiteboards' | 'computers' | 'printing' | 'natural-light';
@@ -98,8 +99,10 @@ export interface Spot {
   noise: Noise;
   amenities: Amenity[];
   profile: ProfileId;
-  /** Multiplier on the profile's base occupancy: >1 busier than a typical floor of that profile. */
-  floorWeight?: number;
+  /** How much sooner (above 0) or later it fills than most places of its kind, in log-odds: at 1, one that is usually half full is 73% full instead. */
+  pull?: number;
+  /** The share of its seats (0-1) that are at tables and in booths, which half of us won't share with a stranger. Counted on its floor plan. */
+  atTables?: number;
   libcal?: { lid: number; eid: number };
   /** The only people who may use it, as the end of "only for ...". */
   onlyFor?: string;
@@ -109,7 +112,8 @@ export interface Spot {
   bookAt?: string;
   /** When it can be used, if that isn't whenever its building is open. */
   hours?: HoursRef;
-  closed?: { until?: string; reason: string };
+  /** Dates are inclusive. Without them, for good or until further notice. */
+  closed?: { from?: string; until?: string; reason: string };
   confidence: Confidence;
   tip?: string;
   /** Lesser-known spot. */
@@ -122,7 +126,7 @@ export interface Spot {
 
 // ---- Estimates (lib/estimate/estimate.ts) ----
 
-export type Label = 'Lots of space' | 'Filling up' | 'Tight' | 'Very unlikely' | 'Closed' | 'Unknown';
+export type Label = 'Lots of space' | 'Some space' | 'Tight' | 'Very unlikely' | 'Closed' | 'Unknown';
 
 export interface Estimate {
   status: 'open' | 'closed' | 'unknown-hours';
@@ -131,7 +135,7 @@ export interface Estimate {
   label: Label;
   confidence: Confidence;
   why: string[];
-  /** How much of the place is taken, 0-1. Not for bookable rooms, nor when closed. */
+  /** The share of its places (lib/floors/crowd.ts) that is taken, 0-1. Not for bookable rooms, nor when closed. */
   taken?: number;
   /** ISO instant. */
   opensAt?: string;

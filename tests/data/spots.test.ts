@@ -1,8 +1,12 @@
 import { describe, expect, test } from 'vitest';
 import { BUILDINGS } from '@/data/buildings';
+import { onMap } from '@/data/campus-overrides';
+import { FLOOR_PLANS } from '@/data/floors';
 import { STATIC_SCHEDULES } from '@/data/hours';
 import { LIBCAL_ROOMS } from '@/data/rooms.generated';
 import { SPOTS } from '@/data/spots';
+import { atTables } from '@/lib/floors/crowd';
+import { areaSeats, spotOf } from '@/lib/floors/plan';
 import { staticLookup } from '@/lib/hours';
 import { nameWithin } from '@/lib/names';
 import hoursFeed from '../fixtures/libcal-hours.json';
@@ -115,13 +119,10 @@ describe('catalogue', () => {
     for (const r of LIBCAL_ROOMS) expect(BUILDINGS.some((b) => b.spacesLid === r.lid), `lid ${r.lid}`).toBe(true);
   });
 
-  test('seats are positive and floorWeight is sane', () => {
+  test('seats are positive, and no place is said to be very different from others of its kind', () => {
     for (const s of SPOTS) {
       expect(s.seats, s.id).toBeGreaterThan(0);
-      if (s.floorWeight !== undefined) {
-        expect(s.floorWeight, s.id).toBeGreaterThan(0.5);
-        expect(s.floorWeight, s.id).toBeLessThan(1.5);
-      }
+      expect(Math.abs(s.pull ?? 0), s.id).toBeLessThan(2);
     }
   });
 
@@ -224,5 +225,23 @@ describe('supported claims', () => {
 
   test('tips carry no developer notes or unsupported hedges', () => {
     for (const s of SPOTS) expect(s.tip ?? '', s.id).not.toMatch(/verified|published|may be|estimated|\u00b7/i);
+  });
+});
+
+describe('how full places get', () => {
+  test('the share of a spot at tables is that of its floor plan', async () => {
+    for (const load of Object.values(FLOOR_PLANS)) {
+      const { buildingId, floors } = await load();
+      for (const { floor, areas } of floors) {
+        const here = SPOTS.filter(s => onMap(s.buildingId) === onMap(buildingId) && s.floor === floor && s.kind !== 'bookable-room');
+        for (const spot of here) {
+          const own = areas.filter(a => spotOf(a, here) === spot);
+          const seats = own.reduce((n, a) => n + areaSeats(a), 0);
+          const tables = own.reduce((n, a) => n + areaSeats(a) * atTables(a), 0) / seats;
+          // Rooms that have to be booked have no chance to work out.
+          if (!spot.bookAt) expect(Math.abs((spot.atTables ?? 0) - tables), spot.id).toBeLessThan(0.11);
+        }
+      }
+    }
   });
 });

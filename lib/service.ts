@@ -3,7 +3,6 @@ import { HOLIDAYS } from '@/data/calendar';
 import { STATIC_SCHEDULES } from '@/data/hours';
 import { LIBCAL_ROOMS } from '@/data/rooms.generated';
 import { SPOTS } from '@/data/spots';
-import { NORMAL_BOOKED_RATIO } from '@/lib/estimate/config';
 import {
   estimateBookable,
   estimateSpot,
@@ -15,7 +14,7 @@ import {
 import { openState, staticLookup, type HoursLookup, type OpenState } from '@/lib/hours';
 import { bookedRatio, fetchGrid, summarizeRooms, type GridResult, type RoomStatus } from '@/lib/libcal/grid';
 import { fetchLibcalHoursCached, libcalLookup, type HoursMap } from '@/lib/libcal/hours';
-import { phaseAt } from '@/lib/phase';
+import { phaseAt, weekOfClasses } from '@/lib/phase';
 import { ROOM_WINDOW_DAYS } from '@/lib/roomWindow';
 import {
   alternativesFor,
@@ -73,6 +72,7 @@ interface Entry {
 
 interface DayInfo {
   phase: Phase;
+  week?: number;
   dayType: DayType;
 }
 
@@ -83,7 +83,7 @@ interface RequestContext {
   spots: readonly Spot[];
   buildings: ReadonlyMap<string, Building>;
   hoursMap: HoursMap | null;
-  /** Phase and day type of a Toronto date, looked up once per request. */
+  /** What kind of day a Toronto date is, looked up once per request. */
   dayInfo: (parts: TorontoParts) => DayInfo;
   roomsByLid: (lid: number) => readonly LibcalRoom[];
   statusesByLid: (lid: number) => RoomStatus[] | null;
@@ -155,7 +155,7 @@ async function buildContext(at: Date, deps: Deps): Promise<RequestContext> {
   const dayInfo = (parts: TorontoParts): DayInfo => {
     let info = days.get(parts.dateISO);
     if (!info) {
-      info = { phase: phaseAt(parts.dateISO), dayType: dayTypeOf(parts, HOLIDAYS) };
+      info = { phase: phaseAt(parts.dateISO), week: weekOfClasses(parts.dateISO), dayType: dayTypeOf(parts, HOLIDAYS) };
       days.set(parts.dateISO, info);
     }
     return info;
@@ -185,7 +185,6 @@ function contextAt(rc: RequestContext, spot: Spot, building: Building, t: Date):
     if (ratio !== null) {
       signal = {
         bookedRatio: ratio,
-        normalRatio: NORMAL_BOOKED_RATIO,
         hoursAhead: Math.max(0, (t.getTime() - rc.now.getTime()) / HOUR_MS),
       };
     }

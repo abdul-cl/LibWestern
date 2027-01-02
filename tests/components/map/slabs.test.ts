@@ -29,9 +29,9 @@ describe('slabsOf', () => {
   });
 
   test('several floors are slabs in their own colours, with a seam above each and a sand roof', () => {
-    const slabs = slabsOf(12, summary('Tight', 'Filling up', 'Lots of space'));
-    expect(slabs.map(s => s.wall)).toEqual([paint('Tight'), paint('Filling up'), paint('Lots of space')]);
-    expect(slabs.map(s => s.top)).toEqual([paint('Tight'), paint('Filling up'), sand]);
+    const slabs = slabsOf(12, summary('Tight', 'Some space', 'Lots of space'));
+    expect(slabs.map(s => s.wall)).toEqual([paint('Tight'), paint('Some space'), paint('Lots of space')]);
+    expect(slabs.map(s => s.top)).toEqual([paint('Tight'), paint('Some space'), sand]);
     expect(slabs.map(s => s.y)).toEqual([0, 4, 8]);
     for (const { y, height } of slabs.slice(0, 2)) expect(y + height).toBeLessThan(y + 4);
     expect(slabs[2].y + slabs[2].height).toBeCloseTo(12, 9);
@@ -65,7 +65,7 @@ describe('slabsOf', () => {
 });
 
 describe('floorAt', () => {
-  const stack = summary('Tight', 'Filling up', 'Lots of space');
+  const stack = summary('Tight', 'Some space', 'Lots of space');
   const slabs = slabsOf(12, stack);
 
   test('is the floor at that height, together or apart', () => {

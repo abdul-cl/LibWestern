@@ -1,7 +1,7 @@
 import { STATUS_COLORS } from '@/lib/map/theme';
 import type { Label } from '@/lib/types';
 
-export const LEGEND_ORDER: Label[] = ['Lots of space', 'Filling up', 'Tight', 'Very unlikely', 'Closed', 'Unknown'];
+export const LEGEND_ORDER: Label[] = ['Lots of space', 'Some space', 'Tight', 'Very unlikely', 'Closed', 'Unknown'];
 
 /** The four seat chances, best first: they read as a scale. The rest are not a chance, so they stand apart. */
 const SCALE = LEGEND_ORDER.slice(0, 4);

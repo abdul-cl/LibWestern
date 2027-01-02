@@ -6,13 +6,15 @@ import Section from '@/components/panel/Section';
 import BookNow from '@/components/place/BookNow';
 import Lock from '@/components/study/Lock';
 import ThatsMe from '@/components/study/ThatsMe';
+import { shownChance } from '@/lib/estimate/chance';
 import { HEAT_GRADIENT, heatColor, ROOM_COLORS } from '@/lib/floors/colors';
-import { areaFacts, areaRows, BASIS_WORDS } from '@/lib/floors/describe';
+import { areaFacts, areaRows, BASIS_WORDS, floorTitle } from '@/lib/floors/describe';
 import { areaKey, type FloorNow, type FloorRoom, roomKey } from '@/lib/floors/now';
 import { ROOM_KEY, roomWords } from '@/lib/floors/rooms';
 import type { FloorPlan, PlanArea } from '@/lib/floors/types';
 import { formatTime, whenWords } from '@/lib/map/panel';
 import { atBounds, wallText } from '@/lib/map/time';
+import { nameWithin } from '@/lib/names';
 import type { Estimate } from '@/lib/types';
 import { type FloorFocus, useLit, usePicked } from './focus';
 import type { FloorView } from './useFloor';
@@ -27,8 +29,18 @@ const onlyHall = (plan: FloorPlan) => plan.areas.every(isHall);
 /** Said right beside the plan of a floor that nobody has published one of, not only under how it is worked out. */
 const Sketch = () => <p className="pnote fsketch">A sketch: there is no full public plan of this floor, so where things stand is a guess.</p>;
 
-/** What the colours on the plan mean, and what the floor's own number (`percent`) does. Study rooms without times have no colours to explain: `noTimes` says why. */
-function Key({ plan, percent, rooms, noTimes }: { plan: FloorPlan; percent: number | null; rooms: boolean; noTimes: string | null }) {
+/** What the floor's own number is for: all of it or, where there are several places on it, the best of them. */
+function numberFor({ building, floor }: FloorView): string {
+  const here = building.views.filter(v => floor.spotIds.includes(v.spot.id) && v.spot.kind !== 'bookable-room');
+  const best = here.find(v => v.estimate === floor.estimate);
+  if (here.length < 2 || !best) return 'the floor as a whole';
+  // Some have no name but the floor's: "Social Science 2nd Floor".
+  const unnamed = best.spot.name.toLowerCase().endsWith(floorTitle(floor.floor).toLowerCase());
+  return unnamed ? 'the best place on this floor' : `${nameWithin(best.spot.name, building)}, the best place on this floor`;
+}
+
+/** What the colours on the plan mean, and what the floor's own number (`percent`) is for. Study rooms without times have no colours to explain: `noTimes` says why. */
+function Key({ plan, percent, whose, rooms, noTimes }: { plan: FloorPlan; percent: number | null; whose: string; rooms: boolean; noTimes: string | null }) {
   const hall = onlyHall(plan);
   return (
     <div className="fkey">
@@ -39,7 +51,7 @@ function Key({ plan, percent, rooms, noTimes }: { plan: FloorPlan; percent: numb
         <span>50%</span>
         <span>100%</span>
       </p>
-      {hall || percent === null ? null : <p className="pnote fkey__floor">The {percent}% above is for a look round the whole floor.</p>}
+      {hall || percent === null ? null : <p className="pnote fkey__floor">The {percent}% above is for {whose}.</p>}
       {rooms && noTimes ? <p className="pnote fkey__none">The study rooms have no colours. {noTimes}</p> : null}
       {rooms && !noTimes ? (
         <ul className="fkey__rooms" aria-label="Study rooms on the plan">
@@ -145,7 +157,7 @@ function Areas({ view: { floor, rooms }, now: { plan, chances, limits, closed },
             extra={locked ? (asked ? null : <ThatsMe {...limit} />) : limit?.bookAt ? <BookNow name={area.name} url={limit.bookAt} free={!shut} /> : null}
           >
             <span className="fline__name">{area.name}</span>
-            {locked ? <Lock /> : shut ? <span className="fline__closed">Closed</span> : chance === null ? null : <span className="fline__pct">{Math.round(chance * 100)}%</span>}
+            {locked ? <Lock /> : shut ? <span className="fline__closed">Closed</span> : chance === null ? null : <span className="fline__pct">{shownChance(chance)}%</span>}
             <span className="fline__facts">
               {shut?.opensAt ? `Opens ${whenWords(shut.opensAt, rooms.when)}. ` : null}
               {limit && !same ? `Only for ${limit.who}. ` : null}
@@ -205,7 +217,7 @@ function About({ plan }: { plan: FloorPlan }) {
       {onlyHall(plan) ? null : (
         <>
           <p>Nobody counts these seats live, so this is an estimate. It starts from how full the floor usually is at this hour, then seats people the way counts in Weldon and other university libraries found they choose: by a window, with an outlet and on their own first, on a bench in a hallway last.</p>
-          <p>Each colour is the chance that a seat is free within a few steps of that spot. The number at the top is for someone who looks round the whole floor, so it is usually higher.</p>
+          <p>Each colour is the chance that a seat is free within a few steps of that spot. The number at the top stands for many seats at once, so some parts are better and some are worse.</p>
         </>
       )}
       {plan.areas.some(isHall) ? <p>A class takes all of a lecture hall, so the whole hall has one number: the chance that none is on, going by how much halls like it are used at this hour.</p> : null}
@@ -271,7 +283,7 @@ export default function FloorBody({ view, focus, onAt, follows = false }: Props)
           </div>
         )
       ) : (
-        <Key plan={now.plan} percent={floor.estimate.percent} rooms={now.rooms.length > 0} noTimes={rooms.times === 'known' ? null : NOT_LISTED[rooms.times]} />
+        <Key plan={now.plan} percent={floor.estimate.percent} whose={numberFor(view)} rooms={now.rooms.length > 0} noTimes={rooms.times === 'known' ? null : NOT_LISTED[rooms.times]} />
       )}
       <Section title={closed || floor.keptFor ? 'Seats on this floor' : floor.bookAt ? 'Rooms to book' : 'Where to look'} defaultOpen>
         {() => <Areas view={view} now={now} focus={focus} follows={follows} />}

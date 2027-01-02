@@ -1,9 +1,9 @@
 // The chance of a free seat at any spot on a floor: the numbers behind the heat map. Pure.
 //
-// It is the site's one rule for a chance (lib/estimate): that not every place you look at is taken, when you look at as many
-// as the square root of what there is. For a floor that is all its seats; here it is the places round the spot you stand at,
-// which count for less the farther away they are.
-import { placesPerSeat, type Taken } from './crowd';
+// It is the site's one rule for a chance (lib/estimate/chance.ts), by how much is taken around the spot you stand at, and how much of
+// it is at tables. Places count for less the farther away they are.
+import { chanceAt } from '@/lib/estimate/chance';
+import { atTables, placesPerSeat, type Taken } from './crowd';
 import { areaSeatPoints, placeOf } from './plan';
 import type { FloorPlan, PlanArea, PlanBlock, Wall, XY } from './types';
 
@@ -18,10 +18,6 @@ const PER_METRE = 3;
 
 /** What a seat `d2` metres away (squared) is worth to someone. */
 const worth = (d2: number): number => (d2 > CUT * CUT ? 0 : Math.exp(-d2 / (REACH * REACH)));
-
-const chance = (places: number, logs: number): number => (places > 0 ? 1 - Math.exp(Math.sqrt(places) * (logs / places)) : 0);
-
-const logOf = (taken: number): number => Math.log(Math.max(taken, 1e-3));
 
 // ---- By area ----
 
@@ -52,7 +48,8 @@ function placesNear(plan: FloorPlan): Float32Array[] {
 export function chanceByArea(plan: FloorPlan, taken: Taken): Map<string, number> {
   const near = placesNear(plan);
   // Seats that are kept for others are no help, and no sign of a crowd either.
-  const logs = plan.areas.map(a => (taken.has(a.id) ? logOf(taken.get(a.id)!) : null));
+  const shares = plan.areas.map(a => taken.get(a.id));
+  const tables = plan.areas.map(atTables);
   const out = new Map<string, number>();
   plan.areas.forEach((a, i) => {
     const own = taken.get(a.id);
@@ -64,14 +61,15 @@ export function chanceByArea(plan: FloorPlan, taken: Taken): Map<string, number>
     const n = plan.areas.length;
     let sum = 0;
     for (let s = 0; s < near[i].length; s += n) {
-      let [places, log] = [0, 0];
+      let [places, full, shared] = [0, 0, 0];
       for (let j = 0; j < n; j++) {
-        const each = logs[j];
-        if (each === null) continue;
+        const share = shares[j];
+        if (share === undefined) continue;
         places += near[i][s + j];
-        log += near[i][s + j] * each;
+        full += near[i][s + j] * share;
+        shared += near[i][s + j] * tables[j];
       }
-      sum += chance(places, log);
+      sum += chanceAt(full / places, shared / places);
     }
     out.set(a.id, sum / (near[i].length / n));
   });
@@ -224,12 +222,13 @@ export function strengthByPoint({ x, y, cols, rows, owner, walls, patches }: Hea
 /** The chance (0-1) of a free seat within a few steps of each point of the grid, or -1 where there is no estimate to go by. */
 export function chanceByPoint(grid: HeatGrid, taken: Taken): Float32Array {
   const places = new Float32Array(grid.cols * grid.rows);
-  const logs = new Float32Array(grid.cols * grid.rows);
+  const full = new Float32Array(grid.cols * grid.rows);
+  const shared = new Float32Array(grid.cols * grid.rows);
   const halls = new Float32Array(grid.cols * grid.rows).fill(-1);
   for (const { area, x0, y0, cols, rows, places: mine } of grid.patches) {
     const share = taken.get(area.id);
     if (share === undefined) continue;
-    const log = logOf(share);
+    const tables = atTables(area);
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         const n = mine[r * cols + c];
@@ -238,10 +237,11 @@ export function chanceByPoint(grid: HeatGrid, taken: Taken): Float32Array {
         if (area.seating === 'lecture') halls[p] = 1 - share;
         else {
           places[p] += n;
-          logs[p] += n * log;
+          full[p] += n * share;
+          shared[p] += n * tables;
         }
       }
     }
   }
-  return places.map((n, p) => (n > 0 ? chance(n, logs[p]) : halls[p]));
+  return places.map((n, p) => (n > 0 ? chanceAt(full[p] / n, shared[p] / n) : halls[p]));
 }

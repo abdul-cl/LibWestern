@@ -71,7 +71,7 @@ const only = (views: SpotView[], rooms: [number, RoomStatus][] = []): Place => {
 describe('buildPlaces', () => {
   test('the line has the official name, the best floor and the hours', () => {
     const p = only([
-      view(weldon, { id: 'weldon-1', name: 'Weldon Main Floor' }, { percent: 45, label: 'Filling up' }),
+      view(weldon, { id: 'weldon-1', name: 'Weldon Main Floor' }, { percent: 45, label: 'Some space' }),
       view(weldon, { id: 'weldon-4', name: 'Weldon 4th Floor', floor: '4th', level: 4 }, { percent: 91 }),
     ]);
     expect(p).toMatchObject({ id: 'weldon', name: 'D.B. Weldon Library', open: true, hours: 'Open until 11 PM' });
@@ -82,7 +82,7 @@ describe('buildPlaces', () => {
     const named = (id: string) => ({ id, name: id });
     const order = places([
       view(named('shut'), {}, closed([], OPENS)),
-      view(named('some'), {}, { percent: 41, label: 'Filling up' }),
+      view(named('some'), {}, { percent: 41, label: 'Some space' }),
       view(named('none'), {}, { percent: null, label: 'Unknown' }),
       view(named('most'), {}, { percent: 97 }),
     ]);
@@ -105,7 +105,7 @@ describe('buildPlaces', () => {
     const business = { id: 'business', name: 'Business Library' };
     const all = places([
       view(business, { id: 'b' }, closed([], OPENS)),
-      view(ivey, { id: 'i', name: 'Ivey Atrium', kind: 'informal' }, { percent: 60, label: 'Filling up' }),
+      view(ivey, { id: 'i', name: 'Ivey Atrium', kind: 'informal' }, { percent: 60, label: 'Some space' }),
     ]);
     expect(all.map(p => [p.id, p.open])).toEqual([['ivey', true], ['business', false]]);
   });
@@ -163,10 +163,9 @@ describe('floors', () => {
   test('how sure and why, in plain words', () => {
     const row = (e: Partial<Estimate>) => only([view(weldon, {}, e)]).floors[0];
     expect(row({ confidence: 'medium' }).estimate).toBe('Fair estimate');
-    expect(row({ why: ['Exam season', '64% of rooms here are booked', 'Usually busy at this hour'] }).why).toBe(
-      'Exam season, 64% of rooms here are booked, usually busy at this hour',
+    expect(row({ why: ['Exam season', 'Usually about 90% full at this hour', '64% of the study rooms are booked, more than usual'] }).why).toBe(
+      'Exam season, usually about 90% full at this hour, 64% of the study rooms are booked, more than usual',
     );
-    expect(row({ why: [] }).why).toBe('Neither busy nor quiet at this hour');
   });
 
   test('marks a floor that shares its estimate and reasons with the one above', () => {

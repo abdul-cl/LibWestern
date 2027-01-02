@@ -2,26 +2,28 @@ import type { OpenState } from '@/lib/hours';
 import { PHASE_LABEL } from '@/lib/phase';
 import { addDaysISO, fromTorontoLocal, torontoParts } from '@/lib/time';
 import type { Confidence, DayType, Estimate, Label, Phase, Spot } from '@/lib/types';
+import { chanceAt, logistic, logit, shownChance, toFives } from './chance';
 import {
-  BUSY_OCCUPANCY,
+  EXAM_DAYS,
+  FIRST_WEEKS,
   FORECAST_MAX_POINTS,
   FORECAST_STEP_MS,
   LABEL_THRESHOLDS,
   LIVE_FADE_HOURS,
   LIVE_GAIN,
-  LIVE_MAX_NUDGE,
-  LIVE_REASON_MIN_NUDGE,
-  MAX_OCCUPANCY,
-  PHASE_MULTIPLIER,
+  LIVE_MAX,
+  LIVE_REASON_MIN,
   PROFILES,
-  QUIET_OCCUPANCY,
+  ROOMS_BOOKED,
+  SEASONS,
+  type Shift,
+  SHIFT_HOURS,
+  TABLES_REASON_MIN,
 } from './config';
 
 export interface LiveSignal {
-  /** Fraction of rooms booked at the time in question. */
+  /** Fraction of the library's study rooms booked at the time in question. */
   bookedRatio: number;
-  /** Fraction normally booked at that time. */
-  normalRatio: number;
   /** Hours between now and the time being estimated (0 for now). */
   hoursAhead: number;
 }
@@ -29,6 +31,8 @@ export interface LiveSignal {
 export interface EstimateContext {
   at: Date;
   phase: Phase;
+  /** Which week of classes it is, from 1. Left out outside a term. */
+  week?: number;
   dayType: DayType;
   halfHour: number;
   open: OpenState;
@@ -39,28 +43,52 @@ export interface EstimateContext {
 
 const clamp = (x: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, x));
 
-/** The chance (0-100) that not all of the places you look at are taken, when `taken` (0-1) of them are. */
-const chanceOf = (looks: number, taken: number): number => Math.round(100 * (1 - taken ** looks));
-
-/**
- * The chance (0-100) of finding a seat where `taken` (0-1) of them are. A bigger floor gives you more places to look at,
- * but not in proportion: nobody walks past every seat, and seats fill up in groups. We count the square root of its seats.
- */
-export function seatChance(seats: number, taken: number): number {
-  return chanceOf(Math.sqrt(seats), taken);
-}
-
-/** Occupancy adjustment from live bookings: capped at +/-LIVE_MAX_NUDGE, fading to 0 by LIVE_FADE_HOURS. */
-export function liveNudge(signal?: LiveSignal): number {
+/** What bookings say about how busy a library is, in log-odds: at most LIVE_MAX either way, fading to 0 by LIVE_FADE_HOURS. `usual`: how full it is at such a time. */
+export function liveNudge(signal: LiveSignal | undefined, usual: number): number {
   if (!signal) return 0;
-  const raw = clamp((signal.bookedRatio - signal.normalRatio) * LIVE_GAIN, -LIVE_MAX_NUDGE, LIVE_MAX_NUDGE);
   const fade = clamp(1 - signal.hoursAhead / LIVE_FADE_HOURS, 0, 1);
-  return raw * fade || 0;
+  return clamp(LIVE_GAIN * (signal.bookedRatio - ROOMS_BOOKED * usual), -LIVE_MAX, LIVE_MAX) * fade || 0;
 }
+
+/** What a shift adds at a half hour. The small hours belong to the evening before. */
+function shiftAt(shift: Shift | undefined, halfHour: number): number {
+  if (!shift) return 0;
+  const [morning, afternoon, evening] = SHIFT_HOURS;
+  const hour = halfHour / 2;
+  if (hour < 5 || hour >= evening) return shift[2];
+  if (hour <= morning) return shift[0];
+  const [from, to, i] = hour < afternoon ? [morning, afternoon, 0] : [afternoon, evening, 1];
+  return shift[i] + ((shift[i + 1] - shift[i]) * (hour - from)) / (to - from);
+}
+
+/** How full a place of that kind usually is at such a time, in log-odds. */
+function usually(profile: Spot['profile'], { phase, week, dayType, halfHour }: EstimateContext): number {
+  const season = SEASONS[phase];
+  const usual = (day: DayType, share = 1) => logit(clamp((PROFILES[profile][day][halfHour] ?? 0) * share, 0.01, 0.99));
+  if (profile === 'lecture-hall') return usual(dayType, season.halls);
+  if (profile === 'sports-centre') return usual(dayType, season.share);
+  const first = week === undefined ? undefined : FIRST_WEEKS[week - 1];
+  if (profile !== 'big-library' && profile !== 'small-library') {
+    return usual(dayType, season.share) + (season.elsewhere ?? 0) + (first?.elsewhere ?? 0);
+  }
+  const base = season.exams ? usual('weekday') + EXAM_DAYS[dayType] : usual(dayType, season.share);
+  return base + shiftAt(season.library, halfHour) + shiftAt(first?.library, halfHour);
+}
+
+/** What is said of how full a place usually is. */
+function fullness(taken: number): string {
+  const percent = toFives(taken);
+  if (percent <= 5) return 'Usually nearly empty at this hour';
+  return percent >= 95 ? 'Usually full at this hour' : `Usually about ${percent}% full at this hour`;
+}
+
+/** What bookings say, when they change anything: more or less than is usual. */
+const roomWords = ({ bookedRatio }: LiveSignal, nudge: number): string =>
+  `${nudge < 0 ? 'Only ' : ''}${Math.round(bookedRatio * 100)}% of the study rooms are booked, ${nudge < 0 ? 'fewer' : 'more'} than usual`;
 
 function labelFor(percent: number): Label {
   if (percent >= LABEL_THRESHOLDS.lots) return 'Lots of space';
-  if (percent >= LABEL_THRESHOLDS.filling) return 'Filling up';
+  if (percent >= LABEL_THRESHOLDS.some) return 'Some space';
   if (percent >= LABEL_THRESHOLDS.tight) return 'Tight';
   return 'Very unlikely';
 }
@@ -82,9 +110,11 @@ function closedEstimate(why: string[], opensAt?: Date, confidence: Confidence = 
   };
 }
 
-/** A spot closure is in effect on the Toronto date of `at` (`until` is inclusive). */
-export function spotClosed(spot: Spot, at: Date): boolean {
-  return !!spot.closed && (!spot.closed.until || torontoParts(at).dateISO <= spot.closed.until);
+/** A spot closure is in effect on the Toronto date of `at` (`from` and `until` are inclusive). */
+export function spotClosed({ closed }: Spot, at: Date): boolean {
+  if (!closed) return false;
+  const day = torontoParts(at).dateISO;
+  return day >= (closed.from ?? '') && (!closed.until || day <= closed.until);
 }
 
 export function estimateSpot(spot: Spot, ctx: EstimateContext): Estimate {
@@ -109,19 +139,20 @@ export function estimateSpot(spot: Spot, ctx: EstimateContext): Estimate {
     };
   }
 
-  const occ0 = PROFILES[spot.profile][ctx.dayType][ctx.halfHour] ?? 0;
-  const nudge = liveNudge(ctx.signal);
-  const occ = clamp(occ0 * PHASE_MULTIPLIER[ctx.phase] * (spot.floorWeight ?? 1) + nudge, 0, MAX_OCCUPANCY);
-  // A hall has a class in it or it hasn't, so its seats are all taken or all free, and `occ` is how often it has one.
-  const percent = spot.profile === 'lecture-hall' ? chanceOf(1, occ) : seatChance(spot.seats, occ);
+  const hall = spot.profile === 'lecture-hall';
+  const usual = usually(spot.profile, ctx) + (spot.pull ?? 0);
+  const nudge = liveNudge(ctx.signal, logistic(usual - (spot.pull ?? 0)));
+  // A hall has a class in it or it hasn't, so its seats are all taken or all free: what is taken is how often it has one.
+  const taken = logistic(usual + nudge);
+  const percent = shownChance(hall ? 1 - taken : chanceAt(taken, spot.atTables));
 
   const why: string[] = [];
   const phaseLabel = PHASE_LABEL[ctx.phase];
   if (phaseLabel) why.push(phaseLabel);
-  // The tolerance absorbs float error: (0.6 - 0.5) * 0.5 comes out just under 0.05.
-  if (ctx.signal && Math.abs(nudge) >= LIVE_REASON_MIN_NUDGE - Number.EPSILON) why.push(`${Math.round(ctx.signal.bookedRatio * 100)}% of rooms here are booked`);
-  if (occ0 >= BUSY_OCCUPANCY) why.push('Usually busy at this hour');
-  else if (occ0 <= QUIET_OCCUPANCY) why.push('Usually quiet at this hour');
+  if (!hall) why.push(fullness(logistic(usual)));
+  else why.push(`Big halls at Western are in use about ${toFives(taken)}% of the time at this hour`);
+  if (!hall && shownChance(chanceAt(taken)) - percent >= TABLES_REASON_MIN) why.push("Mostly shared tables, and half of people won't join a stranger");
+  if (ctx.signal && Math.abs(nudge) >= LIVE_REASON_MIN) why.push(roomWords(ctx.signal, nudge));
 
   const known = ctx.open.known;
   if (!known) why.push('Hours unknown');
@@ -134,7 +165,7 @@ export function estimateSpot(spot: Spot, ctx: EstimateContext): Estimate {
     label: labelFor(percent),
     confidence,
     why,
-    taken: Math.round(occ * 1000) / 1000,
+    taken: Math.round(taken * 1000) / 1000,
     ...(ctx.open.closesAt ? { closesAt: ctx.open.closesAt.toISOString() } : {}),
   };
 }

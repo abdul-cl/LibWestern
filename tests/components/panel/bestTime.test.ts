@@ -3,7 +3,7 @@ import { bestTime, bestTimeTitle, clockRange, hourTicks, spokenStrip } from '@/c
 import type { ForecastPoint } from '@/lib/map/validate';
 
 const HALF_HOUR = 30 * 60_000;
-const label = (p: number | null) => (p === null ? 'Closed' : p >= 70 ? 'Lots of space' : p >= 40 ? 'Filling up' : p >= 15 ? 'Tight' : 'Very unlikely');
+const label = (p: number | null) => (p === null ? 'Closed' : p >= 70 ? 'Lots of space' : p >= 40 ? 'Some space' : p >= 15 ? 'Tight' : 'Very unlikely');
 
 /** A forecast as the API sends it: half-hourly from an instant that need not be on the half hour. */
 const forecast = (from: string, percents: (number | null)[]): ForecastPoint[] =>
@@ -104,7 +104,7 @@ describe('bestTime summary', () => {
     }
   });
 
-  test('a place still to open has its whole day ahead', () => expect(summary(AT_1037, [null, 80, 90, 85])).toBe('Lots of space all day'));
+  test('a place still to open has all of it ahead', () => expect(summary(AT_1037, [null, 80, 90, 85])).toBe('Lots of space once it opens'));
 
   test('no bars to draw: closed, or no estimate', () => {
     expect(live(AT_1900, [null, null])).toEqual({ slots: [], best: null, summary: 'Closed for the rest of the day' });
@@ -121,7 +121,7 @@ describe('bestTime summary', () => {
 describe('spokenStrip', () => {
   test('the day in words, one stretch per status', () => {
     const { slots } = live(AT_1037, [90, 80, 60, 50, 20, null, 75]);
-    expect(spokenStrip(slots)).toBe('Lots of space 10:30 to 11:30 AM, filling up 11:30 AM to 12:30 PM, tight 12:30 to 1 PM, closed 1 to 1:30 PM, lots of space 1:30 to 2 PM');
+    expect(spokenStrip(slots)).toBe('Lots of space 10:30 to 11:30 AM, some space 11:30 AM to 12:30 PM, tight 12:30 to 1 PM, closed 1 to 1:30 PM, lots of space 1:30 to 2 PM');
   });
 });
 

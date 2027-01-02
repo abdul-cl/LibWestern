@@ -53,9 +53,12 @@ export const placeLabel = ({ best, keptFor }: Pick<BuildingSummary, 'best' | 'ke
 /** The one with the highest score: the first of equals. */
 const most = (estimates: readonly Estimate[], score: (e: Estimate) => number): Estimate => estimates.reduce((a, b) => (score(b) > score(a) ? b : a));
 
+/** What ranks a place with a chance: the chance, which comes in steps of 5, and of equals the emptier one. */
+export const rankOf = ({ percent, taken = 0 }: Pick<Estimate, 'percent' | 'taken'>): number | null => (percent === null ? null : percent + 1 - taken);
+
 /** The highest chance, else one that isn't known, else the closed one that opens first. */
 const bestOf = (estimates: readonly Estimate[]): Estimate =>
-  most(estimates, e => e.percent ?? (e.status !== 'closed' ? -1 : e.opensAt ? -2 - Date.parse(e.opensAt) : -Infinity));
+  most(estimates, e => rankOf(e) ?? (e.status !== 'closed' ? -1 : e.opensAt ? -2 - Date.parse(e.opensAt) : -Infinity));
 
 /** Together, places are open until the last one closes, and closed until the first one opens. */
 function hoursOf(estimates: readonly Estimate[]): Estimate {

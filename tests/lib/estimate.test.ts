@@ -1,16 +1,16 @@
 import { describe, expect, test } from 'vitest';
-import { LABEL_THRESHOLDS, PHASE_MULTIPLIER, PROFILES } from '@/lib/estimate/config';
+import { chanceAt, logistic, logit, shownChance } from '@/lib/estimate/chance';
+import { EXAM_DAYS, FIRST_WEEKS, LABEL_THRESHOLDS, LIVE_MAX, PROFILES, SEASONS } from '@/lib/estimate/config';
 import {
   estimateBookable,
   estimateSpot,
   forecast,
   liveNudge,
-  seatChance,
   type EstimateContext,
 } from '@/lib/estimate/estimate';
 import type { OpenState } from '@/lib/hours';
 import { fromTorontoLocal, torontoParts } from '@/lib/time';
-import type { DayType, ProfileId, Spot } from '@/lib/types';
+import type { DayType, Phase, ProfileId, Spot } from '@/lib/types';
 
 function spotWith(over: Partial<Spot> = {}): Spot {
   return {
@@ -42,49 +42,29 @@ function ctx(over: Partial<EstimateContext> = {}): EstimateContext {
   };
 }
 
-describe('seatChance', () => {
-  test('is the chance that not every place you look at is taken, with the square root of the seats as places to look at', () => {
-    expect(seatChance(4, 0.5)).toBe(75);
-    expect(seatChance(100, 0.9)).toBe(65);
-  });
-
-  test('a big floor at 85% occupancy has space; a small lounge about an even chance', () => {
-    expect(seatChance(400, 0.85)).toBe(96);
-    expect(seatChance(20, 0.85)).toBe(52);
-  });
-
-  test('a floor can be too full for its size to help', () => {
-    expect(seatChance(540, 0.98)).toBe(37);
-    expect(seatChance(80, 0.98)).toBe(17);
-  });
-
-  test('from nobody there to every seat taken', () => {
-    expect(seatChance(50, 0)).toBe(100);
-    expect(seatChance(50, 1)).toBe(0);
-  });
-});
-
 describe('liveNudge', () => {
-  test('0 with no signal', () => expect(liveNudge()).toBe(0));
+  const booked = (bookedRatio: number, hoursAhead = 0) => ({ bookedRatio, hoursAhead });
 
-  test('capped at +/-0.20', () => {
-    expect(liveNudge({ bookedRatio: 1, normalRatio: 0, hoursAhead: 0 })).toBeCloseTo(0.2);
-    expect(liveNudge({ bookedRatio: 0, normalRatio: 1, hoursAhead: 0 })).toBeCloseTo(-0.2);
+  test('0 with no signal', () => expect(liveNudge(undefined, 0.5)).toBe(0));
+
+  test('goes by what is usual for the hour: full rooms say a lot on a quiet morning and little on a busy afternoon', () => {
+    expect(liveNudge(booked(0.9), 0.3)).toBeCloseTo(LIVE_MAX);
+    expect(liveNudge(booked(0.9), 0.95)).toBeLessThan(0.15);
+    expect(liveNudge(booked(0.9), 0.95)).toBeGreaterThan(0);
+    expect(liveNudge(booked(0.3), 0.95)).toBeCloseTo(-LIVE_MAX);
   });
 
-  test('gain applies below the cap and fades linearly', () => {
-    expect(liveNudge({ bookedRatio: 0.7, normalRatio: 0.5, hoursAhead: 0 })).toBeCloseTo(0.1);
-    expect(liveNudge({ bookedRatio: 0.7, normalRatio: 0.5, hoursAhead: 2 })).toBeCloseTo(0.05);
+  test('is capped either way, also for times gone by', () => {
+    for (const hours of [0, -2]) {
+      expect(liveNudge(booked(1, hours), 0)).toBeCloseTo(LIVE_MAX);
+      expect(liveNudge(booked(0, hours), 1)).toBeCloseTo(-LIVE_MAX);
+    }
   });
 
-  test('past times (negative hoursAhead) do not exceed the cap', () => {
-    expect(liveNudge({ bookedRatio: 1, normalRatio: 0, hoursAhead: -2 })).toBeCloseTo(0.2);
-    expect(liveNudge({ bookedRatio: 0, normalRatio: 1, hoursAhead: -2 })).toBeCloseTo(-0.2);
-  });
-
-  test('zero at hoursAhead >= 4', () => {
-    expect(liveNudge({ bookedRatio: 1, normalRatio: 0, hoursAhead: 4 })).toBe(0);
-    expect(liveNudge({ bookedRatio: 1, normalRatio: 0, hoursAhead: 9 })).toBe(0);
+  test('fades to nothing four hours ahead', () => {
+    expect(liveNudge(booked(1, 2), 0)).toBeCloseTo(LIVE_MAX / 2);
+    expect(liveNudge(booked(1, 4), 0)).toBe(0);
+    expect(liveNudge(booked(1, 9), 0)).toBe(0);
   });
 });
 
@@ -104,11 +84,14 @@ describe('estimateSpot', () => {
     expect(e).not.toHaveProperty('opensAt');
   });
 
-  test('a lecture hall is free or it has a class: its chance is the share of time it has none, whatever its size', () => {
-    const hall = (seats: number) => estimateSpot(spotWith({ profile: 'lecture-hall', seats }), ctx({ halfHour: 24 }));
-    expect(PROFILES['lecture-hall'].weekday[24]).toBe(0.9);
-    expect(hall(690)).toMatchObject({ percent: 10, label: 'Very unlikely' });
-    expect(hall(96).percent).toBe(10);
+  test('a lecture hall goes by how often big halls are in use', () => {
+    const hall = (over: Partial<EstimateContext>) => estimateSpot(spotWith({ profile: 'lecture-hall' }), ctx(over));
+    expect(PROFILES['lecture-hall'].weekday[23]).toBe(0.95);
+    expect(hall({ halfHour: 23 })).toMatchObject({ percent: 5, why: ['Big halls at Western are in use about 95% of the time at this hour'] });
+    expect(hall({ halfHour: 23, phase: 'reading-week' }).percent).toBe(95);
+    expect(hall({ halfHour: 23, phase: 'final-exams' }).percent).toBe(60);
+    // The first weeks have as many classes as any other.
+    expect(hall({ halfHour: 36, week: 1 }).percent).toBe(hall({ halfHour: 36 }).percent);
   });
 
   test('rooms that have to be booked have no chance: whether one is free is not a guess to make', () => {
@@ -122,19 +105,23 @@ describe('estimateSpot', () => {
 
   test('says how much of the place is taken, unless it is closed', () => {
     expect(estimateSpot(spotWith(), ctx()).taken).toBe(PROFILES['big-library'].weekday[28]);
-    expect(estimateSpot(spotWith({ floorWeight: 1.013 }), ctx()).taken).toBe(0.881); // 0.87 * 1.013, to three places
+    expect(estimateSpot(spotWith({ pull: 1 }), ctx({ halfHour: 20 })).taken).toBeCloseTo(logistic(logit(PROFILES['big-library'].weekday[20]) + 1), 3);
     expect(estimateSpot(spotWith({ closed: { reason: 'Renovation' } }), ctx())).not.toHaveProperty('taken');
   });
 
+  test('the chance goes by how full it is and how many of its seats are at tables, not by how many seats there are', () => {
+    const taken = PROFILES['big-library'].weekday[24];
+    for (const seats of [15, 100, 540]) {
+      expect(estimateSpot(spotWith({ seats }), ctx({ halfHour: 24 })).percent).toBe(shownChance(chanceAt(taken)));
+      expect(estimateSpot(spotWith({ seats, atTables: 0.8 }), ctx({ halfHour: 24 })).percent).toBe(shownChance(chanceAt(taken, 0.8)));
+    }
+  });
+
   test('live signal moves percent: busy signal < none < quiet signal', () => {
-    const s = spotWith({ seats: 12 });
-    const at = (bookedRatio: number) =>
-      estimateSpot(s, ctx({ halfHour: 20, signal: { bookedRatio, normalRatio: 0.5, hoursAhead: 0 } })).percent!;
-    const none = estimateSpot(s, ctx({ halfHour: 20 })).percent!;
-    expect(none).toBeGreaterThan(20);
-    expect(none).toBeLessThan(90);
-    expect(at(1)).toBeLessThan(none);
-    expect(at(0)).toBeGreaterThan(none);
+    const at = (bookedRatio?: number) =>
+      estimateSpot(spotWith(), ctx({ halfHour: 26, ...(bookedRatio === undefined ? {} : { signal: { bookedRatio, hoursAhead: 0 } }) })).percent!;
+    expect(at(1)).toBeLessThan(at()!);
+    expect(at(0.3)).toBeGreaterThan(at()!);
   });
 
   test('closed.until is inclusive through that Toronto date, then lifts', () => {
@@ -157,57 +144,116 @@ describe('estimateSpot', () => {
     expect(e.confidence).toBe('medium');
   });
 
-  test('final-exams raises occupancy vs regular', () => {
-    const s = spotWith({ seats: 60 });
-    const reg = estimateSpot(s, ctx()).percent!;
-    const fin = estimateSpot(s, ctx({ phase: 'final-exams' })).percent!;
-    expect(fin).toBeLessThan(reg);
+  const percentIn = (phase: Phase, over: Partial<EstimateContext> = {}, profile: ProfileId = 'big-library') => estimateSpot(spotWith({ profile }), ctx({ halfHour: 24, phase, ...over })).percent!;
+
+  test('a library gets fuller towards exams, and empties in reading week and after them', () => {
+    expect(percentIn('midterms')).toBeLessThan(percentIn('regular'));
+    expect(percentIn('final-exams')).toBeLessThan(percentIn('midterms'));
+    expect(percentIn('exam-eve', { halfHour: 40 })).toBeLessThan(percentIn('final-exams', { halfHour: 40 }));
+    for (const quiet of ['exams-end', 'reading-week', 'summer', 'holiday-closure'] as const) expect(percentIn(quiet), quiet).toBeGreaterThan(percentIn('regular'));
+  });
+
+  test('exams keep a library busy late into the night', () => {
+    const taken = (phase: Phase, halfHour: number) => estimateSpot(spotWith(), ctx({ phase, halfHour })).taken!;
+    for (const halfHour of [42, 46, 2]) expect(taken('exam-eve', halfHour), String(halfHour)).toBeGreaterThan(taken('regular', halfHour) + 0.1);
+  });
+
+  test('exams fill libraries on any day of the week, and lounges no more than classes do', () => {
+    expect(EXAM_DAYS.sunday).toBe(0);
+    expect(percentIn('final-exams', { dayType: 'sunday' })).toBe(percentIn('final-exams'));
+    for (const dayType of ['friday', 'saturday'] as const) {
+      expect(percentIn('final-exams', { dayType }), dayType).toBeGreaterThan(percentIn('final-exams'));
+      expect(percentIn('final-exams', { dayType }), dayType).toBeLessThan(percentIn('regular', { dayType }));
+    }
+    expect(percentIn('final-exams', {}, 'faculty-lounge')).toBe(percentIn('regular', {}, 'faculty-lounge'));
+  });
+
+  test('a term begins quieter, less so each week: libraries most of all in the evening, lounges hardly', () => {
+    const weeks = (halfHour: number, profile?: ProfileId) => [1, 2, 3, 4, 5].map(week => percentIn('regular', { week, halfHour }, profile));
+    for (const halfHour of [22, 30, 40]) {
+      expect(weeks(halfHour), String(halfHour)).toEqual([...weeks(halfHour)].sort((a, b) => b - a));
+      expect(weeks(halfHour)[4]).toBe(percentIn('regular', { halfHour }));
+    }
+    expect(weeks(30)[0]).toBeGreaterThan(weeks(30)[4] + 20);
+    expect(weeks(20)[0] - weeks(20)[4]).toBeLessThanOrEqual(5);
+    expect(weeks(25, 'student-centre')[0] - weeks(25, 'student-centre')[4]).toBeLessThanOrEqual(10);
+  });
+
+  test('the shift of a season runs in a straight line from eleven to three to eight, and the small hours go with the evening', () => {
+    const [morning, afternoon, evening] = FIRST_WEEKS[0].library;
+    const shift = (halfHour: number) => logit(estimateSpot(spotWith(), ctx({ halfHour, week: 1 })).taken!) - logit(PROFILES['big-library'].weekday[halfHour]);
+    expect(shift(18)).toBeCloseTo(morning, 1);
+    expect(shift(22)).toBeCloseTo(morning, 1);
+    expect(shift(26)).toBeCloseTo((morning + afternoon) / 2, 1);
+    expect(shift(30)).toBeCloseTo(afternoon, 1);
+    expect(shift(35)).toBeCloseTo((afternoon + evening) / 2, 1);
+    expect(shift(40)).toBeCloseTo(evening, 1);
+    expect(shift(1)).toBeCloseTo(evening, 1);
+  });
+
+  test('elsewhere the first weeks are only a little quieter, the same at any hour', () => {
+    const shift = (halfHour: number, week: number) => logit(estimateSpot(spotWith({ profile: 'faculty-lounge' }), ctx({ halfHour, week })).taken!) - logit(PROFILES['faculty-lounge'].weekday[halfHour]);
+    for (const halfHour of [20, 26, 36]) expect(shift(halfHour, 1)).toBeCloseTo(FIRST_WEEKS[0].elsewhere, 1);
+    expect(shift(26, 4)).toBeCloseTo(0, 2);
+  });
+
+  test("the Rec Centre's lounge takes no notice of classes or exams", () => {
+    const taken = (over: Partial<EstimateContext>) => estimateSpot(spotWith({ profile: 'sports-centre' }), ctx({ halfHour: 36, ...over })).taken;
+    for (const over of [{ week: 1 }, { phase: 'final-exams' }, { phase: 'midterms' }] as const) expect(taken(over)).toBe(taken({}));
+  });
+
+  test('says so when shared tables are what makes it hard', () => {
+    const why = (atTables?: number, halfHour = 26) => estimateSpot(spotWith({ atTables }), ctx({ halfHour })).why;
+    expect(why(1)).toContain("Mostly shared tables, and half of people won't join a stranger");
+    expect(why(0.3)).toHaveLength(1);
+    expect(why()).toHaveLength(1);
+    expect(why(1, 14)).toHaveLength(1); // nobody there yet
   });
 
   test('why includes Exam season and a strong-signal booked message', () => {
-    const e = estimateSpot(
-      spotWith(),
-      ctx({ phase: 'final-exams', signal: { bookedRatio: 0.9, normalRatio: 0.5, hoursAhead: 0 } }),
-    );
+    const e = estimateSpot(spotWith(), ctx({ halfHour: 18, phase: 'final-exams', signal: { bookedRatio: 0.9, hoursAhead: 0 } }));
     expect(e.why).toContain('Exam season');
-    expect(e.why).toContain('90% of rooms here are booked');
+    expect(e.why).toContain('90% of the study rooms are booked, more than usual');
   });
 
   test('weak signal adds no booked message; regular adds no phase message', () => {
-    const e = estimateSpot(spotWith(), ctx({ signal: { bookedRatio: 0.55, normalRatio: 0.5, hoursAhead: 0 } }));
-    expect(e.why.some(w => w.includes('rooms here'))).toBe(false);
+    const e = estimateSpot(spotWith(), ctx({ signal: { bookedRatio: 0.8, hoursAhead: 0 } }));
+    expect(e.why.some(w => w.includes('study rooms'))).toBe(false);
     expect(e.why).not.toContain('Exam season');
   });
 
-  test('busy and quiet hours are explained', () => {
-    const busy = estimateSpot(spotWith(), ctx({ halfHour: 28 }));
-    expect(PROFILES['big-library'].weekday[28]).toBeGreaterThanOrEqual(0.7);
-    expect(busy.why).toContain('Usually busy at this hour');
-    const quiet = estimateSpot(spotWith(), ctx({ halfHour: 12 }));
-    expect(PROFILES['big-library'].weekday[12]).toBeLessThanOrEqual(0.25);
-    expect(quiet.why).toContain('Usually quiet at this hour');
+  test('says how full it usually is, to the nearest 5%', () => {
+    const why = (taken: number) => estimateSpot(spotWith({ pull: logit(taken) - logit(0.925) }), ctx()).why;
+    expect(PROFILES['big-library'].weekday[28]).toBe(0.925);
+    expect(why(0.72)).toEqual(['Usually about 70% full at this hour']);
+    expect(why(0.98)).toEqual(['Usually full at this hour']);
+    expect(why(0.04)).toEqual(['Usually nearly empty at this hour']);
   });
 
-  test('occupancy never exceeds 0.98 even with everything pushing it up', () => {
-    const e = estimateSpot(
-      spotWith({ seats: 100, floorWeight: 10 }),
-      ctx({ phase: 'final-exams', signal: { bookedRatio: 1, normalRatio: 0, hoursAhead: 0 } }),
-    );
-    expect(e.percent).toBeGreaterThan(0);
-    expect(e.percent).toBe(seatChance(100, 0.98));
+  test('a guess is never certain, and no finer than 5%', () => {
+    for (const pull of [-20, -2, -1, 0, 0.3, 1, 2, 20]) {
+      const { percent } = estimateSpot(spotWith({ pull }), ctx());
+      expect(percent! % 5, `pull ${pull}`).toBe(0);
+      expect(percent).toBeGreaterThanOrEqual(5);
+      expect(percent).toBeLessThanOrEqual(95);
+    }
+    expect(estimateSpot(spotWith({ pull: 20 }), ctx()).percent).toBe(5);
+    expect(estimateSpot(spotWith({ pull: -20 }), ctx()).percent).toBe(95);
   });
 
-  test('floorWeight scales occupancy', () => {
-    const base = estimateSpot(spotWith({ seats: 60 }), ctx()).percent!;
-    const heavy = estimateSpot(spotWith({ seats: 60, floorWeight: 1.2 }), ctx()).percent!;
-    expect(heavy).toBeLessThan(base);
+  test('pull makes a place fill sooner or later than others of its kind', () => {
+    const at = (pull?: number) => estimateSpot(spotWith({ pull }), ctx({ halfHour: 26 })).percent!;
+    expect(at(0.5)).toBeLessThan(at());
+    expect(at(-0.5)).toBeGreaterThan(at());
   });
 
-  test('labels follow thresholds', () => {
-    expect(estimateSpot(spotWith({ seats: 1000 }), ctx()).label).toBe('Lots of space');
-    expect(estimateSpot(spotWith({ seats: 9 }), ctx()).label).toBe('Tight');
-    expect(estimateSpot(spotWith({ seats: 1 }), ctx()).label).toBe('Very unlikely');
-    expect(LABEL_THRESHOLDS).toEqual({ lots: 70, filling: 40, tight: 15 });
+  test('labels follow thresholds, which follow what libraries call each level', () => {
+    const label = (taken: number) => estimateSpot(spotWith({ pull: logit(taken) - logit(0.925) }), ctx()).label;
+    expect(label(0.6)).toBe('Lots of space');
+    expect(label(0.78)).toBe('Some space');
+    expect(label(0.9)).toBe('Tight');
+    expect(label(0.97)).toBe('Very unlikely');
+    expect(LABEL_THRESHOLDS).toEqual({ lots: 85, some: 50, tight: 15 });
   });
 
   test('unknown hours gives unknown-hours status and confidence lowered one step', () => {
@@ -237,18 +283,28 @@ describe('PROFILES', () => {
     }
   });
 
-  test('big-library weekday peak between halfHour 22 and 32 is >= 0.7', () => {
-    expect(Math.max(...PROFILES['big-library'].weekday.slice(22, 33))).toBeGreaterThanOrEqual(0.7);
+  test('are at their fullest when places like them are: libraries in the afternoon, food at noon', () => {
+    const peak = (id: ProfileId) => PROFILES[id].weekday.indexOf(Math.max(...PROFILES[id].weekday)) / 2;
+    expect(peak('big-library')).toBe(15);
+    expect(peak('small-library')).toBe(15);
+    expect(peak('student-centre')).toBe(13);
+    expect(peak('faculty-lounge')).toBe(13);
+    expect(peak('sports-centre')).toBe(17);
   });
 
-  test('libraries are quiet before 9am; Sunday afternoon is busy for big libraries', () => {
-    expect(PROFILES['big-library'].weekday[12]).toBeLessThan(0.25);
-    expect(PROFILES['big-library'].sunday[30]).toBeGreaterThanOrEqual(0.6);
+  test('libraries are quiet before nine, and busier on a Sunday afternoon than on a Saturday', () => {
+    expect(PROFILES['big-library'].weekday[17]).toBeLessThan(0.25);
+    expect(PROFILES['big-library'].sunday[30]).toBeGreaterThan(PROFILES['big-library'].saturday[30]);
+    expect(PROFILES['big-library'].sunday[30]).toBeLessThan(PROFILES['big-library'].friday[30]);
   });
 
-  test('phase multipliers are pinned', () => {
-    expect(PHASE_MULTIPLIER['final-exams']).toBe(1.5);
-    expect(PHASE_MULTIPLIER.regular).toBe(1);
+  test('every time of term has a season, and a term begins quieter', () => {
+    expect(Object.keys(SEASONS)).toHaveLength(9);
+    for (const i of [0, 1, 2]) {
+      const shifts = FIRST_WEEKS.map(w => w.library[i]);
+      expect(shifts).toEqual([...shifts].sort((a, b) => a - b));
+      expect(Math.max(...shifts)).toBeLessThanOrEqual(0);
+    }
   });
 });
 
@@ -354,17 +410,27 @@ describe('approximate hours', () => {
 });
 
 describe('live booking reason', () => {
-  const why = (bookedRatio: number) =>
-    estimateSpot(spotWith(), ctx({ halfHour: 20, signal: { bookedRatio, normalRatio: 0.5, hoursAhead: 0 } })).why;
+  const why = (bookedRatio: number) => estimateSpot(spotWith(), ctx({ halfHour: 20, signal: { bookedRatio, hoursAhead: 0 } })).why;
 
-  test('a 10 point gap from normal is worth mentioning in either direction', () => {
-    expect(why(0.6)).toContain('60% of rooms here are booked');
-    expect(why(0.4)).toContain('40% of rooms here are booked');
+  test('is given when it makes a difference, in either direction', () => {
+    expect(why(0.8)).toContain('80% of the study rooms are booked, more than usual');
+    expect(why(0.1)).toContain('Only 10% of the study rooms are booked, fewer than usual');
   });
 
-  test('a smaller gap is not', () => {
-    expect(why(0.59).join()).not.toContain('rooms here');
+  test('leaves alone what is said of how full it usually is', () => {
+    expect(why(1)[0]).toBe(why(0)[0]);
   });
+
+  test('is not when it is about what it always is at that hour', () => {
+    expect(why(0.45).join()).not.toContain('study rooms');
+  });
+});
+
+test('a closure with a first day begins with that Toronto day', () => {
+  const spot = spotWith({ closed: { reason: 'Demolition', from: '2026-10-14' } });
+  expect(estimateSpot(spot, ctx({ at: new Date('2026-10-14T03:59:00Z') })).label).not.toBe('Closed'); // 23:59 on the 13th
+  expect(estimateSpot(spot, ctx({ at: new Date('2026-10-14T04:00:00Z') }))).toMatchObject({ label: 'Closed', why: ['Demolition'] });
+  expect(estimateSpot(spot, ctx({ at: fromTorontoLocal('2027-06-01 12:00') })).label).toBe('Closed');
 });
 
 describe('a closure with an end date', () => {

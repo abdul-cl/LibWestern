@@ -29,7 +29,7 @@ function spot(id: string, buildingId: string, over: Partial<Spot> = {}): Spot {
 
 const LABELS: [number, Label][] = [
   [70, 'Lots of space'],
-  [40, 'Filling up'],
+  [40, 'Some space'],
   [15, 'Tight'],
   [0, 'Very unlikely'],
 ];
@@ -196,7 +196,7 @@ describe('reasons', () => {
 
   test('the seat chance in the words used everywhere else, then the noise', () => {
     expect(reasonsOf(cand('a', 'b', 80))).toEqual(['lots of space', 'quiet']);
-    expect(reasonsOf(cand('a', 'b', 50, { spot: { noise: 'silent' } }))).toEqual(['filling up', 'silent']);
+    expect(reasonsOf(cand('a', 'b', 50, { spot: { noise: 'silent' } }))).toEqual(['some space', 'silent']);
     expect(reasonsOf(cand('a', 'b', 20, { spot: { noise: 'social' } }))).toEqual(['tight', 'talking is fine']);
   });
 
@@ -281,7 +281,7 @@ describe('alternativesFor', () => {
     expect(out.every(r => r.walkMinutes === 7)).toBe(true);
   });
 
-  test('only Lots of space or Filling up; never closed', () => {
+  test('only Lots of space or Some space; never closed', () => {
     const cands = [
       origin,
       near('tight', 20),

@@ -42,7 +42,7 @@ export const THIRD: FloorPlan = {
   ],
   areas: [
     {
-      id: 'north-tables', name: 'Divided tables at the north windows', seating: 'tables', outlets: 'most', window: true, at: [0.15, -31.9],
+      id: 'north-tables', name: 'Divided tables at the north windows', seating: 'tables', divided: true, outlets: 'most', window: true, at: [0.15, -31.9],
       pieces: row(3, 7.65, 0, ['table', -7.5, -32.6, 90, 1.95, 1.1, 4]),
     },
     {
@@ -53,7 +53,7 @@ export const THIRD: FloorPlan = {
       ],
     },
     {
-      id: 'west-tables', name: 'Divided tables at the west windows', seating: 'tables', window: true, at: [-32, 8.5],
+      id: 'west-tables', name: 'Divided tables at the west windows', seating: 'tables', divided: true, window: true, at: [-32, 8.5],
       pieces: [-6.85, 0.8, 8.5].flatMap(y => row(2, 0, 2.1, ['table', -33.3, y - 1.05, 0, 1.95, 1.1, 4])),
     },
     {

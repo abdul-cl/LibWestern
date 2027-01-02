@@ -1,6 +1,6 @@
 import { PROGRAMS } from '@/data/programs';
 import type { KeptFor } from '@/lib/access';
-import { type BuildingSummary, placeLabel } from '@/lib/map/buildings';
+import { type BuildingSummary, placeLabel, rankOf } from '@/lib/map/buildings';
 import { hoursLine } from '@/lib/map/panel';
 import { viewedAt } from '@/lib/map/time';
 import { displayName } from '@/lib/names';
@@ -18,14 +18,14 @@ function tier(s: BuildingSummary): number {
   return s.best.percent === null ? 1 : 0;
 }
 
-/** Best seat chance first (equal chances by name), then places with no estimate, then those kept for others, then closed ones. */
+/** Best seat chance first (of equal ones the emptier place, then by name), then places with no estimate, then those kept for others, then closed ones. */
 export function rankPlaces(summaries: Iterable<BuildingSummary>): BuildingSummary[] {
   return [...summaries].sort((a, b) => {
     const ta = tier(a);
     const tb = tier(b);
     if (ta !== tb) return ta - tb;
     if (ta === 0) {
-      const d = (b.best.percent as number) - (a.best.percent as number);
+      const d = rankOf(b.best)! - rankOf(a.best)!;
       if (d !== 0) return d;
     }
     return byName(a, b);

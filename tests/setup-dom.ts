@@ -44,7 +44,7 @@ afterEach(() => {
   screenIs.coarse = false;
 });
 
-const LABELS: [number, Label][] = [[70, 'Lots of space'], [40, 'Filling up'], [15, 'Tight'], [0, 'Very unlikely']];
+const LABELS: [number, Label][] = [[70, 'Lots of space'], [40, 'Some space'], [15, 'Tight'], [0, 'Very unlikely']];
 
 /** An open estimate with this chance; null: closed. */
 export const estimate = (percent: number | null): Estimate => ({

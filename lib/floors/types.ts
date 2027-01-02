@@ -39,6 +39,8 @@ export interface PlanArea {
   outlets?: 'most' | 'none';
   /** Seats by a window. */
   window?: true;
+  /** Tables with dividers on them, which most people do share with strangers. */
+  divided?: true;
   /** Where people settle first, or last, for a reason the rest doesn't tell (on the way in, out of the way). */
   draw?: 'first' | 'last';
   /** When it isn't the floor's own. */
