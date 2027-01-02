@@ -2,8 +2,8 @@
 
 import { useLayoutEffect, useRef } from 'react';
 import type * as THREE from 'three';
-import { THEME } from '@/lib/map/theme';
-import { BOARD } from './look';
+import { statusColor, THEME } from '@/lib/map/theme';
+import { BOARD, LIGHTENED, LINE_SHADE, paintOf, RIM_TINT } from './look';
 import { type SpotMover, useSpotMotion } from './motion';
 import { useRedrawShadows } from './shadows';
 import type { Slab } from './slabs';
@@ -11,7 +11,9 @@ import type { Slab } from './slabs';
 /** A building's shape at a height of 1, which each of its slabs scales. */
 export interface Shell {
   solid: THREE.BufferGeometry;
-  edges: THREE.BufferGeometry;
+  /** The edges round its roof, and the others. */
+  rim: THREE.BufferGeometry;
+  lines: THREE.BufferGeometry;
 }
 
 interface Props {
@@ -39,35 +41,45 @@ export default function FloorStack({ shell, slabs, mover, pointed }: Props) {
     drawn.current = explode;
     redraw();
   });
-  return slabs.map(slab => <FloorSlab key={slab.key} shell={shell} slab={slab} mover={mover} lit={pointed === null ? null : slab.key === pointed} />);
+  return slabs.map((slab, i) => (
+    <FloorSlab key={slab.key} shell={shell} slab={slab} roof={i === slabs.length - 1} mover={mover} lit={pointed === null ? null : slab.key === pointed} />
+  ));
 }
 
-/** `lit`: this floor is the one pointed at (true), or another one is (false). */
-function FloorSlab({ shell, slab, mover, lit }: { shell: Shell; slab: Slab; mover: SpotMover; lit: boolean | null }) {
-  const { y, rise, height, top, wall } = slab;
+/** `roof`: nothing is on top of it. `lit`: this floor is the one pointed at (true), or another one is (false). */
+function FloorSlab({ shell, slab, roof, mover, lit }: { shell: Shell; slab: Slab; roof: boolean; mover: SpotMover; lit: boolean | null }) {
+  const { y, rise, height, together, apart } = slab;
   const group = useRef<THREE.Group>(null);
-  const topBoard = useRef<THREE.MeshLambertMaterial>(null);
-  const wallBoard = useRef<THREE.MeshLambertMaterial>(null);
-  useSpotMotion(mover, ({ explode, light }) => {
+  const board = useRef<THREE.MeshLambertMaterial>(null);
+  const line = useRef<THREE.LineBasicMaterial>(null);
+  const rim = useRef<THREE.LineBasicMaterial>(null);
+  // Its colour as last shown, and as it was before its colours last changed: that of a building without live data, to begin with.
+  const shown = useRef(paintOf(statusColor('Unknown')).clone());
+  const before = useRef(paintOf(statusColor('Unknown')).clone());
+  useLayoutEffect(() => {
+    before.current.copy(shown.current);
+  }, [slab]);
+  useSpotMotion(mover, ({ explode, light, turn }) => {
     group.current?.position.setY(y + rise * explode);
+    const color = shown.current.lerpColors(together, apart, explode);
+    if (turn < 1) color.lerpColors(before.current, color, turn);
     const shine = lit === null ? light : lit ? LIT_SLAB : light * BESIDE_POINTED;
-    topBoard.current?.color.lerpColors(top.rest, top.light, shine);
-    wallBoard.current?.color.lerpColors(wall.rest, wall.light, shine);
+    board.current?.color.copy(color).multiplyScalar(1 + (LIGHTENED - 1) * shine);
+    line.current?.color.copy(color).multiplyScalar(LINE_SHADE);
+    // Under another floor the line round its roof is one of those between the floors, until they come apart.
+    const catches = roof ? 1 : explode;
+    rim.current?.color.copy(color).multiplyScalar(LINE_SHADE + (1 - LINE_SHADE) * catches).lerp(paintOf(THEME.text), lit ? 1 : RIM_TINT * catches);
   });
   return (
     <group ref={group} scale-y={height}>
-      {top === wall ? (
-        <mesh key="plain" geometry={shell.solid} castShadow receiveShadow>
-          <meshLambertMaterial ref={wallBoard} {...BOARD} />
-        </mesh>
-      ) : (
-        <mesh key="topped" geometry={shell.solid} castShadow receiveShadow>
-          <meshLambertMaterial ref={topBoard} attach="material-0" {...BOARD} />
-          <meshLambertMaterial ref={wallBoard} attach="material-1" {...BOARD} />
-        </mesh>
-      )}
-      <lineSegments geometry={shell.edges}>
-        <lineBasicMaterial color={lit ? THEME.text : wall.rest} />
+      <mesh geometry={shell.solid} castShadow receiveShadow>
+        <meshLambertMaterial ref={board} {...BOARD} />
+      </mesh>
+      <lineSegments geometry={shell.lines}>
+        <lineBasicMaterial ref={line} />
+      </lineSegments>
+      <lineSegments geometry={shell.rim}>
+        <lineBasicMaterial ref={rim} />
       </lineSegments>
     </group>
   );

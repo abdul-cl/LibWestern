@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { createFloorFocus } from '@/components/floor/focus';
 import Ground from '@/components/map/Ground';
-import { paintOf } from '@/components/map/look';
+import { LIGHTENED, LINE_SHADE, paintOf, RIM_TINT } from '@/components/map/look';
 import type { SpotMotion } from '@/components/map/motion';
 import SceneryBuildings from '@/components/map/SceneryBuildings';
 import { useSceneRouter } from '@/components/map/sceneEvents';
@@ -142,23 +142,114 @@ describe('study buildings', () => {
     await show({ hoveredId: 'law' });
     painted.mockClear();
     frames(1);
-    expect(painted).toHaveBeenCalledTimes(2); // the law school's roof and walls, and nothing of Weldon's
+    expect(painted).toHaveBeenCalledTimes(1); // the law school's one floor, and nothing of Weldon's
   });
 
-  test('show each floor in its status colour under a sand roof, and a single floor on its roof', async () => {
-    const { state } = await mount();
-    const [first, second, third] = boards(state(), 0);
-    expect(hex((first.material as THREE.MeshLambertMaterial).color)).toBe(STATUS_COLORS['Lots of space'].slice(1));
-    expect(hex((second.material as THREE.MeshLambertMaterial).color)).toBe(STATUS_COLORS.Tight.slice(1));
-    expect(materials([third]).map(m => hex(m.color))).toEqual([THEME.spot.slice(1), STATUS_COLORS['Some space'].slice(1)]);
-    expect(materials(boards(state(), 1)).map(m => hex(m.color))).toEqual([STATUS_COLORS['Some space'].slice(1), THEME.spot.slice(1)]);
+  /** The colours of a building's floors, bottom to top, each with one for roof and walls. */
+  const shown = (state: RootState, i: number) => boards(state, i).map(b => `#${hex((b.material as THREE.MeshLambertMaterial).color)}`);
+
+  test('are the colour of their label all over, and each floor shows its own once they are apart', async () => {
+    const { state, show, frames } = await mount();
+    expect(shown(state(), 0)).toEqual(Array(3).fill(STATUS_COLORS['Lots of space']));
+    expect(shown(state(), 1)).toEqual([STATUS_COLORS['Some space']]);
+    await show({ openId: 'weldon' });
+    frames(60);
+    const light = (label: Label) => `#${paintOf(STATUS_COLORS[label]).clone().multiplyScalar(1 + (LIGHTENED - 1) * 0.7).getHexString()}`; // open, so a little lightened
+    expect(shown(state(), 0)).toEqual([light('Lots of space'), light('Tight'), light('Some space')]);
+    await show({ openId: null });
+    frames(60);
+    expect(shown(state(), 0)).toEqual(Array(3).fill(STATUS_COLORS['Lots of space']));
   });
 
-  test('new data keeps a building under the pointer lightened, at once', async () => {
+  /** How far the law school's colour is on the way from one label's to another's. */
+  const way = (state: RootState, from: Label, to: Label) => {
+    const { color } = boards(state, 1)[0].material as THREE.MeshLambertMaterial;
+    const [a, b] = [from, to].map(l => paintOf(STATUS_COLORS[l]));
+    return (color.g - a.g) / (b.g - a.g);
+  };
+  const law = (label: Label) => new Map([...SUMMARIES, ['law', summary('law', label)] as const]);
+
+  test('turn to new colours over several frames, from those they had', async () => {
+    const { state, show, frames } = await mount({ summaries: new Map() });
+    expect([...shown(state(), 0), ...shown(state(), 1)]).toEqual(Array(2).fill(STATUS_COLORS.Unknown)); // no live data yet
+    await show({ summaries: law('Lots of space') });
+    expect(way(state(), 'Unknown', 'Lots of space')).toBeCloseTo(0, 5);
+    frames(80);
+    expect(shown(state(), 0)).toEqual(Array(3).fill(STATUS_COLORS['Lots of space']));
+    expect(shown(state(), 1)).toEqual([STATUS_COLORS['Lots of space']]);
+    await show({ summaries: law('Very unlikely') });
+    frames(1);
+    expect(way(state(), 'Lots of space', 'Very unlikely')).toBeGreaterThan(0);
+    expect(way(state(), 'Lots of space', 'Very unlikely')).toBeLessThan(0.2);
+    frames(80);
+    expect(shown(state(), 1)).toEqual([STATUS_COLORS['Very unlikely']]);
+  });
+
+  test('go on from the colour on the screen when more news comes half way', async () => {
+    const { state, show, frames } = await mount({ summaries: law('Lots of space') });
+    await show({ summaries: law('Very unlikely') });
+    frames(6);
+    const half = way(state(), 'Lots of space', 'Very unlikely');
+    expect(half).toBeGreaterThan(0.3);
+    await show({ summaries: law('Very unlikely') }); // the same again
+    expect(way(state(), 'Lots of space', 'Very unlikely')).toBeCloseTo(half, 5);
+    await show({ summaries: law('Lots of space') }); // and back, before a frame
+    expect(way(state(), 'Lots of space', 'Very unlikely')).toBeCloseTo(half, 5);
+    frames(1);
+    expect(way(state(), 'Lots of space', 'Very unlikely')).toBeLessThan(half);
+    frames(80);
+    expect(shown(state(), 1)).toEqual([STATUS_COLORS['Lots of space']]);
+  });
+
+  test('change at once for someone who asked for less motion', async () => {
+    const { state, show, frames } = await mount();
+    motion.less = true;
+    await show({ summaries: law('Tight') });
+    frames(1);
+    expect(shown(state(), 1)).toEqual([STATUS_COLORS.Tight]);
+  });
+
+  test('have a light rim round the roof and dark lines between the floors, each floor a rim of its own once they are apart', async () => {
+    const { state, show, frames } = await mount();
+    /** For each of Weldon's floors, the colour of the line round its roof, and of the others. */
+    const lines = () =>
+      boards(state(), 0).map(({ parent }) => {
+        const found = { rim: '', rest: '' };
+        for (const line of parent!.children) {
+          if (!(line instanceof THREE.LineSegments)) continue;
+          const at = line.geometry.getAttribute('position');
+          const above = Array.from({ length: at.count }, (_, i) => at.getY(i)).every(y => y > 0.5);
+          found[above ? 'rim' : 'rest'] = `#${hex(line.material.color)}`;
+        }
+        return found;
+      });
+    const dark = (l: Label) => `#${hex(paintOf(STATUS_COLORS[l]).clone().multiplyScalar(LINE_SHADE))}`;
+    const light = (l: Label) => `#${hex(paintOf(STATUS_COLORS[l]).clone().lerp(paintOf(THEME.text), RIM_TINT))}`;
+    const all = 'Lots of space';
+    expect(lines()).toEqual([{ rim: dark(all), rest: dark(all) }, { rim: dark(all), rest: dark(all) }, { rim: light(all), rest: dark(all) }]);
+    await show({ openId: 'weldon' });
+    frames(60);
+    expect(lines()).toEqual((['Lots of space', 'Tight', 'Some space'] as const).map(l => ({ rim: light(l), rest: dark(l) })));
+    await act(async () => floors.point('2'));
+    expect(lines().map(l => l.rim)).toEqual([light('Lots of space'), THEME.text, light('Some space')]);
+  });
+
+  test('the same news again moves nothing', async () => {
+    const { show, frames } = await mount();
+    frames(80);
+    const painted = vi.spyOn(THREE.Color.prototype, 'lerpColors');
+    await show({ summaries: new Map([...SUMMARIES].map(([id, s]) => [id, { ...s }])) });
+    painted.mockClear();
+    frames(10);
+    expect(painted).not.toHaveBeenCalled();
+  });
+
+  test('new data keeps a building under the pointer lightened', async () => {
     const { state, show, frames } = await mount({ hoveredId: 'law' });
     frames(60);
     await show({ summaries: new Map([...SUMMARIES, ['law', summary('law', 'Tight')]]) });
-    expect(hex(materials(boards(state(), 1))[0].color)).toBe(hex(paintOf(STATUS_COLORS.Tight).light));
+    frames(80);
+    expect(shown(state(), 1)).toEqual([`#${paintOf(STATUS_COLORS.Tight).clone().multiplyScalar(LIGHTENED).getHexString()}`]);
   });
 
   test('floors come apart over several frames, or at once for someone who asked for less motion', async () => {
@@ -203,7 +294,9 @@ describe('study buildings', () => {
     const freed = vi.fn();
     const shapeFreed = vi.fn();
     for (const m of materials(before)) m.addEventListener('dispose', freed);
-    before[0].geometry.addEventListener('dispose', shapeFreed);
+    const shapes = new Set([before[0].geometry, ...before[0].parent!.children.flatMap(o => (o instanceof THREE.LineSegments ? [o.geometry as THREE.BufferGeometry] : []))]);
+    expect(shapes.size).toBe(3); // the solid, its rim and its other edges
+    for (const shape of shapes) shape.addEventListener('dispose', shapeFreed);
     const count = materials(before).length;
     await show({ summaries: new Map() }); // floors become one plain block
     expect(freed).toHaveBeenCalledTimes(count);
@@ -212,7 +305,7 @@ describe('study buildings', () => {
     for (const m of after) m.addEventListener('dispose', freed);
     await close();
     expect(freed).toHaveBeenCalledTimes(count + after.length);
-    expect(shapeFreed).toHaveBeenCalledTimes(1);
+    expect(shapeFreed).toHaveBeenCalledTimes(3);
   });
 });
 

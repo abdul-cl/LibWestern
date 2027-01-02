@@ -14,7 +14,12 @@ export interface SpotMotion {
   light: number;
   /** The outline at its foot: none, to full. */
   outline: number;
+  /** Its colours: as they were before they last changed, to as they are now. */
+  turn: number;
 }
+
+/** Where a building can be sent. Its colours only ever turn to the ones it has now. */
+export type SpotGoal = Omit<SpotMotion, 'turn'>;
 
 type Show = (motion: Readonly<SpotMotion>) => void;
 
@@ -28,24 +33,32 @@ export interface Mover {
 export interface SpotMover extends Mover {
   readonly motion: Readonly<SpotMotion>;
   /** Sets where it is heading. */
-  aim(goal: Readonly<SpotMotion>): void;
+  aim(goal: Readonly<SpotGoal>): void;
+  /** Its colours have changed: shows those they were again, to turn from there. */
+  recolour(): void;
   /** Calls `show` at every step from now on. Returns the undo. */
   join(show: Show): () => void;
 }
 
 /** Easing rate (per second): about 300 ms to settle. */
 const RATE = 10;
+/** The same for colours that turn: about half a second, like those of an open floor. */
+const TURN_RATE = 7;
 /** Longest step taken (s). With on-demand rendering the first frame after a pause reports the whole pause. */
 export const MAX_STEP = 1 / 30;
 
 export function createSpotMover(): SpotMover {
-  const motion: SpotMotion = { explode: 0, light: 0, outline: 0 };
-  let goal: Readonly<SpotMotion> = { ...motion };
+  const motion: SpotMotion = { explode: 0, light: 0, outline: 0, turn: 1 };
+  let goal: Readonly<SpotGoal> = { ...motion };
   const parts: Show[] = [];
   return {
     motion,
     aim(next) {
       goal = next;
+    },
+    recolour() {
+      motion.turn = 0;
+      for (let i = 0; i < parts.length; i++) parts[i](motion);
     },
     join(show) {
       parts.push(show);
@@ -58,8 +71,9 @@ export function createSpotMover(): SpotMover {
       motion.explode = settle(motion.explode, goal.explode, RATE, seconds);
       motion.light = settle(motion.light, goal.light, RATE, seconds);
       motion.outline = settle(motion.outline, goal.outline, RATE, seconds);
+      motion.turn = settle(motion.turn, 1, TURN_RATE, seconds);
       for (let i = 0; i < parts.length; i++) parts[i](motion);
-      return motion.explode !== goal.explode || motion.light !== goal.light || motion.outline !== goal.outline;
+      return motion.explode !== goal.explode || motion.light !== goal.light || motion.outline !== goal.outline || motion.turn !== 1;
     },
   };
 }

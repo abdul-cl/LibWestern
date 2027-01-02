@@ -1,13 +1,13 @@
 import { describe, expect, test, vi } from 'vitest';
-import { createMovers, createSpotMover, type SpotMotion } from '@/components/map/motion';
+import { createMovers, createSpotMover, type SpotGoal } from '@/components/map/motion';
 
 const FRAME = 1 / 60;
-const AT_REST: SpotMotion = { explode: 0, light: 0, outline: 0 };
+const AT_REST: SpotGoal = { explode: 0, light: 0, outline: 0 };
 
 describe('createSpotMover', () => {
   test('eases each part of the building to its goal, and then has nothing left to do', () => {
     const mover = createSpotMover();
-    const goal: SpotMotion = { explode: 1, light: 0.5, outline: 0 };
+    const goal: SpotGoal = { explode: 1, light: 0.5, outline: 0 };
     mover.aim(goal);
     let last = 0;
     let frames = 0;
@@ -16,9 +16,28 @@ describe('createSpotMover', () => {
       last = mover.motion.explode;
       frames++;
     }
-    expect(mover.motion).toEqual(goal);
+    expect(mover.motion).toEqual({ ...goal, turn: 1 });
     expect(frames).toBeLessThan(60); // well inside a second
     expect(mover.step(FRAME)).toBe(false);
+  });
+
+  test('new colours are turned to from the ones before, whatever else it is doing', () => {
+    const mover = createSpotMover();
+    expect(mover.step(FRAME)).toBe(false);
+    const wall = vi.fn();
+    mover.join(wall);
+    mover.recolour();
+    expect(mover.motion.turn).toBe(0);
+    expect(wall).toHaveBeenCalledTimes(1); // the old colours, until the next frame
+    let last = 0;
+    let frames = 0;
+    while (mover.step(FRAME)) {
+      expect(mover.motion.turn).toBeGreaterThan(last);
+      last = mover.motion.turn;
+      frames++;
+    }
+    expect(mover.motion).toEqual({ ...AT_REST, turn: 1 });
+    expect(frames / 60).toBeLessThan(1.1);
   });
 
   test('tells everything that shows it at every step, until it leaves', () => {

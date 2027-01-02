@@ -17,9 +17,16 @@ describe('theme', () => {
       'Some space': '#e0b25c',
       Tight: '#d9895b',
       'Very unlikely': '#c4625a',
-      Closed: '#746a5f',
+      Closed: '#6e6a66',
       Unknown: '#8a8072',
     });
+  });
+
+  test('closed is a grey, so that it is no study building in beige, and stays clear of unknown', () => {
+    const rgb = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+    const [closed, unknown] = [rgb(STATUS_COLORS.Closed), rgb(STATUS_COLORS.Unknown)];
+    expect(Math.max(...closed) - Math.min(...closed)).toBeLessThan(10);
+    expect(Math.max(...closed.map((c, i) => Math.abs(c - unknown[i])))).toBeGreaterThan(20);
   });
 
   test('the colours shared with the stylesheet match tokens.css', () => {

@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { Color, DirectionalLight, Vector3 } from 'three';
 import { describe, expect, test } from 'vitest';
 import { BOUNCE, fitShadow, SKY, SKY_INTENSITY, SUN_COLOR, SUN_INTENSITY, SUN_POSITION } from '@/components/map/light';
-import { STATUS_COLORS, THEME } from '@/lib/map/theme';
+import { LINE_SHADE } from '@/components/map/look';
+import { STATUS_COLORS } from '@/lib/map/theme';
 import type { CampusData } from '@/lib/map/types';
 
 const SUN = new Vector3(...SUN_POSITION).normalize();
@@ -24,7 +25,7 @@ const apart = (a: Color, b: Color): number => {
 
 describe('the light', () => {
   test('a roof in the sun shows the colour the key gives its status, a touch warmer', () => {
-    for (const color of [...Object.values(STATUS_COLORS), THEME.spot]) expect(apart(shown(color, lightOn(ROOF)), new Color(color))).toBeLessThanOrEqual(14);
+    for (const color of Object.values(STATUS_COLORS)) expect(apart(shown(color, lightOn(ROOF)), new Color(color))).toBeLessThanOrEqual(14);
     const { r, g, b } = lightOn(ROOF);
     expect(r).toBeCloseTo(1, 1);
     expect(r).toBeGreaterThan(g);
@@ -44,6 +45,15 @@ describe('the light', () => {
     expect(south.g).toBeGreaterThan(east.g * 1.3);
     expect(east.g).toBeGreaterThan(0.33);
   });
+});
+
+test('the lines on a building are darker than its walls, in the sun and out of it', () => {
+  for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    for (const inSun of [true, false]) {
+      const { r, g, b } = lightOn(new Vector3(x, 0, z), inSun);
+      expect(LINE_SHADE, `${x} ${z}`).toBeLessThan(Math.min(r, g, b) * 0.9);
+    }
+  }
 });
 
 describe('fitShadow', () => {
