@@ -15,6 +15,7 @@ import type { FloorPlan, PlanArea } from '@/lib/floors/types';
 import { formatTime, whenWords } from '@/lib/map/panel';
 import { atBounds, wallText } from '@/lib/map/time';
 import { nameWithin } from '@/lib/names';
+import { fromTorontoLocal, torontoParts } from '@/lib/time';
 import type { Estimate } from '@/lib/types';
 import { type FloorFocus, useLit, usePicked } from './focus';
 import type { FloorView } from './useFloor';
@@ -69,7 +70,9 @@ function Key({ plan, percent, whose, rooms, noTimes }: { plan: FloorPlan; percen
 
 /** While a floor is closed there is no heat to show, but a busier time is one press away. */
 function Closed({ estimate: { opensAt }, sketch, onAt }: { estimate: Estimate; sketch: boolean; onAt(at: string): void }) {
-  const later = opensAt ? new Date(Date.parse(opensAt) + 3 * HOUR_MS) : null;
+  const opens = opensAt ? torontoParts(new Date(opensAt)) : null;
+  // Some hours after it opens, or at noon for what opens in the night.
+  const later = opens && (opens.minutes < 6 * 60 ? fromTorontoLocal(`${opens.dateISO} 12:00`) : new Date(Date.parse(opensAt!) + 3 * HOUR_MS));
   return (
     <div className="fclosed">
       <p className="pnote">It is closed at this time, so the plan shows where the seats are, but no colours.</p>

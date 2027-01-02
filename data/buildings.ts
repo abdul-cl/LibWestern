@@ -33,7 +33,7 @@ export const BUILDINGS: readonly Building[] = [
 
   // ---- Affiliate colleges ----
   // shortName: huronu.ca/library ("Huron Library")
-  { id: 'huron', name: 'Huron University College Library', shortName: 'Huron', coords: { lat: 43.0087105, lng: -81.2786155 }, hours: academic, isLibrary: true }, // OSM
+  { id: 'huron', name: 'Huron University College Library', shortName: 'Huron', coords: { lat: 43.0087105, lng: -81.2786155 }, hours: { source: 'static', scheduleId: 'huron-library' }, isLibrary: true }, // OSM
   // shortName: Thrive
   { id: 'kings', name: "King's University College (Cardinal Carter Library)", shortName: "King's", coords: { lat: 43.011, lng: -81.256568 }, hours: { source: 'static', scheduleId: 'kings-library' }, isLibrary: true }, // outline
   // shortName: Western Libraries ("Brescia Library Integration FAQ")
@@ -57,7 +57,7 @@ export const BUILDINGS: readonly Building[] = [
   // shortName: Directory, Ivey blog
   { id: 'sei', name: 'Ronald D. Schmeichel Building for Entrepreneurship and Innovation', shortName: 'SEI', coords: { lat: 43.007302, lng: -81.276325 }, hours: { source: 'static', scheduleId: 'sei' }, isLibrary: false }, // outline
   // shortName: campus usage
-  { id: 'rec-centre', name: 'Western Student Recreation Centre', shortName: 'Rec Centre', coords: { lat: 43.0031349, lng: -81.274268 }, hours: academic, isLibrary: false }, // OSM
+  { id: 'rec-centre', name: 'Western Student Recreation Centre', shortName: 'Rec Centre', coords: { lat: 43.0031349, lng: -81.274268 }, hours: { source: 'static', scheduleId: 'rec-centre' }, isLibrary: false }, // OSM
   // shortName: Directory
   { id: 'somerville', name: 'Somerville House', shortName: 'Somerville House', coords: { lat: 43.0076917, lng: -81.2742818 }, hours: academic, isLibrary: false }, // OSM
   // shortName: Directory

@@ -167,21 +167,22 @@ describe('user-facing tips', () => {
 });
 
 describe('static schedules', () => {
-  test('every schedule is closed through winter break and reopens Jan 4', () => {
+  test('every schedule is closed through winter break and reopens Jan 4, the Rec Centre a day sooner', () => {
     for (const s of Object.values(STATIC_SCHEDULES)) {
       const look = staticLookup(s);
-      for (const d of ['2026-12-23', '2026-12-24', '2026-12-31', '2027-01-02', '2027-01-03']) {
+      for (const d of ['2026-12-23', '2026-12-24', '2026-12-31', '2027-01-02']) {
         expect(look(d), `${s.id} ${d}`).toBeNull();
       }
+      expect(look('2027-01-03') === null, s.id).toBe(s.id !== 'rec-centre');
       expect(s.overrides?.['2027-01-04'], s.id).toBeUndefined();
       expect(s.overrides?.['2026-12-22'], s.id).toBeUndefined();
     }
   });
 
-  test('default-academic and kings-library are approximate; ucc is not', () => {
+  test('the generic one and those with two answers are approximate; those a library publishes are not', () => {
     expect(STATIC_SCHEDULES['default-academic'].approximate).toBe(true);
-    expect(STATIC_SCHEDULES['kings-library'].approximate).toBe(true);
-    expect(STATIC_SCHEDULES.ucc.approximate).toBeUndefined();
+    expect(STATIC_SCHEDULES.ucc.approximate).toBe(true);
+    for (const id of ['ucc-spoke', 'kings-library', 'huron-library', 'rec-centre']) expect(STATIC_SCHEDULES[id].approximate, id).toBeUndefined();
   });
 });
 
