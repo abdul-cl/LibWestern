@@ -1,6 +1,6 @@
 'use client';
 
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type * as THREE from 'three';
 import { statusColor, THEME } from '@/lib/map/theme';
 import { BOARD, LIGHTENED, LINE_SHADE, paintOf, RIM_TINT } from './look';
@@ -46,34 +46,42 @@ export default function FloorStack({ shell, slabs, mover, pointed }: Props) {
   ));
 }
 
+/** What a floor is painted: its walls and its roof. At first, like a building without live data. */
+const unpainted = () => ({ walls: paintOf(statusColor('Unknown')).clone(), roof: paintOf(statusColor('Unknown')).clone() });
+
 /** `roof`: nothing is on top of it. `lit`: this floor is the one pointed at (true), or another one is (false). */
 function FloorSlab({ shell, slab, roof, mover, lit }: { shell: Shell; slab: Slab; roof: boolean; mover: SpotMover; lit: boolean | null }) {
-  const { y, rise, height, together, apart } = slab;
+  const { y, rise, height, own, above } = slab;
   const group = useRef<THREE.Group>(null);
-  const board = useRef<THREE.MeshLambertMaterial>(null);
+  const top = useRef<THREE.MeshLambertMaterial>(null);
+  const walls = useRef<THREE.MeshLambertMaterial>(null);
   const line = useRef<THREE.LineBasicMaterial>(null);
   const rim = useRef<THREE.LineBasicMaterial>(null);
-  // Its colour as last shown, and as it was before its colours last changed: that of a building without live data, to begin with.
-  const shown = useRef(paintOf(statusColor('Unknown')).clone());
-  const before = useRef(paintOf(statusColor('Unknown')).clone());
+  // Its paint as last shown, and as it was before its colours last changed.
+  const [shown] = useState(unpainted);
+  const [before] = useState(unpainted);
   useLayoutEffect(() => {
-    before.current.copy(shown.current);
-  }, [slab]);
+    before.walls.copy(shown.walls);
+    before.roof.copy(shown.roof);
+  }, [before, shown, slab]);
   useSpotMotion(mover, ({ explode, light, turn }) => {
     group.current?.position.setY(y + rise * explode);
-    const color = shown.current.lerpColors(together, apart, explode);
-    if (turn < 1) color.lerpColors(before.current, color, turn);
-    const shine = lit === null ? light : lit ? LIT_SLAB : light * BESIDE_POINTED;
-    board.current?.color.copy(color).multiplyScalar(1 + (LIGHTENED - 1) * shine);
-    line.current?.color.copy(color).multiplyScalar(LINE_SHADE);
+    shown.walls.lerpColors(before.walls, own, turn);
+    shown.roof.lerpColors(above, own, explode);
+    if (turn < 1) shown.roof.lerpColors(before.roof, shown.roof, turn);
+    const shine = 1 + (LIGHTENED - 1) * (lit === null ? light : lit ? LIT_SLAB : light * BESIDE_POINTED);
+    top.current?.color.copy(shown.roof).multiplyScalar(shine);
+    walls.current?.color.copy(shown.walls).multiplyScalar(shine);
+    line.current?.color.copy(shown.walls).multiplyScalar(LINE_SHADE);
     // Under another floor the line round its roof is one of those between the floors, until they come apart.
     const catches = roof ? 1 : explode;
-    rim.current?.color.copy(color).multiplyScalar(LINE_SHADE + (1 - LINE_SHADE) * catches).lerp(paintOf(THEME.text), lit ? 1 : RIM_TINT * catches);
+    rim.current?.color.copy(roof ? shown.roof : shown.walls).multiplyScalar(LINE_SHADE + (1 - LINE_SHADE) * catches).lerp(paintOf(THEME.text), lit ? 1 : RIM_TINT * catches);
   });
   return (
     <group ref={group} scale-y={height}>
       <mesh geometry={shell.solid} castShadow receiveShadow>
-        <meshLambertMaterial ref={board} {...BOARD} />
+        <meshLambertMaterial ref={top} attach="material-0" {...BOARD} />
+        <meshLambertMaterial ref={walls} attach="material-1" {...BOARD} />
       </mesh>
       <lineSegments geometry={shell.lines}>
         <lineBasicMaterial ref={line} />
