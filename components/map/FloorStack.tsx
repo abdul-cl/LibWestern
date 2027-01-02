@@ -2,8 +2,9 @@
 
 import { useLayoutEffect, useRef, useState } from 'react';
 import type * as THREE from 'three';
-import { statusColor, THEME } from '@/lib/map/theme';
-import { BOARD, LIGHTENED, LINE_SHADE, paintOf, RIM_TINT } from './look';
+import { statusColor } from '@/lib/map/theme';
+import { createFacade, type RoofMap } from './facade';
+import { BOARD, LIGHTENED, paintOf } from './look';
 import { type SpotMover, useSpotMotion } from './motion';
 import { useRedrawShadows } from './shadows';
 import type { Slab } from './slabs';
@@ -11,9 +12,7 @@ import type { Slab } from './slabs';
 /** A building's shape at a height of 1, which each of its slabs scales. */
 export interface Shell {
   solid: THREE.BufferGeometry;
-  /** The edges round its roof, and the others. */
-  rim: THREE.BufferGeometry;
-  lines: THREE.BufferGeometry;
+  roof: RoofMap;
 }
 
 interface Props {
@@ -27,6 +26,8 @@ interface Props {
 /** How light the floor pointed at is (1: like a building pointed at), and how much of their light the others keep. */
 const LIT_SLAB = 1.5;
 const BESIDE_POINTED = 0.15;
+/** How tall a storey is in the middle one of the study buildings (m). */
+const STOREY = 4.5;
 
 /** A study building's slabs, which come apart when it is open. */
 export default function FloorStack({ shell, slabs, mover, pointed }: Props) {
@@ -42,21 +43,31 @@ export default function FloorStack({ shell, slabs, mover, pointed }: Props) {
     redraw();
   });
   return slabs.map((slab, i) => (
-    <FloorSlab key={slab.key} shell={shell} slab={slab} roof={i === slabs.length - 1} mover={mover} lit={pointed === null ? null : slab.key === pointed} />
+    <FloorSlab key={slab.key} shell={shell} slab={slab} lowest={i === 0} highest={i === slabs.length - 1} mover={mover} lit={pointed === null ? null : slab.key === pointed} />
   ));
 }
 
 /** What a floor is painted: its walls and its roof. At first, like a building without live data. */
 const unpainted = () => ({ walls: paintOf(statusColor('Unknown')).clone(), roof: paintOf(statusColor('Unknown')).clone() });
 
-/** `roof`: nothing is on top of it. `lit`: this floor is the one pointed at (true), or another one is (false). */
-function FloorSlab({ shell, slab, roof, mover, lit }: { shell: Shell; slab: Slab; roof: boolean; mover: SpotMover; lit: boolean | null }) {
+interface SlabProps {
+  shell: Shell;
+  slab: Slab;
+  lowest: boolean;
+  highest: boolean;
+  mover: SpotMover;
+  /** Whether it is the floor pointed at (true) or another one is (false). */
+  lit: boolean | null;
+}
+
+function FloorSlab({ shell, slab, lowest, highest, mover, lit }: SlabProps) {
   const { y, rise, height, own, above } = slab;
   const group = useRef<THREE.Group>(null);
-  const top = useRef<THREE.MeshLambertMaterial>(null);
-  const walls = useRef<THREE.MeshLambertMaterial>(null);
-  const line = useRef<THREE.LineBasicMaterial>(null);
-  const rim = useRef<THREE.LineBasicMaterial>(null);
+  const board = useRef<THREE.MeshLambertMaterial>(null);
+  const [facade] = useState(createFacade);
+  useLayoutEffect(() => {
+    facade.shape({ height, storeys: Math.max(1, Math.round(height / STOREY)), lowest, lit: lit === true, map: shell.roof });
+  }, [facade, height, lowest, lit, shell]);
   // Its paint as last shown, and as it was before its colours last changed.
   const [shown] = useState(unpainted);
   const [before] = useState(unpainted);
@@ -70,25 +81,14 @@ function FloorSlab({ shell, slab, roof, mover, lit }: { shell: Shell; slab: Slab
     shown.roof.lerpColors(above, own, explode);
     if (turn < 1) shown.roof.lerpColors(before.roof, shown.roof, turn);
     const shine = 1 + (LIGHTENED - 1) * (lit === null ? light : lit ? LIT_SLAB : light * BESIDE_POINTED);
-    top.current?.color.copy(shown.roof).multiplyScalar(shine);
-    walls.current?.color.copy(shown.walls).multiplyScalar(shine);
-    line.current?.color.copy(shown.walls).multiplyScalar(LINE_SHADE);
-    // Under another floor the line round its roof is one of those between the floors, until they come apart.
-    const catches = roof ? 1 : explode;
-    rim.current?.color.copy(roof ? shown.roof : shown.walls).multiplyScalar(LINE_SHADE + (1 - LINE_SHADE) * catches).lerp(paintOf(THEME.text), lit ? 1 : RIM_TINT * catches);
+    board.current?.color.copy(shown.walls).multiplyScalar(shine);
+    facade.roof(shown.roof, shine, highest ? 1 : explode);
   });
   return (
     <group ref={group} scale-y={height}>
       <mesh geometry={shell.solid} castShadow receiveShadow>
-        <meshLambertMaterial ref={top} attach="material-0" {...BOARD} />
-        <meshLambertMaterial ref={walls} attach="material-1" {...BOARD} />
+        <meshLambertMaterial ref={board} {...BOARD} onBeforeCompile={facade.draw} />
       </mesh>
-      <lineSegments geometry={shell.lines}>
-        <lineBasicMaterial ref={line} />
-      </lineSegments>
-      <lineSegments geometry={shell.rim}>
-        <lineBasicMaterial ref={rim} />
-      </lineSegments>
     </group>
   );
 }

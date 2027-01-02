@@ -35,8 +35,10 @@ describe('slabsOf', () => {
     }
   });
 
-  test('each floor has the colour of its own seat chance', () => {
-    expect(own(summary('Lots of space', 'Tight', 'Closed'))).toEqual([paint('Lots of space'), paint('Tight'), paint('Closed')]);
+  test('each floor has the colour of its own seat chance, up to its top edge if another is on it', () => {
+    const mixed = summary('Lots of space', 'Tight', 'Closed');
+    expect(own(mixed)).toEqual([paint('Lots of space'), paint('Tight'), paint('Closed')]);
+    expect(slabsOf(12, mixed).map(slab => slab.above)).toEqual([paint('Lots of space'), paint('Tight'), paint('Lots of space')]);
     expect(own(summary('Tight'))).toEqual([paint('Tight')]);
   });
 

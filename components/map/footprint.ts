@@ -27,14 +27,3 @@ export function extrudeFootprint(ring: XZ[], holes: XZ[][] | undefined, height: 
   geometry.deleteAttribute('uv');
   return toWorld(geometry);
 }
-
-/** The outline edges of a footprint extruded to a height of 1, where faces meet at more than `angle` degrees: those round its roof, and the rest. */
-export function outlineEdges(solid: THREE.BufferGeometry, angle: number): { rim: THREE.BufferGeometry; lines: THREE.BufferGeometry } {
-  const edges = new THREE.EdgesGeometry(solid, angle);
-  const at = edges.getAttribute('position').array;
-  const [rim, lines]: number[][] = [[], []];
-  for (let i = 0; i < at.length; i += 6) (at[i + 1] > 0.5 && at[i + 4] > 0.5 ? rim : lines).push(...at.slice(i, i + 6));
-  edges.dispose();
-  const geometry = (points: number[]) => new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
-  return { rim: geometry(rim), lines: geometry(lines) };
-}
