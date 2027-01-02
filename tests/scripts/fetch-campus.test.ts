@@ -7,10 +7,11 @@ import {
   missingFootprints,
   nextCampusFile,
   projectedBbox,
+  setHeights,
   type FetchDeps,
 } from '@/scripts/fetch-campus';
 import { centroid, ORIGIN } from '@/lib/map/geo';
-import type { Building } from '@/lib/types';
+import type { Building, Spot } from '@/lib/types';
 import type { XZ } from '@/lib/map/types';
 
 // Trimmed from a real Overpass response for Western's bounding box, captured 2026-12-17.
@@ -205,6 +206,32 @@ describe('buildCampusData: multi-part outlines', () => {
     );
     expect(data.areas.map((a) => a.kind)).toEqual(['campus', 'campus']);
     expect(data.buildings.map((b) => b.campus)).toEqual([true, true]);
+  });
+});
+
+describe('setHeights', () => {
+  const spot = (buildingId: string, floor: string, kind: Spot['kind'] = 'library-floor') => ({ buildingId, floor, kind }) as Spot;
+  const heightsOf = (measured: Record<string, number>, spots: Spot[] = []) => {
+    const { buildings } = build(way(1, { building: 'yes', height: '9' }, box(0, 0, 20)), way(2, { building: 'yes', height: '9' }, box(50, 0, 20)));
+    buildings[0].buildingId = 'ivey';
+    setHeights(buildings, measured, spots);
+    return buildings.map((b) => b.height);
+  };
+
+  test('a measured height replaces the one from the tags, which stays where nothing was measured', () => {
+    expect(heightsOf({ 'way/1': 13.5 })).toEqual([13.5, 9]);
+    expect(heightsOf({ 'way/2': 4.2 })).toEqual([9, 4.2]);
+  });
+
+  test('a study building has room for its floors, but is no taller than measured for the rooms that are booked', () => {
+    const five = ['Basement', 'Main', '2nd', '3rd', '4th'].map((floor) => spot('ivey', floor));
+    expect(heightsOf({ 'way/1': 7 }, five)[0]).toBe(11.5);
+    expect(heightsOf({ 'way/1': 13.5 }, five)[0]).toBe(13.5);
+    expect(heightsOf({ 'way/1': 7 }, [...five.slice(0, 2), spot('ivey', '2nd', 'bookable-room'), spot('ivey', '3rd', 'bookable-room')])[0]).toBe(7);
+  });
+
+  test('floors of a place that is shown as part of another building count for that one', () => {
+    expect(heightsOf({ 'way/1': 3 }, [spot('ivey', 'Main'), spot('business', 'Main'), spot('business', '2nd')])[0]).toBe(4.6);
   });
 });
 

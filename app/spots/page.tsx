@@ -9,6 +9,7 @@ import TimeForm from '@/components/spots/TimeForm';
 import { ME_COOKIE, meText, readMe } from '@/lib/access';
 import { parseAt } from '@/lib/api/params';
 import { ALL_CLOSED_NOTE } from '@/lib/map/buildings';
+import { HEIGHTS_CREDIT, HEIGHTS_LICENCE, MAP_CREDIT, MAP_LICENCE } from '@/lib/map/credits';
 import { formatTime } from '@/lib/map/panel';
 import { atBounds, wallText } from '@/lib/map/time';
 
@@ -74,6 +75,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
         <Link href="/" className="spots-link">
           Back to the map
         </Link>
+        <p className="spots-foot__credit">
+          Map data{' '}
+          <a href={MAP_LICENCE} className="spots-link">
+            {MAP_CREDIT}
+          </a>
+          .{' '}
+          <a href={HEIGHTS_LICENCE} className="spots-link">
+            {HEIGHTS_CREDIT}
+          </a>
+        </p>
       </footer>
     </SpotsShell>
   );

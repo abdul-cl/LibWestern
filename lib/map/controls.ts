@@ -16,8 +16,11 @@ export interface ControlSettings {
   touches: { ONE: TOUCH; TWO: TOUCH };
 }
 
-/** How near and how far the camera goes from what it looks at (m), with nothing but the campus on the map. */
-export const MAP_DISTANCE = { min: 60, max: 2600 } as const;
+/**
+ * How near and how far the camera goes from what it looks at (m), with nothing but the campus on the map. At its nearest a
+ * building fills the screen, and the camera is above every roof on campus, however low it looks from.
+ */
+export const MAP_DISTANCE = { min: 120, max: 2600 } as const;
 
 /**
  * Camera control settings for the map. A mouse gets drag-to-pan, right-drag rotation and wheel zoom toward the cursor

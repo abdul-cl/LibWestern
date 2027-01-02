@@ -1,14 +1,17 @@
-// Regenerates public/campus.json from OpenStreetMap (Overpass API). Run: npm run campus:fetch
-// Data (c) OpenStreetMap contributors, ODbL. Never overwrites the committed file with a bad result.
+// Regenerates public/campus.json from OpenStreetMap (Overpass API) and data/heights.json. Run: npm run campus:fetch
+// Data (c) OpenStreetMap contributors, ODbL, and the Government of Ontario, Open Government Licence - Ontario.
+// Never overwrites the committed file with a bad result.
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { CAMPUS_OVERRIDES, MAP_ALIASES, UNMATCHED_OK } from '@/data/campus-overrides';
+import { CAMPUS_OVERRIDES, MAP_ALIASES, onMap, UNMATCHED_OK } from '@/data/campus-overrides';
 import { SPOTS } from '@/data/spots';
 import { BUILDINGS } from '@/data/buildings';
+import HEIGHTS from '@/data/heights.json';
+import { HEIGHTS_CREDIT, MAP_CREDIT } from '@/lib/map/credits';
 import { centroid, clipLine, clipPolygon, heightFromTags, ORIGIN, pointInPolygon, polygonArea, project } from '@/lib/map/geo';
 import type { Rect } from '@/lib/map/geo';
 import type { CampusArea, CampusBuilding, CampusData, CampusRoad, XZ } from '@/lib/map/types';
-import type { Building } from '@/lib/types';
+import type { Building, Spot } from '@/lib/types';
 
 export const BBOX = { south: 42.9935, west: -81.295, north: 43.017, east: -81.254 } as const;
 export const ENDPOINTS = [
@@ -22,7 +25,9 @@ const BASE_BACKOFF_MS = 5000;
 const MIN_AREA_M2 = 15;
 const NEAREST_MAX_M = 80;
 const MIN_BUILDINGS = 100;
-export const ATTRIBUTION = '© OpenStreetMap contributors';
+/** The lowest storeys at Western: the levels of Taylor's book stacks, 7'6" each (m). */
+const LOWEST_STOREY = 2.3;
+export const ATTRIBUTION = `${MAP_CREDIT}. ${HEIGHTS_CREDIT}`;
 
 export function overpassQuery(): string {
   const b = `(${BBOX.south},${BBOX.west},${BBOX.north},${BBOX.east})`;
@@ -256,6 +261,17 @@ export function buildCampusData(
   return { data, unmatched };
 }
 
+/**
+ * Gives buildings their `measured` heights, by OSM id. One that wasn't measured keeps the height from its tags. The map stacks all
+ * floors of a study building above the ground, also those below it, so it is at least as tall as they need.
+ */
+export function setHeights(buildings: CampusBuilding[], measured: Record<string, number>, spots: readonly Spot[]): void {
+  for (const b of buildings) {
+    const floors = new Set(spots.filter((s) => s.kind !== 'bookable-room' && onMap(s.buildingId) === b.buildingId).map((s) => s.floor));
+    b.height = Math.max(measured[b.osmId] ?? b.height, Math.round(floors.size * LOWEST_STOREY * 10) / 10);
+  }
+}
+
 /** Ids of buildings with spots that have no footprint, no alias to a matched one and no listed exemption. */
 export function missingFootprints(
   spotBuildingIds: Iterable<string>,
@@ -335,6 +351,7 @@ async function main(): Promise<void> {
   if (!data.areas.some((a) => a.kind === 'campus') || !data.buildings.some((b) => b.buildingId)) {
     throw new Error('Result has no university polygon or no matched spot building. Not overwriting.');
   }
+  setHeights(data.buildings, HEIGHTS, SPOTS);
   const matched = data.buildings.filter((b) => b.buildingId).map((b) => `${b.buildingId} -> ${b.osmId}${b.name ? ` (${b.name})` : ''}`);
   const out = fileURLToPath(new URL('../public/campus.json', import.meta.url));
   mkdirSync(new URL('../public/', import.meta.url), { recursive: true });
@@ -348,6 +365,7 @@ async function main(): Promise<void> {
   console.log(`${next === null ? 'Unchanged:' : 'Wrote'} ${data.buildings.length} buildings, ${data.roads.length} roads, ${data.areas.length} areas in ${out}`);
   console.log(`Matched (${matched.length}):\n  ${matched.join('\n  ')}`);
   console.log(`Unmatched (${unmatched.length}): ${unmatched.join(', ') || 'none'}`);
+  console.log(`Not measured: ${data.buildings.filter((b) => !(b.osmId in HEIGHTS)).length}`);
   const missing = missingFootprints(withSpots, data.buildings.map((b) => b.buildingId), MAP_ALIASES, UNMATCHED_OK);
   if (missing.length) console.log(`No footprint or exemption for: ${missing.join(', ')}`);
 }

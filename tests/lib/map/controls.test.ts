@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { TOUCH } from 'three';
 import { describe, expect, test } from 'vitest';
-import { controlSettings } from '@/lib/map/controls';
+import { controlSettings, MAP_DISTANCE } from '@/lib/map/controls';
+import type { CampusData } from '@/lib/map/types';
 
 describe('controlSettings', () => {
   test('desktop: rotate on, wider tilt, the library default touches (one finger pans, two dolly-rotate)', () => {
@@ -24,10 +26,17 @@ describe('controlSettings', () => {
         dampingFactor: 0.08,
         zoomToCursor: true,
         screenSpacePanning: false,
-        minDistance: 60,
+        minDistance: 120,
         maxDistance: 2600,
       });
     }
+  });
+
+  test('the camera stays above every roof on campus, as near and as low as it gets', () => {
+    const { buildings } = JSON.parse(readFileSync(new URL('../../../public/campus.json', import.meta.url), 'utf8')) as CampusData;
+    const tallest = Math.max(...buildings.filter(b => b.campus).map(b => b.height));
+    expect(tallest).toBeGreaterThan(30);
+    expect(MAP_DISTANCE.min * Math.cos(controlSettings(false).maxPolarAngle)).toBeGreaterThan(tallest + 5);
   });
 
   test('both kinds set the same fields, so switching in place (no remount) leaves nothing of the other kind', () => {

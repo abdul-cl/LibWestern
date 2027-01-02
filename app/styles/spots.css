@@ -383,6 +383,14 @@ html:has(.spots) {
   color: var(--muted);
 }
 
+.spots-foot__credit {
+  flex-basis: 100%;
+}
+
+.spots-foot__credit .spots-link {
+  color: inherit;
+}
+
 .spots-link {
   color: var(--text);
   text-decoration: underline;

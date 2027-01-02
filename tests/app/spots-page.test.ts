@@ -85,6 +85,10 @@ describe('/spots', () => {
     expect(text).toContain("LibWestern is a student project and isn't affiliated with Western University.");
   });
 
+  test("credits the map's data in the words its licences ask for", async () => {
+    expect(textOf(await render())).toContain('© OpenStreetMap contributors . Contains information licensed under the Open Government Licence – Ontario.');
+  });
+
   test("shared links and the tab keep the layout's site name and image", () => {
     expect(metadata.title).toBe('Every study spot');
     expect(metadata).not.toHaveProperty('openGraph');
@@ -175,7 +179,7 @@ describe('/spots', () => {
     ['a closed hour', { at: '2026-12-17T03:00' }],
     ['a day with no feeds', { at: '2027-01-10T12:00' }],
   ])('shows no raw values, dots or dashes (%s)', async (_name, query) => {
-    const text = textOf(await render(query));
+    const text = textOf(await render(query)).replace('Open Government Licence – Ontario', ''); // its real name
     expect(text).not.toMatch(/library-floor|bookable-room|informal\b|unknown-hours|\b(low|medium|high)\b|undefined|null|NaN/);
     expect(text).not.toMatch(/[·—–]/);
     expect(text).not.toMatch(/debug|data check|eyeball|Toronto/i);
