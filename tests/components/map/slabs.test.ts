@@ -28,17 +28,29 @@ describe('slabsOf', () => {
     expect(slabsOf(12, undefined)).toEqual([{ key: 'block', y: 0, rise: 0, height: 12, own: paint('Unknown'), above: paint('Unknown') }]);
   });
 
-  test('the roof is the colour of the label, with one floor under it or with several', () => {
-    for (const label of ['Lots of space', 'Some space', 'Tight', 'Very unlikely', 'Closed', 'Unknown'] as const) {
+  test('the roof is the colour of the floor under it, not of the best one', () => {
+    for (const label of ['Lots of space', 'Some space', 'Tight', 'Very unlikely'] as const) {
       expect(roof(summary(label)), label).toBe(paint(label));
-      expect(roof(summary(label, 'Tight', 'Closed')), label).toBe(paint(label));
+      expect(roof(summary('Lots of space', 'Tight', label)), label).toBe(paint(label));
     }
+  });
+
+  test('over a floor that is closed or kept for others, it is that of the next one down', () => {
+    expect(roof(summary('Lots of space', 'Tight', 'Closed', 'Unknown'))).toBe(paint('Tight'));
+    const kept = summary('Lots of space', 'Tight', 'Some space');
+    kept.floors[2].keptFor = { who: 'Law students' };
+    expect(roof(kept)).toBe(paint('Tight'));
+  });
+
+  test('a closed building is closed all over', () => {
+    expect([own(summary('Closed', 'Closed')), roof(summary('Closed', 'Closed'))]).toEqual([[paint('Closed'), paint('Closed')], paint('Closed')]);
+    expect(roof(summary('Unknown', 'Unknown'))).toBe(paint('Unknown'));
   });
 
   test('each floor has the colour of its own seat chance, up to its top edge if another is on it', () => {
     const mixed = summary('Lots of space', 'Tight', 'Closed');
     expect(own(mixed)).toEqual([paint('Lots of space'), paint('Tight'), paint('Closed')]);
-    expect(slabsOf(12, mixed).map(slab => slab.above)).toEqual([paint('Lots of space'), paint('Tight'), paint('Lots of space')]);
+    expect(slabsOf(12, mixed).map(slab => slab.above)).toEqual([paint('Lots of space'), paint('Tight'), paint('Tight')]);
     expect(own(summary('Tight'))).toEqual([paint('Tight')]);
   });
 
