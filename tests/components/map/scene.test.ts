@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { createFloorFocus } from '@/components/floor/focus';
 import Ground from '@/components/map/Ground';
-import { LIGHTENED, LINE_SHADE, paintOf, RIM_TINT } from '@/components/map/look';
+import { LIGHTENED, paintOf } from '@/components/map/look';
 import type { SpotMotion } from '@/components/map/motion';
 import SceneryBuildings from '@/components/map/SceneryBuildings';
 import { useSceneRouter } from '@/components/map/sceneEvents';
@@ -13,7 +13,7 @@ import Sun from '@/components/map/Sun';
 import { useStudyBuildings } from '@/components/map/useStudyBuildings';
 import type { BuildingSummary } from '@/lib/map/buildings';
 import { SLAB_GAP } from '@/lib/map/geometry';
-import { STATUS_COLORS, THEME } from '@/lib/map/theme';
+import { STATUS_COLORS } from '@/lib/map/theme';
 import type { CampusBuilding, CampusData, XZ } from '@/lib/map/types';
 import type { Estimate, Label } from '@/lib/types';
 import { motion, openStage, setTheStage } from './stage';
@@ -27,7 +27,7 @@ const building = (osmId: string, ring: XZ[], height: number, buildingId?: string
 const CAMPUS: CampusData = {
   origin: { lat: 43, lng: -81 },
   bounds: { minX: -1600, maxX: 1700, minZ: -1000, maxZ: 1500 },
-  buildings: [building('w1', block(0, 0, 30), 12, 'weldon'), building('w2', block(150, 0, 20), 12, 'law'), building('w3', block(25, 80, 15), 60)],
+  buildings: [building('w1', block(0, 0, 30), 12, 'weldon'), building('w2', block(150, 0, 20), 18, 'law'), building('w3', block(25, 80, 15), 60)],
   roads: [],
   areas: [],
   generatedAt: '',
@@ -77,7 +77,7 @@ function Scene({ summaries, hoveredId, openId, shadowMapSize }: View) {
 
 const mount = (first: Partial<View> = {}) => openStage<View>(Scene, { summaries: SUMMARIES, hoveredId: null, openId: null, shadowMapSize: 4096, ...first });
 
-type Board = THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial | THREE.MeshLambertMaterial[]>;
+type Board = THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
 
 /** The drawn solids of a study building: `i` counts them in the order of CAMPUS. */
 function boards(state: RootState, i: number): Board[] {
@@ -88,7 +88,12 @@ function boards(state: RootState, i: number): Board[] {
   });
   return out;
 }
-const materials = (bs: Board[]): THREE.MeshLambertMaterial[] => bs.flatMap(b => b.material);
+/** What the shader of a floor is told, asked for as three does. */
+function told({ material }: Board) {
+  const shader = { uniforms: {}, vertexShader: '', fragmentShader: '' };
+  material.onBeforeCompile(shader as never, undefined as never);
+  return shader.uniforms as { uRoof: { value: THREE.Color }; uInset: { value: THREE.DataTexture } } & Record<'uOpen' | 'uLit' | 'uFoot' | 'uStoreys', { value: number }>;
+}
 const hex = (c: THREE.Color): string => c.getHexString();
 
 setTheStage();
@@ -147,8 +152,8 @@ describe('study buildings', () => {
 
   /** What a building's floors are painted, bottom to top: their walls, and the roof over the top one. */
   const shown = (state: RootState, i: number) => {
-    const floors = boards(state, i).map(b => (b.material as THREE.MeshLambertMaterial[]).map(m => `#${hex(m.color)}`));
-    return { walls: floors.map(([, walls]) => walls), roof: floors.at(-1)![0] };
+    const floors = boards(state, i);
+    return { walls: floors.map(b => `#${hex(b.material.color)}`), roof: `#${hex(told(floors.at(-1)!).uRoof.value)}` };
   };
   const all = (label: Label, floors = 1) => ({ walls: Array(floors).fill(STATUS_COLORS[label]), roof: STATUS_COLORS[label] });
 
@@ -168,8 +173,9 @@ describe('study buildings', () => {
 
   /** How far the law school's colour is on the way from one label's to another's. */
   const way = (state: RootState, from: Label, to: Label) => {
-    const [roof, walls] = materials(boards(state, 1)).map(m => m.color.g);
-    expect(roof).toBe(walls);
+    const [board] = boards(state, 1);
+    const walls = board.material.color.g;
+    expect(told(board).uRoof.value.g).toBe(walls);
     const [a, b] = [from, to].map(l => paintOf(STATUS_COLORS[l]).g);
     return (walls - a) / (b - a);
   };
@@ -216,29 +222,27 @@ describe('study buildings', () => {
     expect(shown(state(), 1)).toEqual(all('Tight'));
   });
 
-  test('have a light rim round the roof and dark lines between the floors, each floor a rim of its own once they are apart', async () => {
+  test('have one roof in the open, each floor its own once they are apart, and light up the edges of the one pointed at', async () => {
     const { state, show, frames } = await mount();
-    /** For each of Weldon's floors, the colour of the line round its roof, and of the others. */
-    const lines = () =>
-      boards(state(), 0).map(({ parent }) => {
-        const found = { rim: '', rest: '' };
-        for (const line of parent!.children) {
-          if (!(line instanceof THREE.LineSegments)) continue;
-          const at = line.geometry.getAttribute('position');
-          const above = Array.from({ length: at.count }, (_, i) => at.getY(i)).every(y => y > 0.5);
-          found[above ? 'rim' : 'rest'] = `#${hex(line.material.color)}`;
-        }
-        return found;
-      });
-    const dark = (l: Label) => `#${hex(paintOf(STATUS_COLORS[l]).clone().multiplyScalar(LINE_SHADE))}`;
-    const light = (l: Label) => `#${hex(paintOf(STATUS_COLORS[l]).clone().lerp(paintOf(THEME.text), RIM_TINT))}`;
-    const [first, second, third] = ['Lots of space', 'Tight', 'Some space'] as const;
-    expect(lines()).toEqual([{ rim: dark(first), rest: dark(first) }, { rim: dark(second), rest: dark(second) }, { rim: light(first), rest: dark(third) }]);
+    const weldon = (what: 'uOpen' | 'uLit' | 'uFoot') => boards(state(), 0).map(b => told(b)[what].value);
+    expect(weldon('uOpen')).toEqual([0, 0, 1]);
+    expect(weldon('uFoot')).toEqual([1, 0, 0]);
+    expect(told(boards(state(), 1)[0])).toMatchObject({ uOpen: { value: 1 }, uFoot: { value: 1 } }); // the law school: one block
     await show({ openId: 'weldon' });
     frames(60);
-    expect(lines()).toEqual([first, second, third].map(l => ({ rim: light(l), rest: dark(l) })));
+    expect(weldon('uOpen')).toEqual([1, 1, 1]);
+    expect(weldon('uLit')).toEqual([0, 0, 0]);
     await act(async () => floors.point('2'));
-    expect(lines().map(l => l.rim)).toEqual([light('Lots of space'), THEME.text, light('Some space')]);
+    expect(weldon('uLit')).toEqual([0, 1, 0]);
+  });
+
+  test('have a faint line between the storeys of one that is taller than a storey', async () => {
+    const { state, show } = await mount();
+    const storeys = (i: number) => boards(state(), i).map(b => told(b).uStoreys.value);
+    expect(storeys(0)).toEqual([1, 1, 1]); // 4 m each
+    expect(storeys(1)).toEqual([4]); // all of its 18 m
+    await show({ summaries: new Map([...SUMMARIES, ['law', summary('law', 'Lots of space', 'Tight')]]) });
+    expect(storeys(1)).toEqual([2, 2]);
   });
 
   test('the same news again moves nothing', async () => {
@@ -301,19 +305,18 @@ describe('study buildings', () => {
     const before = boards(state(), 0);
     const freed = vi.fn();
     const shapeFreed = vi.fn();
-    for (const m of materials(before)) m.addEventListener('dispose', freed);
-    const shapes = new Set([before[0].geometry, ...before[0].parent!.children.flatMap(o => (o instanceof THREE.LineSegments ? [o.geometry as THREE.BufferGeometry] : []))]);
-    expect(shapes.size).toBe(3); // the solid, its rim and its other edges
-    for (const shape of shapes) shape.addEventListener('dispose', shapeFreed);
-    const count = materials(before).length;
+    for (const b of before) b.material.addEventListener('dispose', freed);
+    const shapes = new Set(before.flatMap(b => [b.geometry, told(b).uInset.value]));
+    expect(shapes.size).toBe(2); // the floors share their solid and the map of its roof
+    for (const shape of shapes) (shape as THREE.EventDispatcher<{ dispose: object }>).addEventListener('dispose', shapeFreed);
     await show({ summaries: new Map() }); // floors become one plain block
-    expect(freed).toHaveBeenCalledTimes(count);
+    expect(freed).toHaveBeenCalledTimes(before.length);
     expect(shapeFreed).not.toHaveBeenCalled();
-    const after = materials(boards(state(), 0));
-    for (const m of after) m.addEventListener('dispose', freed);
+    const after = boards(state(), 0);
+    for (const b of after) b.material.addEventListener('dispose', freed);
     await close();
-    expect(freed).toHaveBeenCalledTimes(count + after.length);
-    expect(shapeFreed).toHaveBeenCalledTimes(3);
+    expect(freed).toHaveBeenCalledTimes(before.length + after.length);
+    expect(shapeFreed).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -405,7 +408,7 @@ describe('pointing at the floors of a building', () => {
   test('one that is pointed at in the list lights up on the building, and the others hold back', async () => {
     const { state, frames } = await mount({ openId: 'weldon' });
     frames(60);
-    const light = () => boards(state(), 0).map(b => materials([b]).at(-1)!.color).map(c => c.r + c.g + c.b);
+    const light = () => boards(state(), 0).map(({ material: { color } }) => color.r + color.g + color.b);
     const before = light();
     await act(async () => floors.point('2'));
     frames(60);

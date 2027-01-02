@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import type { BufferGeometry } from 'three';
-import { extrudeFootprint, outlineEdges } from '@/components/map/footprint';
+import { extrudeFootprint } from '@/components/map/footprint';
 import type { CampusData, XZ } from '@/lib/map/types';
 
 function box(g: BufferGeometry) {
@@ -43,27 +43,5 @@ describe('extrudeFootprint', () => {
     const g = extrudeFootprint([[0, 0], [10, 0], [10, 10], [0, 10]], undefined, 5);
     expect(g.getAttribute('uv')).toBeUndefined();
     expect(g.groups.map(gr => gr.materialIndex)).toEqual([0, 1]);
-  });
-});
-
-describe('outlineEdges', () => {
-  /** A line's ends, each as x, y, z. */
-  const lines = (g: BufferGeometry) => {
-    const at: number[] = Array.from(g.getAttribute('position').array);
-    return Array.from({ length: at.length / 6 }, (_, i) => at.slice(i * 6, i * 6 + 6));
-  };
-  const box: XZ[] = [[0, 0], [10, 0], [10, 6], [0, 6]];
-
-  test('a box has four edges round its roof, and eight others', () => {
-    const { rim, lines: rest } = outlineEdges(extrudeFootprint(box, undefined, 1), 20);
-    expect(lines(rim)).toHaveLength(4);
-    for (const line of lines(rim)) expect([line[1], line[4]]).toEqual([1, 1]);
-    expect(lines(rest)).toHaveLength(8);
-    for (const line of lines(rest)) expect(Math.min(line[1], line[4])).toBeCloseTo(0, 9);
-  });
-
-  test('a courtyard has a rim too', () => {
-    const { rim } = outlineEdges(extrudeFootprint(box, [[[3, 2], [3, 4], [7, 4], [7, 2]]], 1), 20);
-    expect(lines(rim)).toHaveLength(8);
   });
 });

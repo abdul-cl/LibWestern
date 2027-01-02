@@ -12,7 +12,7 @@ const TINY = 1e-3;
 const lengthOf = ([a, b]: Piece): number => Math.hypot(b[0] - a[0], b[1] - a[1]);
 
 /** Distance from a point to a straight piece. */
-function distanceTo([px, pz]: XZ, [[ax, az], [bx, bz]]: Piece): number {
+export function distanceTo([px, pz]: XZ, [[ax, az], [bx, bz]]: Piece): number {
   const dx = bx - ax;
   const dz = bz - az;
   const along = Math.min(1, Math.max(0, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz || 1)));

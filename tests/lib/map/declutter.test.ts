@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { type Box, createAnchorStore, LABEL_DOT_PX, LABEL_STEM_PX } from '@/lib/map/anchors';
 import { createDeclutterer, createDeclutterScratch, declutter, declutterInto, type LabelBox, type LabelForm } from '@/lib/map/declutter';
 
@@ -103,6 +103,12 @@ describe('declutter: how close is too close', () => {
     }
     expect(seen).toEqual(['full', 'dot']);
   });
+
+  test('on a map that stands still, it opens wherever there is room', () => {
+    const next = (x: number, form: LabelForm) => declutter([label({ chance: 80 }), label({ x, form })], { ...stage, still: true })[1];
+    expect([next(503, 'dot'), next(504, 'dot')]).toEqual(['dot', 'full']);
+    expect([next(503, 'full'), next(504, 'full')]).toEqual(['dot', 'full']);
+  });
 });
 
 describe('declutter: nothing is ever half hidden', () => {
@@ -206,6 +212,15 @@ describe('declutter: any crowd', () => {
     }
   });
 
+  test('on a map that stands still, the same view has the same labels, whatever they were before', () => {
+    const next = random(29);
+    for (let k = 0; k < 600; k++) {
+      const labels = crowd(next);
+      const opts = { width: 640, height: 420, chips, keepDots: k % 2 === 0, still: true };
+      expect(declutter(labels, opts), `#${k}`).toEqual(declutter(labels.map(l => ({ ...l, form: 'full' as const })), opts));
+    }
+  });
+
   test('the order the labels come in makes no difference', () => {
     const next = random(11);
     for (let k = 0; k < 200; k++) {
@@ -237,6 +252,9 @@ describe('declutter: any crowd', () => {
 });
 
 describe('createDeclutterer', () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
   /** A stand-in for a label's pin that records what is written to it. */
   function pin() {
     const writes: string[] = [];
@@ -260,7 +278,7 @@ describe('createDeclutterer', () => {
     const move = (id: string, x: number, y: number, behind = false) => anchors.setAnchor(id, { x, y, behind });
     const labels = createDeclutterer(el => boxes.get(el));
     const update = (keepDots = false) => labels.update(pins, anchors, 800, 600, keepDots);
-    return { anchors, pins, boxes, writes, move, update, box: (id: string) => boxes.get(pins.get(id) as HTMLElement) as LabelBox };
+    return { labels, anchors, pins, boxes, writes, move, update, box: (id: string) => boxes.get(pins.get(id) as HTMLElement) as LabelBox };
   }
 
   test('writes a form only when it changes', () => {
@@ -272,6 +290,41 @@ describe('createDeclutterer', () => {
     update();
     update();
     expect(writes).toEqual({ good: [], poor: ['form=dot', 'form=full'] });
+  });
+
+  test('a label that shrank as the map moved opens once the map stands still, if there is room', () => {
+    const { writes, move, update } = setup({ good: [400, 300], poor: [470, 300] }, { good: { chance: 80 } });
+    update();
+    for (const x of [500, 503, 506, 508]) {
+      move('poor', x, 300);
+      update();
+      vi.advanceTimersByTime(100); // still on its way
+    }
+    expect(writes.poor).toEqual(['form=dot']);
+    vi.advanceTimersByTime(200);
+    expect(writes.poor).toEqual(['form=dot', 'form=full']);
+    update();
+    vi.runAllTimers();
+    expect(writes.poor).toEqual(['form=dot', 'form=full']);
+  });
+
+  test('at once, when told that nothing can flicker', () => {
+    const { labels, writes, move, update } = setup({ good: [400, 300], poor: [470, 300] }, { good: { chance: 80 } });
+    update();
+    move('poor', 506, 300);
+    update();
+    labels.settle();
+    expect(writes.poor).toEqual(['form=dot', 'form=full']);
+  });
+
+  test('a map that is gone leaves its labels alone', () => {
+    const { labels, writes, move, update } = setup({ good: [400, 300], poor: [470, 300] }, { good: { chance: 80 } });
+    update();
+    move('poor', 506, 300);
+    update();
+    labels.stop();
+    vi.runAllTimers();
+    expect(writes.poor).toEqual(['form=dot']);
   });
 
   test('takes what ranks a label from its box, as it is now', () => {

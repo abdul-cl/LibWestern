@@ -9,8 +9,8 @@ import { stackHeight } from '@/lib/map/geometry';
 import { THEME } from '@/lib/map/theme';
 import type { CampusBuilding } from '@/lib/map/types';
 import FloorStack from './FloorStack';
-import { extrudeFootprint, outlineEdges } from './footprint';
-import { EDGE_ANGLE } from './look';
+import { roofMap } from './facade';
+import { extrudeFootprint } from './footprint';
 import { createSpotMover, type Movers, type SpotMotion, type SpotMover, useSpotMotion } from './motion';
 import { floorAt, sameColours, slabsOf } from './slabs';
 import { outlineSurface } from './surfaces';
@@ -56,18 +56,17 @@ interface Props {
 
 /** The shapes a building's parts share, freed when it goes. */
 function useShapes(building: CampusBuilding) {
-  const shapes = useMemo(() => {
-    const solid = extrudeFootprint(building.ring, building.holes, 1);
-    return {
-      shell: { solid, ...outlineEdges(solid, EDGE_ANGLE) },
+  const shapes = useMemo(
+    () => ({
+      shell: { solid: extrudeFootprint(building.ring, building.holes, 1), roof: roofMap(building.ring, building.holes) },
       foot: outlineSurface(building.ring, OUTLINE_GAP, OUTLINE),
-    };
-  }, [building]);
+    }),
+    [building],
+  );
   useEffect(
     () => () => {
       shapes.shell.solid.dispose();
-      shapes.shell.rim.dispose();
-      shapes.shell.lines.dispose();
+      shapes.shell.roof.texture.dispose();
       shapes.foot?.dispose();
     },
     [shapes],

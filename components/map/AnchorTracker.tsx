@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { type Anchor, type AnchorStore, anchorFromNdc, anchorHeight, type Box } from '@/lib/map/anchors';
 import { createDeclutterer } from '@/lib/map/declutter';
 import { stackHeight } from '@/lib/map/geometry';
+import { opening } from '@/lib/opening';
 import type { SpotMotions } from './SpotBuilding';
 import { labelBoxOf, type MarkerPins, placePin } from './SpotMarker';
 import type { Place } from './useStudyBuildings';
@@ -72,6 +73,7 @@ interface Props {
 export default function AnchorTracker({ places, motions, pins, anchors, openId, phone }: Props) {
   const [labels] = useState(() => createDeclutterer(labelBoxOf));
   const get = useThree(s => s.get);
+  useEffect(() => () => labels.stop(), [labels]);
   // The phone's sheet moved over the map, say. That moves no building, so it is not worth drawing the scene for.
   useEffect(
     () =>
@@ -97,6 +99,8 @@ export default function AnchorTracker({ places, motions, pins, anchors, openId, 
     placePins(places, pins.current, anchors, width, height);
     anchors.flush();
     labels.update(pins.current, anchors, width, height, phone);
+    // As the page opens, the camera only ever comes closer, so the labels can appear as they will be once it has landed.
+    if (opening.playing()) labels.settle();
   });
   return null;
 }

@@ -29,6 +29,8 @@ export interface Opening {
   begin(): void;
   /** Whether the camera will ease in, so it should wait a little farther back until then. */
   willEase(): boolean;
+  /** Whether it has yet to end. */
+  playing(): boolean;
   /**
    * The scene has drawn its first frame, so the opening plays from here. True if the camera eases in with it; `onCut` is then
    * called if something cuts the opening short.
@@ -61,6 +63,7 @@ export function createOpening(page: () => Page): Opening {
   return {
     begin: () => enter(phase),
     willEase: () => phase === 'loading' && !page().reducedMotion(),
+    playing: () => phase !== 'done',
     ready(onCut) {
       if (phase !== 'loading') return false;
       // Only from here on: input while the map is loading has nothing to cut short yet, and should not cost it its fade.

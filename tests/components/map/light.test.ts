@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { Color, DirectionalLight, Vector3 } from 'three';
 import { describe, expect, test } from 'vitest';
+import { GAP_SHADE } from '@/components/map/facade';
 import { BOUNCE, fitShadow, SKY, SKY_INTENSITY, SUN_COLOR, SUN_INTENSITY, SUN_POSITION } from '@/components/map/light';
-import { LINE_SHADE } from '@/components/map/look';
 import { STATUS_COLORS } from '@/lib/map/theme';
 import type { CampusData } from '@/lib/map/types';
 
@@ -47,13 +47,10 @@ describe('the light', () => {
   });
 });
 
-test('the lines on a building are darker than its walls, in the sun and out of it', () => {
-  for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-    for (const inSun of [true, false]) {
-      const { r, g, b } = lightOn(new Vector3(x, 0, z), inSun);
-      expect(LINE_SHADE, `${x} ${z}`).toBeLessThan(Math.min(r, g, b) * 0.9);
-    }
-  }
+test('a gap between two floors in the sun is darker than a wall out of it', () => {
+  const sunny = Math.max(...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, z]) => lightOn(new Vector3(x, 0, z)).g));
+  const shaded = lightOn(new Vector3(1, 0, 0), false).g;
+  for (const shade of GAP_SHADE) expect(sunny * shade).toBeLessThan(shaded * 0.9);
 });
 
 describe('fitShadow', () => {

@@ -2,11 +2,11 @@
 
 import { useMemo } from 'react';
 import type { BuildingSummary } from '@/lib/map/buildings';
-import { centroid } from '@/lib/map/geo';
+import { footing } from '@/lib/map/footing';
 import { markerLabel } from '@/lib/map/markers';
 import type { CampusData, XZ } from '@/lib/map/types';
 
-/** Where a study building's anchor sits: its footprint's centroid, on top of its stack of `floors`. */
+/** Where a study building's anchor sits: about the middle of its roof, on top of its stack of `floors`. */
 export interface Place {
   id: string;
   x: number;
@@ -20,7 +20,7 @@ export interface Place {
 /** The campus's study buildings, with what the scene needs of each: its footprint, its label and where its anchor sits. */
 export function useStudyBuildings(campus: CampusData, summaries: Map<string, BuildingSummary>) {
   const spots = useMemo(
-    () => campus.buildings.flatMap(b => (b.buildingId ? [{ id: b.buildingId, building: b }] : [])),
+    () => campus.buildings.flatMap(b => (b.buildingId ? [{ id: b.buildingId, building: b, foot: footing(b.ring, b.holes) }] : [])),
     [campus.buildings],
   );
   // A marker for every spot building (a dash until its data arrives), the one with the most seats last so it draws on top
@@ -34,8 +34,7 @@ export function useStudyBuildings(campus: CampusData, summaries: Map<string, Bui
   const labels = useMemo(() => new Map(markers.map(m => [m.id, m.label])), [markers]);
   const places = useMemo(
     () =>
-      spots.map(({ id, building }): Place => {
-        const [x, z] = centroid(building.ring);
+      spots.map(({ id, building, foot: [x, z] }): Place => {
         const summary = summaries.get(id);
         return { id, x, z, height: building.height, floors: summary?.multiFloor ? summary.floors.length : 1, ring: building.ring };
       }),

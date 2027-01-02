@@ -14,10 +14,6 @@ export const SCENERY_EDGE = new THREE.Color(THEME.buildingEdge).lerp(new THREE.C
 
 /** How much brighter a study building is under the pointer: the same hue. */
 export const LIGHTENED = 1.25;
-/** How much of its colour the lines between its floors and down its corners keep: less than a wall in the shade does, so they are darker on every side. */
-export const LINE_SHADE = 0.28;
-/** How far the line round its roof, which catches the light, is on the way from its colour to cream. */
-export const RIM_TINT = 0.3;
 
 /** What is left of a colour in its dark shade, and the dark that the rest is. */
 const HINT = 0.22;
